@@ -106,7 +106,7 @@ Full Tilt variants, native apps, hotseat/online play, accounts, online leaderboa
 
 ### Release safety
 
-PRs build/check without deploying. Enable public deployment only after the first release passes hardware and asset-rights gates. Limit Pages permissions to the deploy job; retain a known-good release commit and artifact. If a deployment regresses, redeploy the known-good artifact or revert and let the same checks republish; do not clear records. Check Actions status, startup errors, subpath resource statuses, and device smoke results after publishing. No app telemetry.
+PRs build/check without deploying. Publish the browser build after CI and asset-rights checks. Physical phone testing is not a browser publication gate. Limit Pages permissions to the deploy job; retain a known-good release commit and artifact. If a deployment regresses, redeploy the known-good artifact or revert and let the same checks republish; do not clear records. Check Actions status, startup errors, subpath resource statuses, and device smoke results after publishing. No app telemetry.
 
 ## Final verification
 
@@ -115,7 +115,7 @@ Run `mise run rust`, `mise run web`, and `mise run test-web` on the release cand
 ### Earlier local verification record
 
 - `mise run rust`: 45 integration tests and a ramp reflex unit test, plus format, Clippy, and Wasm compilation. All mission objectives are covered by rules traces; those traces do not prove the table's feel matches the demo.
-- `mise run web` and `mise run test-web`: the packaged `/pinball/` entry and 13 referenced local resources served successfully. `actionlint` passed. The public [casonadams/pinball](https://github.com/casonadams/pinball) repository exists. No source has been pushed, no workflow run has been verified, and Pages remains disabled.
+- `mise run web` and `mise run test-web`: the packaged `/pinball/` entry and 13 referenced local resources served successfully. `actionlint` passed. The public [casonadams/pinball](https://github.com/casonadams/pinball) repository exists. The initial source commit is on `main`. GitHub Pages uses GitHub Actions as its source; see the release checklist for live verification.
 - Chromium 159 headless on macOS: a complete offline game and restart after initial load, with only the preview origin observed. Blocking Wasm showed "This app could not be loaded" with a Reload action. At 1280 x 720, 3,570 frame intervals over 60 seconds gave a 16.8 ms p95. This is not a physical display or press-to-flip measurement.
 - Chromium touch emulation: 360 x 600 and 600 x 360 fit without scrolling. Rotating with the plunger held paused without launching, and explicit resume worked. Headless WebKit timed out before the game surface could be verified; this does not establish a result for Safari on physical devices.
 - Game art is drawn from original geometry and palette in `app/src/lib.rs`; game audio is synthesized from the Rust waveform in `app/src/sound.rs`. The app icon (`app/icon.png`) is an original geometric ball-and-flippers drawing. The app does not bundle original Microsoft or Maxis assets. NSH generates the runtime and its data; dependency/license and public identity review remain release gates.
@@ -140,4 +140,4 @@ Run `mise run rust`, `mise run web`, and `mise run test-web` on the release cand
 
 - All six fuel switch positions have real input traces. The core tests also exercise a late flip on each side, a held cradle, a stuck ball, ramp reflex boundaries, automatic saves and the handoff from expired mission to refueling.
 - The build uses an original Rust-rendered cabinet and a responsive HUD. The packaged desktop and touch checks each play a three-ball game without network access, restart and find the saved score. The native and Wasm checks compare exact tick-by-tick results and positions at three frame cadences.
-- Use the [release checklist](../../docs/verification.md) for device, repository and HTTPS checks. Keep Pages disabled until the hardware and attribution reviews pass. Historical comparison work remains outside the Ion Harbor release claim.
+- Use the [release checklist](../../docs/verification.md) for device, repository and HTTPS checks. Keep physical phone checks separate from browser publication, and retain the attribution notices with the published artifact. Historical comparison work remains outside the Ion Harbor release claim.

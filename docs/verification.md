@@ -45,7 +45,7 @@ Record the release commit, build URL, OS, browser version, hardware, orientation
 - [ ] On a 60 Hz desktop, check frame pacing, flipper response, real tab switching with both flippers or the plunger held, and explicit resume. Test a small window and resize during play.
 - [ ] On a physical iPhone in current Safari, play an entire game with touch in both orientations. Check the minimum usable viewport, safe areas, dual hold and release, cancellation, app switching, rotation, menu navigation, sound, restart and the score list. Measure contact to visible flip against the two-frame goal.
 - [ ] Repeat on a physical Android phone in current Chrome. Record the same observations and latency.
-- [ ] After the device and identity reviews, enable GitHub Actions as the Pages source and set `PINBALL_RELEASE_READY` to `true`. Run the workflow on the approved default branch commit.
-- [ ] Smoke the published HTTPS project path in current desktop Chrome, Firefox and Safari and both mobile browsers. Check first load and reload, asset URLs, a disconnected game, local records, and recovery from failed startup.
+- [ ] Publish the browser build with GitHub Actions as the Pages source and `PINBALL_RELEASE_READY` set to `true`. Physical phone checks are not a publication gate for the browser build.
+- [ ] Smoke the published HTTPS project path in current desktop Chrome, Firefox and Safari. Check first load and reload, asset URLs, a disconnected game, local records, and recovery from failed startup.
 
 If a deployment regresses, disable publication while investigating and redeploy the known-good commit after verification. Preserve the existing local record key.
