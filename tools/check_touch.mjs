@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
 import {
-    buttons, charging, expectBats, fresh, liveCanvas, offlineGame, point, scored, tap, touch,
+    buttons, charging, checkCatchAndFlip, expectBats, fresh, liveCanvas, offlineGame, point, scored, tap, touch,
 } from './play.mjs';
 
 function overlap(a, b) {
@@ -101,6 +101,7 @@ async function menu(page) {
     await page.shows(/Choose an action/);
     await tap(page, 'Guide');
     await page.shows(/How to play/);
+    await page.shows(/Hold\s+to\s+catch\s+a\s+return/);
     await tap(page, 'Mute');
     await page.shows(/Unmute/);
     await tap(page, 'Unmute');
@@ -138,6 +139,7 @@ export async function checkTouch() {
     await fits(page, 360, 600);
     await fingers(page);
     await skillShot(page);
+    await checkCatchAndFlip(page, true);
     await menu(page);
     console.log('Portrait touch sizing, hold, move, release, cancel and menu passed');
     await interrupt(page);

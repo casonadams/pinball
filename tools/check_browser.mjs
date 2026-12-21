@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkRequests, closeBrowser, newPage } from './chrome.mjs';
 import {
-    charging, click, expectBats, fresh, key, liveCanvas, offlineGame, point, press, scored,
+    charging, checkCatchAndFlip, click, expectBats, fresh, key, liveCanvas, offlineGame, point, press, scored,
 } from './play.mjs';
 
 async function checkKeyboard(page) {
@@ -58,6 +58,7 @@ async function checkGuideAndNudges(page) {
     assert.equal(await page.evaluate('document.activeElement.innerText.trim()'), 'How to play');
     await press(page, 'Enter');
     await page.shows(/Back to table/);
+    await page.shows(/Only\s+the\s+upstroke\s+drives\s+a\s+shot/);
     await press(page, 'Escape');
     await page.shows(/^Resume$/m);
     await press(page, 'Tab');
@@ -230,6 +231,7 @@ async function smoke() {
     await checkKeyboard(game);
     await checkGuideAndNudges(game);
     await checkResize(game);
+    await checkCatchAndFlip(game, false);
     const score = await offlineGame(game, false);
     await game.close();
     const records = await newPage();

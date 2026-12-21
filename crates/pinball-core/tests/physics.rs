@@ -1,4 +1,4 @@
-use pinball_core::{LAUNCH_X, Nudge, Side, Table, WIDTH};
+use pinball_core::{FLIPPER_RADIUS, LAUNCH_X, Nudge, RADIUS, Side, Table, WIDTH};
 
 #[test]
 fn stronger_launch_travels_farther() {
@@ -37,25 +37,68 @@ fn flippers_hold_and_release_independently() {
     assert!(right.tip.1 < right.pivot.1);
 }
 
-#[test]
-fn either_raised_flipper_returns_an_aimed_ball_upfield() {
-    for (side, aim) in [(Side::Left, Nudge::Left), (Side::Right, Nudge::Right)] {
-        let mut table = Table::default();
-        table.launch(0.45);
-        tick(&mut table, 93);
-        table.nudge(aim);
-        table.set_flipper(side, true);
+fn aimed_return(side: Side, held: bool) -> Table {
+    let mut table = Table::default();
+    table.launch(0.45);
+    tick(&mut table, 93);
+    let (aim, arrival) = match side {
+        Side::Left => (Nudge::Left, 200),
+        Side::Right => (Nudge::Right, 308),
+    };
+    table.nudge(aim);
+    table.set_flipper(side, held);
+    tick(&mut table, arrival - 93);
+    table
+}
 
-        let hit = (0..240).find_map(|_| {
+fn assert_on_face(table: &Table, side: Side) {
+    let bat = table.flippers()[side as usize];
+    let (x, y) = table.position();
+    let (dx, dy) = (bat.tip.0 - bat.pivot.0, bat.tip.1 - bat.pivot.1);
+    let (bx, by) = (x - bat.pivot.0, y - bat.pivot.1);
+    let length = dx.hypot(dy);
+    let along = (bx * dx + by * dy) / length;
+    let height = (bx * dy - by * dx) * dx.signum() / length;
+    assert!((0.0..length).contains(&along), "{side:?} missed the face");
+    assert!(
+        (height - RADIUS - FLIPPER_RADIUS).abs() < 0.01,
+        "{side:?} clearance {height}"
+    );
+}
+
+#[test]
+fn fast_returns_roll_down_idle_flippers_and_drain_without_a_rebound() {
+    for side in [Side::Left, Side::Right] {
+        let mut table = aimed_return(side, false);
+        for _ in 0..6 {
+            assert_on_face(&table, side);
             let (x, y) = table.position();
             table.tick();
-            let rose = table.is_live() && table.position().1 + 0.75 < y;
-            (rose && (386.0..430.0).contains(&y)).then_some(x)
-        });
-        assert!(
-            hit.is_some_and(|x| (x < WIDTH / 2.0) == (side == Side::Left)),
-            "shot did not rebound from the {side:?} flipper: {hit:?}"
-        );
+            let (next_x, next_y) = table.position();
+            assert!(next_y > y);
+            assert!((next_x - WIDTH / 2.0).abs() < (x - WIDTH / 2.0).abs());
+        }
+        tick(&mut table, 100);
+        assert!(!table.is_live());
+    }
+}
+
+#[test]
+fn holding_either_flipper_early_catches_a_return_without_kicking_it() {
+    for side in [Side::Left, Side::Right] {
+        let mut table = aimed_return(side, true);
+        assert_on_face(&table, side);
+        let score = table.status().score;
+        for _ in 0..500 {
+            table.set_flipper(side, true);
+            table.tick();
+            assert!(table.is_live() && table.position().1 > 370.0);
+        }
+        assert_eq!(table.status().score, score);
+        assert_on_face(&table, side);
+        let (x, y) = table.position();
+        let pivot = table.flippers()[side as usize].pivot;
+        assert!((x - pivot.0).abs() < RADIUS && y < pivot.1);
     }
 }
 
@@ -111,10 +154,9 @@ fn tick(table: &mut Table, count: usize) {
 
 #[test]
 fn a_late_press_sweeps_the_ball_up_instead_of_skipping_through_it() {
-    for (side, delay) in [(Side::Left, 202), (Side::Right, 452)] {
-        let mut table = Table::default();
-        table.launch(0.0);
-        tick(&mut table, delay);
+    for side in [Side::Left, Side::Right] {
+        let mut table = aimed_return(side, false);
+        assert_on_face(&table, side);
         let (_, contact_y) = table.position();
         assert!(contact_y > 410.0);
         let resting = table.flippers()[side as usize].tip.1;
@@ -133,6 +175,50 @@ fn a_late_press_sweeps_the_ball_up_instead_of_skipping_through_it() {
         tick(&mut table, 6);
         assert!(table.is_live() && table.position().1 < contact_y - 35.0);
     }
+}
+
+#[test]
+fn releasing_a_catch_allows_a_stronger_shot_farther_out_on_the_arm() {
+    let mut caught = aimed_return(Side::Right, true);
+    tick(&mut caught, 500);
+    caught.set_flipper(Side::Right, false);
+    let shoot = |delay| {
+        let mut table = caught;
+        tick(&mut table, delay);
+        assert_on_face(&table, Side::Right);
+        let (x, y) = table.position();
+        assert!(y > caught.position().1);
+        table.set_flipper(Side::Right, true);
+        tick(&mut table, 10);
+        assert!(table.is_live());
+        (x, y - table.position().1)
+    };
+    let (near_x, near_lift) = shoot(20);
+    let (far_x, far_lift) = shoot(60);
+    assert!(far_x < near_x - 30.0);
+    assert!(near_lift > 15.0 && far_lift > 2.0 * near_lift);
+}
+
+#[test]
+fn a_flip_after_the_ball_clears_the_tip_cannot_save_it() {
+    let mut idle = Table::default();
+    idle.launch(1.0);
+    tick(&mut idle, 420);
+    let (x, y) = idle.position();
+    let tip = idle.flippers()[1].tip;
+    assert!(idle.is_live() && x < tip.0 - FLIPPER_RADIUS - RADIUS && y > 440.0);
+
+    let mut late = idle;
+    late.set_flipper(Side::Right, true);
+    for _ in 0..60 {
+        idle.tick();
+        late.tick();
+        assert_eq!(late.position(), idle.position());
+        if !idle.is_live() {
+            break;
+        }
+    }
+    assert!(!idle.is_live() && !late.is_live());
 }
 
 #[test]

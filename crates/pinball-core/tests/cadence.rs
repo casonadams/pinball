@@ -8,7 +8,8 @@ use replay::{CADENCES, play};
 
 #[test]
 fn different_frame_cadences_produce_the_same_mission_and_score_trace() {
-    let baseline = play(CADENCES[0], 0.494, Some(Side::Right));
+    let stroke = Some((194, Side::Right));
+    let baseline = play(CADENCES[0], 0.481, stroke);
     assert!(baseline.iter().any(|sample| matches!(
         sample.status.mission,
         MissionStatus::Active {
@@ -17,7 +18,7 @@ fn different_frame_cadences_produce_the_same_mission_and_score_trace() {
         }
     )));
     for cadence in &CADENCES[1..] {
-        assert_eq!(play(cadence, 0.494, Some(Side::Right)), baseline);
+        assert_eq!(play(cadence, 0.481, stroke), baseline);
     }
 }
 

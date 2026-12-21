@@ -7,18 +7,18 @@ use replay::{CADENCES, play};
 
 fn main() {
     let mut trace = String::new();
-    for (charge, held) in [
-        (0.0, None),
-        (0.146, Some(Right)),
+    for (charge, flip) in [
+        (0.0, Some((191, Right))),
+        (0.146, Some((216, Right))),
         (0.286, None),
-        (0.494, Some(Right)),
-        (0.6, Some(Right)),
-        (0.92, Some(Left)),
+        (0.481, Some((194, Right))),
+        (0.071, Some((0, Right))),
+        (0.92, Some((202, Left))),
         (1.0, None),
     ] {
-        let baseline = play(CADENCES[0], charge, held);
+        let baseline = play(CADENCES[0], charge, flip);
         for cadence in &CADENCES[1..] {
-            assert_eq!(play(cadence, charge, held), baseline);
+            assert_eq!(play(cadence, charge, flip), baseline);
         }
         for sample in baseline {
             writeln!(trace, "{sample:?}").unwrap();

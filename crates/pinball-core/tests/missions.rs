@@ -180,10 +180,12 @@ fn an_expired_mission_points_to_fuel_then_back_to_the_selector() {
 #[test]
 fn ball_selects_a_mission_at_the_target_bank_then_accepts_it_on_the_ramp() {
     let mut table = pinball_core::Table::default();
-    table.set_flipper(pinball_core::Side::Right, true);
-    table.launch(0.496);
+    table.launch(0.481);
     let mut selected = false;
-    for _ in 0..420 {
+    for tick in 0..420 {
+        if tick == 194 {
+            table.set_flipper(pinball_core::Side::Right, true);
+        }
         table.tick();
         match table.status().mission {
             MissionStatus::Ready(Mission::TargetPractice) => selected = true,

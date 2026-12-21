@@ -11,7 +11,7 @@ mod shots;
 pub use clock::FrameClock;
 pub use fixtures::{FIXTURES, Fixture, FixtureKind, Spot, Target, TargetBank};
 pub use flippers::Flipper;
-use flippers::{Bats, FLIPPER_PIVOTS};
+use flippers::{Bats, FLIPPER_PIVOTS, Sweep};
 pub use mission_catalog::{Mission, Rank};
 pub use missions::MissionStatus;
 pub use rules::{BallReturn, BallStatus, FuelRollover, Lane, Run, SkillLevel, Status, TableEvent};
@@ -173,8 +173,7 @@ impl Table {
             self.release_flippers();
         }
         for _ in 0..SUBSTEPS {
-            self.bats.step();
-            ball.step(&mut self.bats, &mut self.rules);
+            ball.step(self.bats.step(), &mut self.rules);
         }
         if ball.y < HEIGHT + RADIUS {
             ball.recover_if_stuck();
@@ -200,8 +199,13 @@ struct Capsule {
     radius: f32,
 }
 
+enum Surface {
+    Rebound { kick: f32 },
+    Slide { tip_velocity: (f32, f32) },
+}
+
 impl Ball {
-    fn step(&mut self, bats: &mut Bats, rules: &mut Run) {
+    fn step(&mut self, sweep: Sweep, rules: &mut Run) {
         if let Route::Shot(transit) = self.route {
             self.follow_shot(transit);
             if self.route == Route::Free && transit.path().shot == Shot::LaunchRamp {
@@ -211,7 +215,7 @@ impl Ball {
         }
         self.advance_field(rules);
         if self.route == Route::Free {
-            self.free_contacts(bats, rules);
+            self.free_contacts(sweep, rules);
             if rules.center_post() {
                 self.contact(
                     Capsule {
@@ -219,7 +223,7 @@ impl Ball {
                         end: CENTER_POST,
                         radius: CENTER_POST_RADIUS,
                     },
-                    |_| 160.0,
+                    Surface::Rebound { kick: 160.0 },
                 );
             }
         }
@@ -315,7 +319,7 @@ impl Ball {
         None
     }
 
-    fn free_contacts(&mut self, bats: &mut Bats, run: &mut Run) {
+    fn free_contacts(&mut self, sweep: Sweep, run: &mut Run) {
         if let Some(mut transit) = Transit::enter((self.x, self.y), self.dy, run.gravity_well()) {
             let path = transit.path();
             if let Some(destination) = run.wormhole_exit(path.shot) {
@@ -330,7 +334,7 @@ impl Ball {
         for fixture in FIXTURES.iter().enumerate() {
             self.fixture_contact(fixture, run);
         }
-        bats.collide(self);
+        sweep.collide(self);
     }
 
     fn recover_if_stuck(&mut self) {
@@ -362,12 +366,22 @@ impl Ball {
             return;
         }
         let fresh = self.contacts & bit == 0;
-        let surface = Capsule {
+        let shape = Capsule {
             start: fixture.start,
             end: fixture.end,
             radius: fixture.radius,
         };
-        match self.contact(surface, |_| if fresh { fixture.kind.kick() } else { 0.0 }) {
+        let surface = match fixture.kind {
+            // The inlane guides meet the flipper pivots. A return sliding
+            // down a held bat must also settle at that joint.
+            FixtureKind::Guide => Surface::Slide {
+                tip_velocity: (0.0, 0.0),
+            },
+            kind => Surface::Rebound {
+                kick: if fresh { kind.kick() } else { 0.0 },
+            },
+        };
+        match self.contact(shape, surface) {
             Contact::Clear => self.contacts &= !bit,
             Contact::Impact if fresh => {
                 self.contacts |= bit;
@@ -389,11 +403,7 @@ impl Ball {
         }
     }
 
-    fn contact(
-        &mut self,
-        Capsule { start, end, radius }: Capsule,
-        kick: impl FnOnce(f32) -> f32,
-    ) -> Contact {
+    fn contact(&mut self, Capsule { start, end, radius }: Capsule, surface: Surface) -> Contact {
         let (ax, ay) = start;
         let (sx, sy) = (end.0 - ax, end.1 - ay);
         let len_squared = sx * sx + sy * sy;
@@ -416,8 +426,19 @@ impl Ball {
         self.x = ax + sx * t + nx * reach;
         self.y = ay + sy * t + ny * reach;
         let inbound = self.dx * nx + self.dy * ny;
-        if inbound < 0.0 {
-            let speed = kick(ny) - inbound * 1.65;
+        let speed = match surface {
+            Surface::Rebound { kick } if inbound < 0.0 => kick - inbound * 1.65,
+            Surface::Rebound { .. } => 0.0,
+            Surface::Slide {
+                tip_velocity: (vx, vy),
+            } => {
+                // Match the outward speed of the face at the contact point.
+                // A still face only stops penetration, preserving the roll.
+                let face_speed = t * (vx * nx + vy * ny).max(0.0);
+                face_speed - inbound
+            }
+        };
+        if speed > 0.0 {
             self.dx += nx * speed;
             self.dy += ny * speed;
             Contact::Impact

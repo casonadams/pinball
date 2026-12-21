@@ -99,7 +99,7 @@ fn guide(records: Records) -> View {
         "Hold {launch} or the launch pad, then release. Try a short tap for a skill shot or hold to full power for the upper bumpers."
     );
     let flip_tip = format!(
-        "Use {left} and {right} or hold either flipper pad. Flip as the ball rolls toward the tip for a stronger shot. Both flippers work together."
+        "Use {left} and {right} or the flipper pads. Only the upstroke drives a shot. Hold to catch a return, release to let it roll, then flip near the tip for more power."
     );
     let nudge_tip = format!(
         "Nudge left ({nudge_left}), up ({up}) or right ({nudge_right}) with the keys or pads. Three quick nudges tilt the table. You lose scoring and flippers for this ball."

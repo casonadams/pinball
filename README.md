@@ -8,6 +8,8 @@ A single-player space pinball table for the browser. Work the flippers, start mi
 
 Hold **Space** or the bright launch pad. Release for a shot. A short tap sends the ball back through the skill switches. Try full power to reach the upper bumpers.
 
+**Time your flip.** The ball rolls down a resting flipper toward the drain. Hold a flipper up early to catch a return, release to let the ball roll, then press again near the tip for a stronger shot. Only the rising stroke drives the ball upfield.
+
 Aim for the three orange targets on the left, then shoot the blue **Ramp** to start a mission. At Cadet rank the bottom target selects **Target Practice**. Hit the marked bumpers eight times to earn 500,000 mission points. Gold arrows and rings mark the next useful contact.
 
 | Action | Keyboard | Touch |

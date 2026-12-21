@@ -22,12 +22,9 @@ fn sample(table: &Table) -> Sample {
     }
 }
 
-pub fn play(cadence_ms: &[u64], charge: f32, held: Option<Side>) -> Vec<Sample> {
+pub fn play(cadence_ms: &[u64], charge: f32, flip: Option<(usize, Side)>) -> Vec<Sample> {
     let mut clock = FrameClock::default();
     let mut table = Table::default();
-    if let Some(side) = held {
-        table.set_flipper(side, true);
-    }
     table.launch(charge);
     let mut remaining = 6_000;
     let mut trace = Vec::with_capacity(720);
@@ -35,6 +32,11 @@ pub fn play(cadence_ms: &[u64], charge: f32, held: Option<Side>) -> Vec<Sample> 
         let elapsed = remaining.min(frame);
         remaining -= elapsed;
         for _ in 0..clock.advance(Duration::from_millis(elapsed)) {
+            if let Some((tick, side)) = flip
+                && trace.len() == tick
+            {
+                table.set_flipper(side, true);
+            }
             match trace.len() {
                 400 => table.set_flipper(Side::Right, false),
                 482 => table.set_flipper(Side::Left, true),

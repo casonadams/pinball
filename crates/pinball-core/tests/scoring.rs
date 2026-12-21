@@ -27,7 +27,7 @@ fn each_drain_awards_one_crash_bonus_and_the_last_ends_the_run() {
 fn quick_deployment_drain_refeeds_without_awarding_a_crash_bonus() {
     for (charge, ball, bonus) in [
         (0.5, BallStatus::Ready(3), 0),
-        (0.38, BallStatus::Ready(2), 10_000),
+        (0.2, BallStatus::Ready(2), 10_000),
     ] {
         let mut table = Table::default();
         table.launch(charge);
