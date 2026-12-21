@@ -1,0 +1,14 @@
+[workspace]
+members = ["app", "crates/pinball-core"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.97"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+too_many_arguments = "warn"
+too_many_lines = "warn"

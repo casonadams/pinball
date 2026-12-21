@@ -1,0 +1,107 @@
+// Player-facing checks shared by the packaged game tests.
+import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const keys = {
+    Escape: ['Escape', 27], Space: [' ', 32], Tab: ['Tab', 9], Enter: ['Enter', 13],
+    KeyZ: ['z', 90], KeyA: ['a', 65], KeyX: ['x', 88], Slash: ['/', 191],
+    ArrowUp: ['ArrowUp', 38], Period: ['.', 190],
+};
+
+export function key(page, code, type, autoRepeat = false) {
+    const [key, windowsVirtualKeyCode] = keys[code];
+    return page('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode, autoRepeat });
+}
+
+export async function press(page, code, ms = 0) {
+    await key(page, code, 'rawKeyDown');
+    if (ms > 0) await delay(ms);
+    await key(page, code, 'keyUp');
+}
+
+export const buttons = `[...document.querySelectorAll('button,[role=button]')].map(element => {
+    const r = element.getBoundingClientRect();
+    const label = (element.ariaLabel || element.innerText).trim().replace(/\\s+/g, ' ');
+    return { label, x: r.x + r.width / 2, y: r.y + r.height / 2, width: r.width, height: r.height };
+})`;
+
+export async function point(page, label, id = 1) {
+    const list = await page.evaluate(buttons);
+    const hit = list.find(button => button.label === label);
+    assert.ok(hit, `Missing “${label}” in ${list.map(b => b.label).join(', ')}`);
+    return { x: hit.x, y: hit.y, id };
+}
+
+export async function click(page, label) {
+    const { x, y } = await point(page, label);
+    for (const type of ['mousePressed', 'mouseReleased']) {
+        await page('Input.dispatchMouseEvent', { x, y, type, button: 'left', clickCount: 1 });
+    }
+}
+
+export const touch = (page, type, ...touchPoints) =>
+    page('Input.dispatchTouchEvent', { type, touchPoints });
+
+export async function tap(page, label) {
+    await touch(page, 'touchStart', await point(page, label));
+    await touch(page, 'touchEnd');
+}
+
+export const liveCanvas = `[...document.querySelectorAll('canvas')]
+    .filter(c => c.getBoundingClientRect().height > 200).at(-1)`;
+
+// Sample the centers of the *painted* arms in both possible positions.
+// The dynamic layer has a transparent background. A lit control alone cannot pass.
+export const flipperPixels = `(() => {
+    const canvas = ${liveCanvas};
+    if (!canvas) return '';
+    const { width, height } = canvas.getBoundingClientRect();
+    const scale = Math.min(width / 332, height / 524);
+    const ctx = canvas.getContext('2d');
+    const ink = (x, y) => ctx.getImageData(
+        (width / 2 + (x - 150) * scale) * canvas.width / width,
+        (height / 2 + (y - 255) * scale) * canvas.height / height, 1, 1
+    ).data[3] > 160;
+    return [112, 188].map(x => {
+        const up = ink(x, 416.6), down = ink(x, 443.4);
+        return up === down ? '?' : up ? 'u' : 'd';
+    }).join('');
+})()`;
+
+export const expectBats = (page, state) => page.wait(`${flipperPixels} === '${state}'`);
+export const charging = /Charge [1-9]\d*%/;
+export const scored = /SCORE\s+(?:×\d+\s+)?0*[1-9][\d,]*/;
+export const fresh = /SCORE\s+(?:×\d+\s+)?0+\s+[\s\S]*?Ball 1\/3/;
+
+export async function offlineGame(page, mobile) {
+    await page('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
+    await page('Network.overrideNetworkState', {
+        offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+    });
+    assert.equal(await page.evaluate('navigator.onLine'), false);
+    // Use real display frames for input and motion. Each full launch follows
+    // the same unassisted path. Exactly one save per ball is available.
+    for (let i = 0; i < 6; i++) {
+        if (mobile) await touch(page, 'touchStart', await point(page, 'Hold to launch'));
+        else await key(page, 'Space', 'rawKeyDown');
+        await page.shows(/Charge 100%/);
+        if (mobile) await touch(page, 'touchEnd');
+        else await key(page, 'Space', 'keyUp');
+        await page.shows(/Ball in play/);
+        await page.shows(/Hold .*launch|Game over/);
+        const text = await page.text();
+        assert.match(text, i % 2 ? /Crash bonus/ : /Ball saved/);
+        if (i !== 5) assert.match(text, new RegExp(`Ball ${1 + Math.floor((i + 1) / 2)}/3`));
+    }
+    const text = await page.text();
+    assert.match(text, /Game over/);
+    const score = text.match(/Final score\s+([1-9][\d,]*)/)?.[1];
+    assert.equal(score, '78,000', text);
+    await (mobile ? tap : click)(page, 'New game');
+    await page.shows(fresh);
+    await page('Network.setBlockedURLs', { urls: [] });
+    await page('Network.overrideNetworkState', {
+        offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+    });
+    return score;
+}

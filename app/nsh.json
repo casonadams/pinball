@@ -1,0 +1,11 @@
+{
+  "name": "Ion Harbor Pinball",
+  "id": "io.github.casonadams.pinball",
+  "version": "0.1.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App",
+  "icon": "./icon.png",
+  "appearance": "dark",
+  "web": { "base": "/pinball/" }
+}

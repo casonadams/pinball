@@ -1,0 +1,260 @@
+mod support;
+use pinball_core::{BallStatus, Run, Shot, SkillLevel, TICKS_PER_SECOND, Table, TableEvent};
+use support::{complete_bank, shot_award};
+
+#[test]
+fn each_drain_awards_one_crash_bonus_and_the_last_ends_the_run() {
+    let mut run = Run::default();
+    for left in (1..=3).rev() {
+        assert_eq!(run.status().ball, BallStatus::Ready(left));
+        assert!(run.start_ball());
+        assert!(!run.start_ball());
+        run.hit(TableEvent::AttackBumper);
+        let before = run.status().score;
+        run.drain();
+        run.drain();
+        assert_eq!(run.status().score - before, 10_000);
+        assert_eq!(run.status().crash_bonus, 10_000);
+    }
+    assert_eq!(run.status().ball, BallStatus::GameOver);
+    assert_eq!(run.status().score, 31_500);
+    assert!(!run.start_ball());
+    run.hit(TableEvent::AttackBumper);
+    assert_eq!(run.status().score, 31_500);
+}
+
+#[test]
+fn quick_deployment_drain_refeeds_without_awarding_a_crash_bonus() {
+    for (charge, ball, bonus) in [
+        (0.5, BallStatus::Ready(3), 0),
+        (0.38, BallStatus::Ready(2), 10_000),
+    ] {
+        let mut table = Table::default();
+        table.launch(charge);
+        for _ in 0..1_000 {
+            if !table.is_live() {
+                break;
+            }
+            table.tick();
+        }
+        let status = table.status();
+        assert_eq!(status.ball, ball);
+        assert_eq!(status.crash_bonus, bonus);
+        assert_eq!(status.redeployed, ball == BallStatus::Ready(3));
+    }
+}
+
+#[test]
+fn grounded_bumper_contact_awards_points_once() {
+    let mut table = Table::default();
+    table.launch(1.0);
+    let initial_hit = (0..130).find(|_| {
+        table.tick();
+        table.status().score > 0
+    });
+    assert!(initial_hit.is_some());
+    assert_eq!(table.status().score, 500);
+    for _ in 0..3 {
+        table.tick();
+    }
+    assert_eq!(table.status().score, 500);
+}
+
+#[test]
+fn partial_launch_scores_when_it_returns_through_the_skill_exit() {
+    let mut table = Table::default();
+    table.launch(0.05);
+    let mut saw_switch = false;
+    let mut scored = false;
+    for _ in 0..250 {
+        table.tick();
+        if table.skill_level() == Some(SkillLevel::Three) {
+            saw_switch = true;
+            assert_eq!(table.status().score, 0);
+        }
+        if table.status().skill_shot.is_some() {
+            scored = true;
+            break;
+        }
+    }
+    assert!(saw_switch && scored);
+    assert_eq!(table.status().skill_shot, Some(SkillLevel::Three));
+    assert_eq!(table.status().score, 75_000);
+}
+
+#[test]
+fn duplicate_skill_events_do_not_score_or_replace_the_award() {
+    let mut run = Run::default();
+    run.start_ball();
+    run.hit(TableEvent::SkillShot(SkillLevel::Three));
+    run.hit(TableEvent::SkillShot(SkillLevel::Five));
+    assert_eq!(run.status().score, 75_000);
+    assert_eq!(run.status().skill_shot, Some(SkillLevel::Three));
+}
+
+#[test]
+fn fuel_chute_scores_with_the_multiplier_even_when_the_tank_is_full() {
+    use pinball_core::TargetBank;
+
+    let mut run = Run::default();
+    run.start_ball();
+    let full = run.status().fuel_seconds;
+    complete_bank(&mut run, TargetBank::Multiplier);
+    for _ in 0..TICKS_PER_SECOND {
+        run.tick();
+    }
+    assert_eq!(run.status().fuel_seconds, full - 1);
+
+    for _ in 0..2 {
+        let before = run.status().score;
+        run.hit(TableEvent::Refuel(pinball_core::FuelRollover::Full));
+        let after = run.status();
+        assert_eq!(after.score - before, 1_000);
+        assert_eq!(after.fuel_seconds, full);
+    }
+}
+
+#[test]
+fn partial_fuel_rollovers_raise_fuel_to_their_threshold_without_lowering_it() {
+    use pinball_core::FuelRollover::*;
+
+    for (level, seconds) in [
+        (OneSixth, 6),
+        (OneThird, 11),
+        (Half, 17),
+        (TwoThirds, 22),
+        (FiveSixths, 28),
+    ] {
+        let mut run = Run::default();
+        run.start_ball();
+        let event = TableEvent::Refuel(level);
+        run.hit(event);
+        assert_eq!(run.status().fuel_seconds, 33);
+        for _ in 0..33 * TICKS_PER_SECOND {
+            run.tick();
+        }
+        let before = run.status().score;
+        run.hit(event);
+        assert_eq!(run.status().score - before, 500);
+        assert_eq!(run.status().fuel_seconds, seconds);
+    }
+}
+
+#[test]
+fn the_first_skill_shot_refuels_but_duplicate_crossings_do_not() {
+    let mut run = Run::default();
+    run.start_ball();
+    let full = run.status().fuel_seconds;
+    let shot = TableEvent::SkillShot(SkillLevel::Three);
+    for _ in 0..TICKS_PER_SECOND {
+        run.tick();
+    }
+    assert_eq!(run.status().fuel_seconds, full - 1);
+
+    run.hit(shot);
+    assert_eq!(run.status().fuel_seconds, full);
+
+    for _ in 0..TICKS_PER_SECOND {
+        run.tick();
+    }
+    run.hit(shot);
+    assert_eq!(run.status().fuel_seconds, full - 1);
+}
+
+#[test]
+fn skill_shot_arms_both_reflexes_and_a_duplicate_cannot_extend_them() {
+    for (shot, ordinary, lit) in [
+        (Shot::LaunchRamp, 5_000, 25_000),
+        (Shot::Hyperspace, 10_000, 35_000),
+    ] {
+        for (ticks, expected) in [
+            (5 * TICKS_PER_SECOND - 1, lit),
+            (5 * TICKS_PER_SECOND, ordinary),
+        ] {
+            let mut run = Run::default();
+            run.start_ball();
+            run.hit(TableEvent::SkillShot(SkillLevel::Three));
+            for _ in 0..ticks {
+                run.tick();
+            }
+            let before = run.status();
+            assert_eq!(before.ramp_reflex_lit, expected == lit);
+            assert_eq!(before.hyperspace_reflex_lit, expected == lit);
+            run.hit(TableEvent::SkillShot(SkillLevel::Five));
+            run.hit(TableEvent::Shot(shot));
+            assert_eq!(
+                run.status().score - before.score,
+                expected,
+                "{shot:?} at tick {ticks}"
+            );
+        }
+    }
+}
+
+#[test]
+fn tilt_suppresses_score_until_next_ball_and_spaced_nudges_do_not_tilt() {
+    let mut run = Run::default();
+    run.start_ball();
+    assert!(run.nudge());
+    for _ in 0..2 * TICKS_PER_SECOND {
+        run.tick();
+    }
+    assert!(run.nudge());
+    assert!(run.nudge());
+    assert!(!run.nudge());
+    assert!(run.status().tilted);
+    run.hit(TableEvent::AttackBumper);
+    assert_eq!(run.status().score, 0);
+    run.drain();
+    assert_eq!(run.status().crash_bonus, 0);
+    run.start_ball();
+    assert!(!run.status().tilted);
+    run.hit(TableEvent::AttackBumper);
+    assert_eq!(run.status().score, 500);
+}
+
+#[test]
+fn repeating_a_full_launch_can_save_each_ball_only_once() {
+    let mut table = Table::default();
+    use BallStatus::{GameOver, Ready};
+    for (ball, saved) in [
+        (Ready(3), true),
+        (Ready(2), false),
+        (Ready(2), true),
+        (Ready(1), false),
+        (Ready(1), true),
+        (GameOver, false),
+    ] {
+        table.launch(1.0);
+        let mut protected = false;
+        for _ in 0..1_200 {
+            table.tick();
+            protected |= table.status().ball_save;
+            if !table.is_live() {
+                break;
+            }
+        }
+        let status = table.status();
+        assert_eq!(status.ball, ball);
+        assert_eq!(protected, saved);
+        assert_eq!(status.redeployed, saved);
+        assert_eq!(status.crash_bonus, if saved { 0 } else { 10_000 });
+    }
+    assert_eq!(table.status().score, 78_000);
+}
+
+#[test]
+fn ramp_reflex_replaces_multiplied_ramp_points_until_it_expires() {
+    use pinball_core::TargetBank;
+    let mut run = Run::default();
+    run.start_ball();
+    complete_bank(&mut run, TargetBank::Multiplier);
+    assert_eq!(shot_award(&mut run, Shot::LaunchRamp), 10_000);
+    run.hit(TableEvent::SkillShot(SkillLevel::One));
+    for _ in 0..(5 * TICKS_PER_SECOND - 1) {
+        run.tick();
+    }
+    assert_eq!(shot_award(&mut run, Shot::LaunchRamp), 25_000);
+    run.tick();
+    assert_eq!(shot_award(&mut run, Shot::LaunchRamp), 10_000);
+}

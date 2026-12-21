@@ -1,0 +1,395 @@
+use nsh_core::prelude::*;
+use pinball_core::{BallReturn, BallStatus, MissionStatus, Rank, Status};
+
+use crate::{
+    Session,
+    art::{Icon, balls, icon, logo},
+    records::Records,
+    theme::*,
+};
+
+pub(super) fn number(value: u64) -> String {
+    let score = value.to_string();
+    let mut output = String::with_capacity(score.len() + score.len() / 3);
+    for (i, ch) in score.chars().enumerate() {
+        if i != 0 && (score.len() - i).is_multiple_of(3) {
+            output.push(',');
+        }
+        output.push(ch);
+    }
+    output
+}
+
+fn remaining(s: Status) -> u8 {
+    match s.ball {
+        BallStatus::Ready(left) | BallStatus::Live(left) => left,
+        BallStatus::GameOver => 0,
+    }
+}
+
+fn ball_label(s: Status) -> String {
+    match remaining(s) {
+        0 => "Game over".to_owned(),
+        n => format!("Ball {}/3", 4 - n),
+    }
+}
+
+fn live_tilt(s: Status) -> bool {
+    s.tilted && matches!(s.ball, BallStatus::Live(_))
+}
+
+fn mission_title(s: Status) -> String {
+    if live_tilt(s) {
+        return "Tilt".to_owned();
+    }
+    if s.ball == BallStatus::GameOver {
+        return "Game over".to_owned();
+    }
+    match s.mission {
+        MissionStatus::Choose => "Select a mission".to_owned(),
+        MissionStatus::Ready(m) | MissionStatus::Active { mission: m, .. } => m.name().to_owned(),
+        MissionStatus::Complete { mission, .. } => format!("{} complete", mission.name()),
+        MissionStatus::Expired => "Out of fuel".to_owned(),
+    }
+}
+
+fn objective(s: Status, brief: bool) -> String {
+    if s.ball == BallStatus::GameOver {
+        return "Choose New game to play again.".to_owned();
+    }
+    if live_tilt(s) {
+        return "Flippers and scoring disabled for this ball.".to_owned();
+    }
+    match s.mission {
+        MissionStatus::Choose if brief => {
+            "Hit an orange target, then shoot the blue ramp.".to_owned()
+        }
+        MissionStatus::Choose => {
+            "Hit an orange target, then shoot the blue ramp to start.".to_owned()
+        }
+        MissionStatus::Ready(_) if s.fuel_seconds == 0 => "Refuel at the green targets.".to_owned(),
+        MissionStatus::Ready(_) => "Shoot the blue ramp to start.".to_owned(),
+        MissionStatus::Active { mission, remaining } => {
+            format!("{remaining} × {}", mission.stage_objective(s.mission_stage))
+        }
+        MissionStatus::Complete { points, .. } => {
+            format!("+{}  ·  {}", number(points), rank_progress(s))
+        }
+        MissionStatus::Expired => "Mission ended. Refuel at the green targets.".to_owned(),
+    }
+}
+
+fn rank_progress(s: Status) -> String {
+    if s.rank == Rank::FleetAdmiral {
+        return "Top rank".to_owned();
+    }
+    format!("Rank {}/{}", s.rank_cells, s.rank.required())
+}
+
+fn settled(s: Status) -> String {
+    match s.ball_return {
+        Some(BallReturn::Save) => "Ball saved · Launch again".to_owned(),
+        Some(BallReturn::Replay) => "Replay · Launch again".to_owned(),
+        Some(BallReturn::Extra) if s.tilted => "Tilt · Extra ball ready".to_owned(),
+        Some(BallReturn::Extra) => format!("Extra ball · Bonus +{}", number(s.crash_bonus)),
+        None if s.tilted => "Tilt · No crash bonus".to_owned(),
+        None if s.crash_bonus > 0 => format!("Crash bonus +{}", number(s.crash_bonus)),
+        None => String::new(),
+    }
+}
+
+fn lit_feature(s: Status) -> Option<String> {
+    if s.extra_ball_lit {
+        return Some("Extra ball · Aim for an outlane".to_owned());
+    }
+    if s.replay {
+        return Some("Replay lit".to_owned());
+    }
+    if s.gravity_well {
+        return Some("Gravity Well lit".to_owned());
+    }
+    s.wormhole_destination
+        .map(|shot| format!("Aim for the {}", shot.name().to_lowercase()))
+}
+
+fn bonus(s: Status) -> String {
+    if s.extra_balls > 0 {
+        return format!("Extra balls ×{}", s.extra_balls);
+    }
+    if s.bonus_lane_lit {
+        return "Bonus lane lit".to_owned();
+    }
+    if s.jackpot_building {
+        return "Jackpot building".to_owned();
+    }
+    if s.banked_bonus > 0 {
+        return format!("Bonus {}", number(s.banked_bonus));
+    }
+    String::new()
+}
+
+fn award(s: Status, skill: bool) -> String {
+    if !matches!(s.ball, BallStatus::Live(_)) {
+        return settled(s);
+    }
+    if s.tilted {
+        return "Tilt".to_owned();
+    }
+    if s.nudges == 2 {
+        return "Tilt warning · Ease off".to_owned();
+    }
+    if let Some(level) = s.skill_shot.filter(|_| skill) {
+        return format!("Skill shot +{}", number(level.points()));
+    }
+    if let Some(feature) = lit_feature(s) {
+        return feature;
+    }
+    if s.ball_save {
+        return "Ball save active".to_owned();
+    }
+    bonus(s)
+}
+
+fn reflex(s: Status) -> &'static str {
+    match (s.ramp_reflex_lit, s.hyperspace_reflex_lit) {
+        (true, true) => "Reflex · Ramp + Hyperspace",
+        (true, _) => "Reflex · Ramp",
+        (_, true) => "Reflex · Hyperspace",
+        _ => "",
+    }
+}
+
+pub(super) fn warning(records: Records) -> impl IntoElement {
+    dynamic(move || {
+        let warning = records.warning();
+        (!warning.is_empty()).then(|| typeface(warning, 13., PEACH).role(AccessibilityRole::Alert))
+    })
+}
+
+pub(super) fn scoreboard(session: Session, width: f32) -> View {
+    let status = session.status;
+    let record = session.records;
+    let score = move || format!("{:08}", status.get().score);
+    let max = width - 38.;
+    tile()
+        .p_4()
+        .gap_3()
+        .child(
+            view()
+                .gap_1()
+                .child(
+                    row()
+                        .justify_between()
+                        .child(label("SCORE").text_color(rgb(CYAN)))
+                        .child(
+                            digits(move || format!("×{}", status.get().multiplier), 16.)
+                                .text_color(rgb(CYAN)),
+                        ),
+                )
+                .child(
+                    digits(score, 39.)
+                        .letter_spacing(px(0.6))
+                        .text_size(move || px((max / (score().len() as f32 * 0.725)).min(43.)))
+                        .label(move || format!("Score {}", number(status.get().score))),
+                ),
+        )
+        .child(
+            row()
+                .gap_2()
+                .child(icon(Icon::Trophy, PEACH))
+                .child(typeface("Best", 14., MUTED).flex_1())
+                .child(
+                    digits(move || number(record.best()), 16.)
+                        .text_color(rgb(PEACH))
+                        .text_size(move || {
+                            px(if record.best() >= 1_000_000_000_000 {
+                                10.
+                            } else {
+                                16.
+                            })
+                        }),
+                ),
+        )
+        .child(rule())
+        .child(
+            row()
+                .justify_between()
+                .child(
+                    typeface(move || ball_label(status.get()), 16., ICE)
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(balls(move || remaining(status.get()))),
+        )
+}
+
+pub(super) fn instruments(status: Memo<Status>) -> View {
+    view()
+        .gap_3()
+        .px_1()
+        .child(
+            row()
+                .gap_2()
+                .child(icon(Icon::Medal, CYAN))
+                .child(label("RANK").flex_1())
+                .child(
+                    typeface(move || status.get().rank.name(), 15., ICE)
+                        .font_weight(FontWeight::BOLD),
+                ),
+        )
+        .child(
+            row()
+                .gap_2()
+                .child(icon(Icon::Bolt, PEACH))
+                .child(label("FUEL").flex_1())
+                .child(digits(move || fuel(status.get()), 15.)),
+        )
+        .child(fuel_bar(status))
+}
+
+fn fuel(s: Status) -> String {
+    match s.ball {
+        BallStatus::Ready(_) => "Ready".to_owned(),
+        _ => format!("{}s", s.fuel_seconds),
+    }
+}
+
+fn fuel_bar(status: Memo<Status>) -> View {
+    let mut bar = row().gap(px(3.));
+    for i in 0..11 {
+        bar = bar.child(view().flex_1().h(px(7.)).rounded(px(2.)).bg(move || {
+            rgb(match status.get().fuel_seconds {
+                seconds if seconds <= i * 3 => 0x293e5a,
+                1..=6 => 0xff8c68,
+                _ => CYAN,
+            })
+        }));
+    }
+    bar
+}
+
+pub(super) fn mission(status: Memo<Status>) -> View {
+    tile()
+        .p_4()
+        .gap_2()
+        .child(
+            row()
+                .gap_2()
+                .child(icon(Icon::Aim, PEACH))
+                .child(label("MISSION").text_color(rgb(PEACH))),
+        )
+        .child(
+            typeface(move || mission_title(status.get()), 20., ICE).font_weight(FontWeight::BOLD),
+        )
+        .child(typeface(move || objective(status.get(), false), 15., MUTED))
+}
+
+pub(super) fn messages(session: Session) -> View {
+    let status = session.status;
+    let skill = computed(move || session.play.motion.get().skill_ticks > 0);
+    let shot = computed(move || session.play.table.get().active_shot());
+    view()
+        .min_h(px(45.))
+        .gap_1()
+        .child(
+            typeface(
+                move || {
+                    if let Some(shot) = shot.get() {
+                        return shot.name().to_owned();
+                    }
+                    award(status.get(), skill.get())
+                },
+                14.,
+                PEACH,
+            )
+            .font_weight(FontWeight::SEMIBOLD)
+            .role(AccessibilityRole::Status),
+        )
+        .child(typeface(move || reflex(status.get()), 13., 0x82f2ac))
+        .child(warning(session.records))
+}
+
+pub(super) fn compact_score(status: Memo<Status>) -> View {
+    view()
+        .flex_1()
+        .min_w(px(0.))
+        .child(label("SCORE").text_color(rgb(CYAN)))
+        .child(
+            digits(move || number(status.get().score), 24.).text_size(move || {
+                px((170. / number(status.get().score).len() as f32).clamp(12., 24.))
+            }),
+        )
+}
+
+fn compact_fuel(status: Status) -> String {
+    match status.ball {
+        BallStatus::Ready(_) => "Fuel ready".to_owned(),
+        _ => format!("Fuel {}s", status.fuel_seconds),
+    }
+}
+
+fn stats(status: Memo<Status>, view: View, stacked: bool) -> View {
+    view.child(digits(move || ball_label(status.get()), 14.))
+        .child(
+            typeface(move || status.get().rank.name(), 14., ICE).font_weight(FontWeight::SEMIBOLD),
+        )
+        .child((!stacked).then(|| {
+            digits(move || format!("×{}", status.get().multiplier), 14.).text_color(rgb(CYAN))
+        }))
+        .child(digits(move || compact_fuel(status.get()), 13.).text_color(rgb(MUTED)))
+        .child(stacked.then(|| fuel_bar(status)))
+}
+
+pub(super) fn compact_stats(status: Memo<Status>) -> View {
+    stats(status, row().justify_between(), false)
+}
+
+pub(super) fn side_stats(status: Memo<Status>) -> View {
+    stats(status, view().gap_1(), true)
+}
+
+pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
+    let status = session.status;
+    let skill = computed(move || session.play.motion.get().skill_ticks > 0);
+    let show_title = computed(move || {
+        let s = status.get();
+        portrait && s.ball == BallStatus::Ready(3) && s.score == 0 && !s.redeployed
+    });
+    view()
+        .gap_1()
+        .child(
+            typeface(
+                move || {
+                    let s = status.get();
+                    if matches!(s.mission, MissionStatus::Choose) && !live_tilt(s) {
+                        objective(s, true)
+                    } else {
+                        format!("{} · {}", mission_title(s), objective(s, true))
+                    }
+                },
+                13.,
+                ICE,
+            )
+            .font_weight(FontWeight::SEMIBOLD),
+        )
+        .child(dynamic(move || {
+            if show_title.get() {
+                return row()
+                    .gap_3()
+                    .child(rule().flex_1())
+                    .child(logo(129.))
+                    .child(rule().flex_1());
+            }
+            view().child(typeface(
+                move || {
+                    let s = status.get();
+                    [award(s, skill.get()), reflex(s).to_owned()]
+                        .into_iter()
+                        .filter(|line| !line.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("   ")
+                },
+                12.,
+                PEACH,
+            ))
+        }))
+}

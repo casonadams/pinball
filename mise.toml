@@ -1,0 +1,76 @@
+[tools]
+"github:longbridge/nsh" = "0.10.1"
+"cargo:wasm-bindgen-cli" = "0.2.129"
+
+[tasks.rust]
+run = ["cargo fmt --all --check", "cargo clippy --workspace --all-targets --locked -- -D warnings", "cargo check --locked --target wasm32-unknown-unknown -p pinball-app", "cargo test --workspace --locked"]
+
+[tasks.web]
+dir = "app"
+run = '''
+set -eu
+llvm=/opt/homebrew/opt/llvm/bin
+if [ -x "$llvm/clang" ]; then
+  export CC_wasm32_unknown_unknown="${CC_wasm32_unknown_unknown:-$llvm/clang}"
+  export AR_wasm32_unknown_unknown="${AR_wasm32_unknown_unknown:-$llvm/llvm-ar}"
+fi
+# Panic locations in release Wasm contain absolute paths even after stripping.
+# Keep the flags target-specific so NSH's getrandom configuration still applies.
+pinball_path_prefix() {
+  # Cargo separates these flags at spaces. Map the enclosing directory
+  # when a checkout lives in a directory such as "My Games".
+  case "$1" in
+    *" "*) dirname "${1%% *}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+project=$(pinball_path_prefix "$(cd .. && pwd -P)")
+registry=$(pinball_path_prefix "${CARGO_HOME:-$HOME/.cargo}")
+export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS:+$CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS }--remap-path-prefix=$project=/game --remap-path-prefix=$registry=/cargo"
+nsh package --target web --out ../target/package
+mkdir -p ../dist/Pinball
+rsync -a --delete "../target/package/Ion Harbor Pinball/" ../dist/Pinball/
+touch ../dist/Pinball/.nojekyll
+cd ..
+python3 tools/notices.py
+'''
+
+[tasks.test-web]
+run = "python3 tools/check_web.py"
+
+[tasks.zip]
+depends = ["web"]
+run = ["python3 tools/check_web.py", "python3 tools/archive.py"]
+
+[tasks.test-browser]
+run = "python3 tools/check_web.py --browser"
+
+[tasks.test-timing]
+run = "python3 tools/check_web.py --timing"
+
+[tasks.serve]
+depends = ["web"]
+run = '''
+set -eu
+mkdir -p target/serve
+ln -sfn ../../dist/Pinball target/serve/pinball
+python3 -m http.server 4173 --bind 127.0.0.1 --directory target/serve
+'''
+
+[tasks.test-traces]
+run = '''
+set -eu
+src=crates/pinball-core/tests/cadence/compare.rs
+target_dir="${CARGO_TARGET_DIR:-target}"
+out="$target_dir/traces"
+wasm=wasm32-unknown-unknown
+mkdir -p "$out"
+export PINBALL_TRACE="$(cd "$out" && pwd)/native.txt"
+rustfmt --edition 2024 --check "$src"
+cargo build --release -p pinball-core --locked
+rustc --edition=2024 -D warnings -O "$src" --extern pinball_core="$target_dir/release/libpinball_core.rlib" -o "$out/native"
+"$out/native" > "$PINBALL_TRACE"
+cargo build --release -p pinball-core --locked --target "$wasm"
+rustc --edition=2024 -D warnings -O "$src" --target "$wasm" --extern pinball_core="$target_dir/$wasm/release/libpinball_core.rlib" -o "$out/check.wasm"
+node tools/check_traces.mjs "$out/check.wasm"
+'''

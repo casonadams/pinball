@@ -1,0 +1,339 @@
+use nsh_core::{
+    TouchPhase,
+    element::TouchEvent,
+    keyboard::{KeyCapture, KeyEvent},
+    keymap::{Key, Keystroke, Modifiers},
+    prelude::*,
+};
+use pinball_core::{Nudge, Side};
+
+use crate::{
+    art::{Icon, icon},
+    play::{Action, Play, Release, Source},
+    records::{Records, key_name, valid_key},
+    sound::Audio,
+    theme::*,
+};
+
+const ACTIONS: [Action; 6] = [
+    Action::Flip(Side::Left),
+    Action::Flip(Side::Right),
+    Action::Launch,
+    Action::Nudge(Nudge::Left),
+    Action::Nudge(Nudge::Right),
+    Action::Nudge(Nudge::Up),
+];
+
+pub(super) fn keyboard(play: Play, records: Records, view: View) -> View {
+    let active =
+        computed(move || capture(records.keys().into_iter().map(binding).chain([Key::Escape])));
+    let editing = capture(
+        ('a'..='z')
+            .chain('0'..='9')
+            .chain(['/', '.', ' ', '^'])
+            .map(binding)
+            .chain([Key::Escape]),
+    );
+    let paused = capture([Key::Escape]);
+    let game_over = computed(move || play.game_over());
+    view.capture_keys(move || {
+        if records.section.get().is_some() {
+            if records.editing.get().is_some() {
+                editing.clone()
+            } else {
+                paused.clone()
+            }
+        } else if game_over.get() {
+            KeyCapture::None
+        } else if play.paused() {
+            paused.clone()
+        } else {
+            active.get()
+        }
+    })
+    .on_key_down(move |event: &KeyEvent| {
+        if event.repeat || !event.default_prevented {
+            return;
+        }
+        let name = event.key.as_str();
+        if records.section.get().is_some() {
+            menu_key(records, name);
+        } else if let Some(action) = gameplay_key(records, name) {
+            play.press(action, key_source(event));
+        }
+    })
+    .on_key_up(move |event: &KeyEvent| {
+        let source = key_source(event);
+        let release = Release {
+            source: &source,
+            canceled: event.cancelled,
+        };
+        for action in [
+            Action::Flip(Side::Left),
+            Action::Flip(Side::Right),
+            Action::Launch,
+        ] {
+            play.release(action, release);
+        }
+    })
+}
+
+fn menu_key(records: Records, name: &str) {
+    match (records.editing.get(), name) {
+        (Some(_), "Escape") => records.edit(None),
+        (None, "Escape") => records.close(),
+        (Some(index), _) => {
+            if let Some(key) = character(name) {
+                records.rebind(index, key);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn gameplay_key(records: Records, name: &str) -> Option<Action> {
+    if name == "Escape" {
+        return Some(Action::Pause);
+    }
+    let key = character(name)?;
+    let index = records
+        .keys()
+        .iter()
+        .position(|&assigned| assigned == key)?;
+    Some(ACTIONS[index])
+}
+
+fn capture(keys: impl IntoIterator<Item = Key>) -> KeyCapture {
+    KeyCapture::keys(keys.into_iter().map(|key| Keystroke {
+        key,
+        modifiers: Modifiers::default(),
+    }))
+}
+
+fn binding(key: char) -> Key {
+    if key == '^' { Key::Up } else { Key::Char(key) }
+}
+
+fn character(name: &str) -> Option<char> {
+    match name {
+        "ArrowUp" => Some('^'),
+        name if name.len() == 1 => {
+            let key = char::from(name.as_bytes()[0].to_ascii_lowercase());
+            valid_key(key).then_some(key)
+        }
+        _ => None,
+    }
+}
+
+fn key_source(event: &KeyEvent) -> Source {
+    Source::Key(if event.code.is_empty() {
+        event.key.clone()
+    } else {
+        event.code.clone()
+    })
+}
+
+pub(super) fn pause_button(play: Play) -> View {
+    button()
+        .flex_1()
+        .on_press(move || {
+            if play.game_over() {
+                play.restart();
+            } else {
+                play.toggle_pause();
+            }
+        })
+        .child(dynamic(move || {
+            icon(
+                if play.paused() || play.game_over() {
+                    Icon::Play
+                } else {
+                    Icon::Pause
+                },
+                CYAN,
+            )
+        }))
+        .child(
+            typeface(
+                move || {
+                    if play.game_over() {
+                        "New game"
+                    } else if play.paused() {
+                        "Resume"
+                    } else {
+                        "Pause"
+                    }
+                },
+                14.,
+                ICE,
+            )
+            .font_weight(FontWeight::SEMIBOLD),
+        )
+}
+
+fn sound_state(audio: Audio) -> (&'static str, Icon, u32) {
+    if audio.unavailable() {
+        ("Sound unavailable", Icon::Muted, PEACH)
+    } else if audio.muted() {
+        ("Unmute", Icon::Muted, CYAN)
+    } else {
+        ("Mute", Icon::Speaker, CYAN)
+    }
+}
+
+pub(super) fn sound_button(audio: Audio, compact: bool) -> View {
+    let title = move || sound_state(audio).0;
+    let pad = button()
+        .disabled(move || audio.unavailable())
+        .on_press(move || audio.toggle())
+        .label(title)
+        .child(dynamic(move || {
+            let (_, symbol, color) = sound_state(audio);
+            icon(symbol, color)
+        }));
+    if compact {
+        pad.w(px(46.))
+    } else {
+        pad.px_3().max_w(px(136.)).child(
+            typeface(title, 14., ICE)
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_center()
+                .flex_shrink(1.),
+        )
+    }
+}
+
+pub(super) fn flipper(play: Play, side: Side) -> View {
+    let name = if side == Side::Left {
+        "Left flipper"
+    } else {
+        "Right flipper"
+    };
+    hold_pad(play, Action::Flip(side))
+        .h(px(58.))
+        .flex_1()
+        .label(name)
+        .bg(move || {
+            rgb(if play.flipper_held(side) {
+                0x197d80
+            } else {
+                0x15354e
+            })
+        })
+        .border_color(move || {
+            rgb(if play.flipper_held(side) {
+                CYAN
+            } else {
+                0x347678
+            })
+        })
+        .child(typeface(name, 15., ICE).font_weight(FontWeight::BOLD))
+}
+
+pub(super) fn nudge(play: Play, direction: Nudge) -> View {
+    let title = match direction {
+        Nudge::Left => "Nudge left",
+        Nudge::Up => "Nudge up",
+        Nudge::Right => "Nudge right",
+    };
+    button()
+        .flex_1()
+        .disabled(move || play.paused() || play.game_over())
+        .on_press(move || play.nudge(direction))
+        .child(
+            typeface(title, 13., ICE)
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_center(),
+        )
+}
+
+fn launch_label(play: Play, records: Records, compact: bool) -> String {
+    if let Some(percent) = play.charge_percent() {
+        return format!("Charge {percent}%");
+    }
+    if play.game_over() {
+        return "Game over".to_owned();
+    }
+    if play.paused() {
+        return "Paused".to_owned();
+    }
+    if play.table.get().is_live() {
+        return "Ball in play".to_owned();
+    }
+    if compact {
+        "Hold to launch".to_owned()
+    } else {
+        format!("Hold {} to launch", key_name(records.keys()[2]))
+    }
+}
+
+pub(super) fn launch(play: Play, records: Records, compact: bool) -> View {
+    let label = move || launch_label(play, records, compact);
+    let ready = move || !play.table.get().is_live() && !play.game_over() && !play.paused();
+    let pad = hold_pad(play, Action::Launch)
+        .flex_1()
+        .label(label)
+        .border_color(move || rgb(if ready() { CYAN } else { BORDER }))
+        .bg(move || {
+            rgb(if play.charge_percent().is_some() {
+                0xf8c57d
+            } else if ready() {
+                CYAN
+            } else {
+                0x12243e
+            })
+        })
+        .child(
+            (!compact)
+                .then(|| dynamic(move || icon(Icon::Rocket, if ready() { DEEP } else { CYAN }))),
+        )
+        .child(
+            typeface(label, if compact { 13. } else { 16. }, ICE)
+                .text_color(move || rgb(if ready() { DEEP } else { ICE }))
+                .text_center()
+                .font_weight(FontWeight::BOLD),
+        )
+        .child(dynamic(move || {
+            play.charge_percent().map(|percent| {
+                view()
+                    .absolute()
+                    .bottom(px(2.))
+                    .left(px(0.))
+                    .h(px(4.))
+                    .rounded(px(4.))
+                    .bg(rgb(0x126573))
+                    .w(relative(percent as f32 / 100.))
+            })
+        }));
+    if compact {
+        pad
+    } else {
+        pad.flex_grow(0.).min_h(px(56.))
+    }
+}
+
+fn hold_pad(play: Play, action: Action) -> View {
+    button()
+        .disabled(move || {
+            play.paused()
+                || play.game_over()
+                || (matches!(action, Action::Launch) && play.table.get().is_live())
+        })
+        .role(AccessibilityRole::Button)
+        .on_touch(move |event: &TouchEvent| {
+            for point in event.points.iter().filter(|p| p.changed) {
+                let source = Source::Touch(point.id);
+                match event.phase {
+                    TouchPhase::Start => play.press(action, source),
+                    TouchPhase::End | TouchPhase::Cancel => play.release(
+                        action,
+                        Release {
+                            source: &source,
+                            canceled: event.phase == TouchPhase::Cancel,
+                        },
+                    ),
+                    TouchPhase::Move => {}
+                }
+            }
+        })
+}

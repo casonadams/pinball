@@ -1,0 +1,255 @@
+use nsh_core::prelude::*;
+use pinball_core::{HEIGHT, LANE_EXIT_Y, LAUNCH_X, SKILL_EXIT_Y};
+
+use super::{
+    cosmos,
+    ink::{Ink, Pos, at, linear, screen, sphere},
+};
+
+const FACE: &[Pos] = &[
+    (15., 36.),
+    (24., 20.),
+    (45., 12.),
+    (255., 12.),
+    (276., 20.),
+    (285., 36.),
+    (300., 482.),
+    (294., 500.),
+    (6., 500.),
+    (0., 482.),
+];
+
+pub fn draw(ink: &mut Ink) {
+    let mut outline = FACE.to_vec();
+    outline.push(FACE[0]);
+    let edge = linear(
+        (0., 0.),
+        (0., HEIGHT),
+        &[0x9cb1cf, 0x31486b, 0x586a92, 0x1a2641, 0x7c95b9, 0x283858],
+    );
+    let inner = linear(
+        (0., 0.),
+        (300., 0.),
+        &[0x6cfbf1, 0x428abe, 0x8c80f4, 0x4683bb, 0x6cfbf1],
+    );
+    ink.line(&outline, (28., rgb(0x030811)));
+    ink.line(&outline, (24., edge));
+    ink.line(&outline, (21., rgb(0x111e36)));
+    ink.line(&outline, (16., inner));
+    ink.line(&outline, (13., rgb(0x081326)));
+    ink.line(&outline, (6., rgb(0x455879)));
+    ink.clip(FACE);
+    bed(ink);
+    apron(ink);
+    launcher(ink);
+    ink.restore();
+    edging(ink);
+}
+
+fn bed(ink: &mut Ink) {
+    let gradient = linear(
+        (100., 0.),
+        (190., 486.),
+        &[0x0c1e3b, 0x123459, 0x0d1737, 0x14183c, 0x0c2342, 0x09132a],
+    );
+    ink.shape(FACE, gradient);
+    ink.glow(((120., 160.), 147.), 0x6840b16b);
+    ink.glow(((260., 290.), 148.), 0x0a98ad55);
+    ink.glow(((7., 96.), 104.), 0x0de4ff50);
+    for r in [52., 56., 74., 98., 102., 144., 149.] {
+        ink.ring(((146., 340.), r), (0.6, rgba(0x76b4ea3d)));
+    }
+    for (at, direction) in [((23., 216.), 1.), ((256., 110.), -1.)] {
+        ink.local(at, 0.);
+        ink.add(|p| p.scale(direction, 1.));
+        for n in 0..4 {
+            let s = n as f32 * 5.;
+            ink.line(
+                &[(s, -52.), (s, 0.), (s + 50., 68.), (s + 50., 119.)],
+                (0.7, rgba(0x66cefa45)),
+            );
+            ink.disc(((s + 50., 119.), 1.3), rgb(0x4c799d));
+        }
+        ink.restore();
+    }
+    cosmos::stars(ink, (300., 475.), 240);
+    cosmos::planet(ink, (83., 53.), 27.);
+    ink.spark(((125., 72.), 5.), 0xffde97);
+    ink.spark(((186., 253.), 3.8), 0xa1e9ff);
+    ink.spark(((25., 293.), 4.2), 0xffeedd);
+    ink.spark(((223., 305.), 3.1), 0xc0f7ff);
+    // The printed flight path curves behind the center well.
+    ink.add(|p| {
+        p.save()
+            .begin_path()
+            .move_to(48., 434.)
+            .bezier_curve_to(at((92., 238.)), at((252., 388.)), at((214., 441.)))
+            .line_dash(&[px(2.), px(4.)])
+            .line_width(1.)
+            .stroke_color(rgba(0xb6e1ef55))
+            .stroke()
+            .restore()
+    });
+    spacecraft(ink);
+}
+
+fn spacecraft(ink: &mut Ink) {
+    ink.local((147., 388.), 0.);
+    ink.glow(((0., 5.), 52.), 0x117eaf9a);
+    // Swept wings and twin engine exhausts.
+    for sign in [-1., 1.] {
+        ink.add(|p| p.save().scale(sign, 1.));
+        ink.shape(
+            &[
+                (0., -26.),
+                (14., -8.),
+                (27., 5.),
+                (40., 11.),
+                (47., 21.),
+                (8., 15.),
+                (0., 23.),
+            ],
+            rgb(0x081734),
+        );
+        ink.shape(
+            &[(4., -13.), (16., 1.), (37., 11.), (41., 17.), (8., 10.)],
+            linear((0., -10.), (29., 20.), &[0xb6e3fc, 0x5398c8, 0x255184]),
+        );
+        ink.shape(&[(11., 1.), (25., 9.), (13., 6.)], rgb(0x142f5f));
+        ink.line(&[(35., 11.), (41., 17.)], (2., rgb(0xf5875e)));
+        ink.line(&[(12., 11.), (12., -8.)], (3., rgb(0x183557)));
+        ink.line(&[(12., -8.), (12., 0.)], (1., rgb(0xbff4ff)));
+        ink.glow(((11., 15.), 9.), 0x2cdbffdc);
+        ink.shape(&[(9., 12.), (14., 12.), (11., 25.)], rgba(0x5deeffaa));
+        ink.line(&[(10., 12.), (13., 12.)], (2., rgb(0xecffff)));
+        ink.restore();
+    }
+    ink.shape(
+        &[
+            (0., -29.),
+            (8., -3.),
+            (7., 13.),
+            (0., 19.),
+            (-7., 13.),
+            (-8., -3.),
+        ],
+        linear(
+            (-8., 0.),
+            (8., 0.),
+            &[0x39638a, 0xdbfaff, 0x6bb0d9, 0x1c3a70],
+        ),
+    );
+    ink.shape(
+        &[(0., -14.), (4., 0.), (2., 6.), (-2., 6.), (-4., 0.)],
+        rgb(0x08314c),
+    );
+    ink.line(&[(-1.2, -5.), (-2., 0.)], (1.5, rgb(0x54f7f5)));
+    ink.restore();
+}
+
+fn launcher(ink: &mut Ink) {
+    let foot = screen((LAUNCH_X, HEIGHT));
+    let head = screen((LAUNCH_X, LANE_EXIT_Y));
+    ink.line(&[head, foot], (25., rgba(0x030915c9)));
+    ink.line(&[head, foot], (18., rgb(0x183357)));
+    ink.line(&[head, foot], (12., rgb(0x10203a)));
+    for x in [LAUNCH_X - 11., LAUNCH_X + 11.] {
+        for (a, b) in [
+            (LANE_EXIT_Y, SKILL_EXIT_Y - 7.),
+            (SKILL_EXIT_Y + 7., HEIGHT),
+        ] {
+            let rail = [screen((x, a)), screen((x, b))];
+            ink.line(&rail, (2.6, rgb(0x334b72)));
+            ink.line(&rail, (0.7, rgb(0x9bbad5)));
+        }
+    }
+    let (x, y) = screen((LAUNCH_X, SKILL_EXIT_Y));
+    ink.line(
+        &[(x - 15., y + 4.), (x - 20., y), (x - 15., y - 4.)],
+        (1.8, rgb(0xffba67)),
+    );
+    for y in [365., 380., 395.] {
+        let (x, y) = screen((LAUNCH_X, y));
+        ink.line(
+            &[(x - 4., y + 4.), (x, y), (x + 4., y + 4.)],
+            (2.5, rgb(0x4bdcdf)),
+        );
+    }
+    ink.local(screen((LAUNCH_X, 325.)), 1.54);
+    ink.word(("L A U N C H", (0., 2.5)), (7, 0xa1daec));
+    ink.restore();
+    for i in 0..4 {
+        let y = 486. + 4. * i as f32;
+        let (x, _) = screen((LAUNCH_X, y));
+        ink.line(
+            &[(x - 6., y + 1.5), (x + 6., y - 1.5)],
+            (2.4, rgb(0x708eac)),
+        );
+        ink.line(&[(x - 6., y), (x + 6., y - 2.)], (0.8, rgb(0xceecff)));
+    }
+}
+
+fn apron(ink: &mut Ink) {
+    for sign in [1., -1.] {
+        ink.local((150., 0.), 0.);
+        ink.add(|p| p.scale(sign, 1.));
+        let edge = [
+            (-146., 425.),
+            (-74., 458.),
+            (-31., 470.),
+            (-21., 500.),
+            (-146., 500.),
+        ];
+        ink.shape(
+            &edge,
+            linear((0., 444.), (0., 500.), &[0x314969, 0x121e35, 0x0f1930]),
+        );
+        ink.line(&edge[..4], (1.6, rgb(0x627b9e)));
+        ink.line(
+            &[(-134., 449.), (-81., 469.), (-43., 477.)],
+            (2., rgb(0x163050)),
+        );
+        ink.line(
+            &[(-99., 461.), (-81., 469.), (-43., 477.)],
+            (0.8, rgb(0x699fbc)),
+        );
+        for x in [-55., -66., -77.] {
+            ink.line(&[(x, 491.), (x + 3., 487.)], (2.1, rgb(0x47c4ce)));
+        }
+        ink.restore();
+    }
+    ink.word(("I O N", (53., 482.)), (10, 0xd9f1ff));
+    ink.word(("H A R B O R", (223., 484.)), (8, 0xd9f1ff));
+    for i in 0..3 {
+        let y = 471. + 7. * i as f32;
+        ink.line(
+            &[(143., y), (150., y + 2.7), (157., y)],
+            (1.8, rgb(0x3a577a)),
+        );
+    }
+}
+
+fn edging(ink: &mut Ink) {
+    for sign in [1., -1.] {
+        ink.local((150., 0.), 0.);
+        ink.add(|p| p.scale(sign, 1.));
+        for y in [50., 138., 235., 324., 430., 480.] {
+            let x = -141. - y * 0.03;
+            ink.disc(((x, y), 3.5), rgb(0x091021));
+            ink.disc(
+                ((x, y), 2.6),
+                sphere((x, y), 2.6, &[0xbacee9, 0x61748e, 0x27354a]),
+            );
+            ink.line(
+                &[(x - 1.2, y + 1.), (x + 1.2, y - 1.)],
+                (0.9, rgb(0x17243e)),
+            );
+        }
+        for y in [72., 168., 264., 360.] {
+            let x = -141. - y * 0.03;
+            ink.line(&[(x, y), (x - 1., y + 34.)], (2.1, rgb(0x60fce1)));
+        }
+        ink.restore();
+    }
+    ink.line(&[(63., 6.), (238., 6.)], (1.5, rgb(0x60fce1)));
+}

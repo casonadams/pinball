@@ -1,0 +1,5 @@
+/dist/
+target/
+/app/.nsh/
+.DS_Store
+__pycache__/
