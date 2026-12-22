@@ -137,8 +137,21 @@ fn promoted_player_can_reach_fleet_admiral_and_warp_back_one_rank() {
     bank(&mut run, B::Booster);
     bank(&mut run, B::Mission);
     times(&mut run, E::Lane(Lane::Out(Side::Left)), 5);
-    run.hit(E::Refuel(pinball_core::FuelRollover::Half));
+    let ramp = E::Shot(Shot::LaunchRamp);
+    assert_eq!(run.status().goal(), Some(MissionGoal::Refuel));
+    assert!(run.guides(ramp));
+    let mut alternate = run;
+    alternate.hit(E::Refuel(pinball_core::FuelRollover::Half));
+    run.hit(ramp);
+    for branch in [run, alternate] {
+        assert_eq!(
+            branch.status().goal(),
+            Some(MissionGoal::Shot(Shot::LaunchRamp))
+        );
+        assert_eq!(branch.status().mission_stage, 4);
+    }
     run.hit(E::Shot(Shot::LaunchRamp));
+    assert_eq!(run.status().goal(), Some(MissionGoal::Spin));
     run.hit(E::Spinner(1));
     run.hit(E::Shot(Shot::GreenWormhole));
     run.hit(E::Shot(Shot::Hyperspace));
@@ -363,7 +376,11 @@ fn a_missing_lane_stays_lit_across_balls_even_with_scrambled_lane_lamps() {
     run.shift_lanes(Side::Left);
     run.drain();
     assert_eq!(run.status().next_lane(), Some(Spot::Middle));
-    assert!(!run.status().guides_shot(Shot::Orbit));
+    assert!(run.status().guides_shot(Shot::Orbit));
+    assert_eq!(
+        run.status().suggested_gate(),
+        Some(pinball_core::GateTarget::UpperLanes)
+    );
     for lane in SLOTS {
         assert_eq!(run.guides(E::Reentry(lane)), lane == Spot::Middle);
     }

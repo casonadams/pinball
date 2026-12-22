@@ -267,20 +267,36 @@ const destination = (x, y) => `(() => {
 async function shotMap(page) {
     await tap(page, 'Shot map');
     await page.shows(/Flip at 375 ms/);
-    await page.wait(destination(260, 106));
-    for (const [button, ms, x, y] of [
-        ['Earlier flip', 250, 295, 324], ['Later flip', 375, 260, 106],
-        ['Later flip', 467, 246, 87], ['Later flip', 567, 101, 83],
-        ['Later flip', 575, 70, 212], ['Later flip', 600, 87, 24],
-        ['Left catch', 500, 258, 108], ['Later flip', 600, 206, 127],
-        ['Earlier flip', 500, 258, 108], ['Earlier flip', 467, 243, 86],
-        ['Earlier flip', 442, 228, 98], ['Earlier flip', 292, 70, 212],
-        ['Earlier flip', 250, 90, 324],
-    ]) {
-        await tap(page, button);
+    // Trace every example on small screens. Switches on the way up must
+    // not truncate the paths to the bumpers, Black Hole or bank shots.
+    async function check([ms, x, y]) {
         await page.shows(new RegExp(`Flip at ${ms} ms`));
         await page.wait(destination(x, y));
     }
+    async function walk(shots, start) {
+        await check(shots[start]);
+        for (let i = start - 1; i >= 0; i--) {
+            await tap(page, 'Earlier flip');
+            await check(shots[i]);
+        }
+        for (const shot of shots.slice(1)) {
+            await tap(page, 'Later flip');
+            await check(shot);
+        }
+    }
+    await walk([
+        [250, 295, 324], [308, 297, 206], [325, 262, 326], [350, 269, 204], [375, 260, 106],
+        [392, 239, 202], [425, 210, 205], [467, 244, 86], [483, 330, 106],
+        [508, 153, 260], [517, 99, 118], [567, 101, 83], [575, 70, 212],
+        [600, 87, 24], [608, 136, 68], [617, 287, 54],
+    ], 4);
+    await tap(page, 'Left catch');
+    await walk([
+        [250, 90, 324], [292, 70, 212], [317, 104, 244], [333, 120, 285], [350, 103, 118],
+        [367, 123, 183], [392, 148, 255], [417, 170, 192], [442, 228, 98],
+        [467, 244, 86], [500, 258, 108], [542, 292, 189], [600, 206, 127],
+        [617, 43, 113],
+    ], 10);
     await tap(page, 'Guide text');
     await page.shows(/How to play/);
 }
@@ -413,6 +429,14 @@ export async function checkTouch() {
     await tap(page, 'Scores');
     await page.shows(/Your top ten/);
     assert.ok((await page.text()).includes(score));
+    // At the shortest portrait size the axle used to cover the
+    // destination ring. Check at the actual phone scale.
+    await page.size(320, 568);
+    await page.load();
+    await expectBats(page, 'dd');
+    await tap(page, 'Menu');
+    await page.shows(/Shot map/);
+    await shotMap(page);
     await page.close();
     console.log(`Portrait and landscape, dual touch, canceled charge, rotation, tilt, menus and touch-only game (${score}) passed`);
 }

@@ -29,10 +29,9 @@ to catch. Switches 1 and 2 return right. Switches 3 through 6 return left.
 The mission shot pulses gold. Drains keep progress and refill the tank.
 Empty fuel, a tilt or a new game ends the mission.
 
-At 11 seconds, roll down across the green FUEL strip above Orbit on the
-left. The leftmost switch fills the tank. Reduce Motion keeps cues steady.
-From a right catch, flip on blue and hold both on the ramp to fill up.
-From the left, flip at the purple tip and hold right on Hyper.
+Release either catch and flip on blue. Clear the spinner at the top of
+the ramp for a full 33 seconds on any return. Green arrows light the ramp
+at 11 seconds. Reduce Motion keeps the cues steady.
 
 Try Target Practice
 
@@ -42,6 +41,8 @@ Try Target Practice
    Leave left released so Orbit feeds the bumpers. Repeat for eight hits.
 
 Aim just before or after blue on the right for the gold Medal targets.
+Tap at the green tip for the far lanes or the purple tip for left hazards.
+Leave both flippers down through the gate, then catch on the same side.
 
 Try the ramp gate after a mission. Once the ball enters the blue ramp,
 press left. Hold left alone for orange targets or both for red hazards.

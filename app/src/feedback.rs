@@ -101,7 +101,7 @@ impl Notice {
 pub(super) enum ReturnCue {
     Opening(Side),
     Rollback(Side),
-    Ramp(GateTarget),
+    Gate(GateTarget),
     Pocket(Shot),
 }
 
@@ -109,6 +109,7 @@ pub(super) enum ReturnCue {
 pub(super) struct Motion {
     pub aiming: Option<(Side, Aim)>,
     pub cue_ticks: u32,
+    pub spinner_ticks: u32,
     pub tail: [(f32, f32); 6],
     pub heights: [f32; 6],
     pub contact_height: f32,
@@ -165,6 +166,7 @@ impl Motion {
             .nudge
             .and_then(|(dir, left)| left.checked_sub(1).map(|n| (dir, n)));
         self.flash = self.flash.saturating_sub(1);
+        self.spinner_ticks = self.spinner_ticks.saturating_sub(1);
         self.skill_ticks = self.skill_ticks.saturating_sub(1);
         self.notice_ticks = self.notice_ticks.saturating_sub(1);
         if self.notice_ticks == 0 {
@@ -176,6 +178,11 @@ impl Motion {
         }
         if current.score <= previous.score || !state.is_live() {
             return;
+        }
+        // Coast independently of later contacts and higher priority
+        // mission announcements, even if the tank was already full.
+        if hit == TableEvent::Shot(Shot::LaunchRamp) {
+            self.spinner_ticks = Self::DURATION;
         }
         if current.skill_shot != previous.skill_shot {
             self.skill_ticks = 2 * TICKS_PER_SECOND;
@@ -204,10 +211,11 @@ impl Motion {
             return;
         }
         self.return_cue = match table.active_shot() {
-            Some(Shot::LaunchRamp) => table
+            Some(Shot::LaunchRamp | Shot::Orbit | Shot::Hyperspace) => table
                 .upcoming_gate()
                 .filter(|gate| gate.open)
-                .map(|gate| (ReturnCue::Ramp(gate.target), 5 * TICKS_PER_SECOND)),
+                .map(|gate| (ReturnCue::Gate(gate.target), 5 * TICKS_PER_SECOND)),
+            Some(Shot::BlackHole) => Some((ReturnCue::Pocket(Shot::BlackHole), Self::DURATION)),
             Some(_) => table
                 .pocket_exit()
                 .map(|pocket| (ReturnCue::Pocket(pocket), Self::DURATION)),

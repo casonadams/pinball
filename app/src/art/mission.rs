@@ -32,7 +32,7 @@ impl Display {
         } else if matches!(s.mission, MissionStatus::Expired)
             || (matches!(s.mission, MissionStatus::Ready(_)) && s.out_of_fuel())
         {
-            display.command = "Aim for fuel";
+            display.command = "Blue ramp for fuel";
             display.color = 0x73ffb0;
         } else {
             match s.mission {
@@ -103,34 +103,42 @@ impl Display {
     }
 }
 
+fn shot_command(shot: Shot) -> &'static str {
+    match shot {
+        Shot::LaunchRamp => "Clear blue ramp",
+        Shot::YellowWormhole => "Shoot pocket 1",
+        Shot::RedWormhole => "Shoot pocket 2",
+        Shot::GreenWormhole => "Shoot pocket 3",
+        Shot::Hyperspace => "Shoot Hyper",
+        Shot::BlackHole => "Shoot black hole",
+        _ => shot.name(),
+    }
+}
+
 fn command(goal: Goal) -> &'static str {
     match goal {
+        Goal::Shot(shot) => shot_command(shot),
+        Goal::Bank(bank) => match bank {
+            TargetBank::Booster => "Hit pink targets",
+            TargetBank::LeftHazard => "Left red bank",
+            TargetBank::RightHazard => "Right red bank",
+            _ => "Hit lit targets",
+        },
         Goal::Bump => "Orbit to bumpers",
+        Goal::Satellite => "Lone bumper",
+        Goal::Rebound => "Hit slingshots",
         Goal::Reentry => "Orbit to lanes",
         Goal::ReentryBank => "Cross top lanes",
-        Goal::Shot(Shot::LaunchRamp) => "Clear blue ramp",
-        Goal::Shot(Shot::YellowWormhole) => "Shoot pocket 1",
-        Goal::Shot(Shot::RedWormhole) => "Shoot pocket 2",
-        Goal::Shot(Shot::GreenWormhole) => "Shoot pocket 3",
-        Goal::Shot(Shot::Hyperspace) => "Shoot Hyper",
-        Goal::Shot(Shot::BlackHole) => "Shoot black hole",
-        Goal::Shot(shot) => shot.name(),
+        Goal::LaunchBank => "Launch lanes",
+        Goal::Outlane => "Cross outlanes",
+        Goal::AnyLane => "Cross lanes",
         Goal::Drop => "Drop targets",
         Goal::Target => "Hit targets",
         Goal::Spot => "Hit spot targets",
-        Goal::Bank(TargetBank::Booster) => "Hit pink targets",
-        Goal::Bank(TargetBank::LeftHazard) => "Left red bank",
-        Goal::Bank(TargetBank::RightHazard) => "Right red bank",
-        Goal::Bank(_) => "Hit lit targets",
-        Goal::LaunchBank => "Launch lanes",
         Goal::Wormhole => "Shoot any pocket",
         Goal::Spin => "Spin the flags",
         Goal::SpaceWarp => "Cross Space Warp",
-        Goal::Outlane => "Cross outlanes",
-        Goal::AnyLane => "Cross lanes",
-        Goal::Satellite => "Lone bumper",
-        Goal::Rebound => "Hit slingshots",
         Goal::Warp => "Ramp or Hyper",
-        Goal::Refuel => "Cross fuel strip",
+        Goal::Refuel => "Blue ramp for fuel",
     }
 }

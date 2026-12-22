@@ -257,13 +257,12 @@ impl Status {
         match self.goal() {
             Some(Goal::Drop) => self.drop_gate(),
             Some(Goal::Target) => Some(GateTarget::Multiplier),
-            Some(Goal::Refuel) => Some(GateTarget::Refuel),
-            // The red exit crosses a launch lane and the bonus lane.
-            // It also gives a long series of rebounds a chance to refuel.
-            Some(Goal::Spot | Goal::AnyLane | Goal::Bank(TargetBank::RightHazard)) => {
-                Some(GateTarget::RightHazard)
+            Some(Goal::ReentryBank) if self.next_lane() != Some(Spot::Top) => {
+                Some(GateTarget::UpperLanes)
             }
-            Some(Goal::Rebound) if (1..14).contains(&self.fuel_seconds) => {
+            Some(Goal::Bank(TargetBank::LeftHazard)) => Some(GateTarget::LeftHazard),
+            // The red exit crosses a launch lane and the bonus lane.
+            Some(Goal::Spot | Goal::AnyLane | Goal::Bank(TargetBank::RightHazard)) => {
                 Some(GateTarget::RightHazard)
             }
             Some(Goal::LaunchBank) if self.next_lane() == Some(Spot::Top) => {
@@ -277,8 +276,11 @@ impl Status {
         if shot == Shot::GravityWell {
             return self.gravity_well;
         }
-        if self.tilt_active() || self.out_of_fuel() {
+        if self.tilt_active() {
             return false;
+        }
+        if self.out_of_fuel() || self.goal() == Some(Goal::Refuel) {
+            return shot == Shot::LaunchRamp;
         }
         if let Some(gate) = self.suggested_gate() {
             return gate.shot() == shot;
@@ -286,12 +288,9 @@ impl Status {
         match self.mission {
             MissionStatus::Ready(_) => shot == Shot::LaunchRamp,
             MissionStatus::Active { .. } => match self.goal() {
-                Some(Goal::ReentryBank) => {
-                    shot == Shot::Orbit && self.next_lane() != Some(Spot::Middle)
-                }
-                Some(Goal::Drop | Goal::Reentry | Goal::Bump | Goal::Satellite) => {
-                    shot == Shot::Orbit
-                }
+                Some(
+                    Goal::Drop | Goal::Reentry | Goal::ReentryBank | Goal::Bump | Goal::Satellite,
+                ) => shot == Shot::Orbit,
                 Some(Goal::Shot(expected)) => shot == expected,
                 Some(Goal::Wormhole) => matches!(
                     shot,
@@ -431,15 +430,14 @@ impl Run {
         }
     }
 
-    pub fn hit(&mut self, event: TableEvent) {
-        if !self.scoring() || (event == TableEvent::Shot(Shot::GravityWell) && !self.gravity_well())
-        {
-            return;
-        }
+    // Latch single-use switches and update fuel before evaluating a
+    // mission. A spent switch cannot award either points or progress.
+    fn register_switch(&mut self, event: TableEvent) -> bool {
         match event {
+            TableEvent::Shot(Shot::GravityWell) => return self.gravity_well(),
             TableEvent::SkillShot(level) => {
                 if self.bonuses.skill_spent {
-                    return;
+                    return false;
                 }
                 self.skill_shot = Some(level);
                 self.fuel = FUEL_TICKS;
@@ -451,14 +449,25 @@ impl Run {
                     self.fuel_targets = 0;
                 }
             }
-            TableEvent::Target(target) if self.target_down(target) => return,
+            TableEvent::Target(target) if self.target_down(target) => return false,
             TableEvent::Refuel(level) => {
                 self.fuel = self
                     .fuel
                     .max(FUEL_TICKS * level as u32 / FuelRollover::Full as u32);
             }
-            TableEvent::Lane(Lane::Bonus) => self.fuel = FUEL_TICKS,
+            // The crest spinner is the made-ramp switch. Refill before
+            // acceptance, without a second scoring event or flag turns.
+            TableEvent::Shot(Shot::LaunchRamp) | TableEvent::Lane(Lane::Bonus) => {
+                self.fuel = FUEL_TICKS;
+            }
             _ => {}
+        }
+        true
+    }
+
+    pub fn hit(&mut self, event: TableEvent) {
+        if !self.scoring() || !self.register_switch(event) {
+            return;
         }
         if let TableEvent::Shot(shot) = event {
             self.score += self.bonuses.chain.link(shot);
@@ -546,19 +555,7 @@ impl Run {
         }
         match self.missions.status {
             MissionStatus::Active { .. } => self.missions.advances(event),
-            MissionStatus::Ready(_) | MissionStatus::Expired
-                if self.fuel == 0 && matches!(self.ball, BallStatus::Live(_)) =>
-            {
-                matches!(
-                    event,
-                    TableEvent::Refuel(_)
-                        | TableEvent::Lane(Lane::Bonus)
-                        | TableEvent::Target(Target {
-                            bank: TargetBank::Fuel,
-                            ..
-                        })
-                )
-            }
+            MissionStatus::Expired if self.fuel == 0 => false,
             MissionStatus::Ready(_) => false,
             _ => matches!(
                 event,

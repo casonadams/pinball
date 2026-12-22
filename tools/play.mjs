@@ -82,8 +82,8 @@ export const aboveFlippers = painted('ink(125, 359, 157, 87)');
 // The moving ring at the top of the green exit, above the static rim.
 export const greenExit = painted('ink(59, 190, 10, 6)');
 
-// Look at the six switch blades, their downward arrows and the glow
-// on each shot entrance while the ball is stationary on a flipper.
+// Sample the approach glow, the solid face of the rotating blade, and
+// the old strip. Only the useful shot should pulse during a catch.
 export const cueLights = painted(`(() => {
     function light(x, y, w, h, green = false) {
         const data = pixels(x, y, w, h);
@@ -96,10 +96,18 @@ export const cueLights = painted(`(() => {
         }
         return brightest;
     }
-    const blades = [62, 73, 84, 96, 107, 118];
+    const face = pixels(233, 77, 21, 19);
+    let green = 0;
+    for (let i = 0; i < face.length; i += 4) {
+        const [r, g, b, a] = face.subarray(i, i + 4);
+        // The unlit blade shades to #0cad87. Ignore the translucent
+        // guide underneath it, but count both ends of its gradient.
+        if (a >= 245 && g > 165 && g > b + 25 && g > r + 20) green++;
+    }
     return {
-        green: blades.filter(x => light(x - 3, 252, 6, 5, true) > 180).length,
-        arrows: blades.map(x => light(x - 4, 243, 8, 6, true)),
+        face: green / (sx * sy),
+        strip: light(58, 242, 65, 15, true),
+        fuel: light(189, 288, 8, 8, true),
         ramp: light(189, 288, 8, 8),
         orbit: light(79, 269, 8, 8),
     };
@@ -149,9 +157,9 @@ export const shotMarks = {
     hyper: painted('ink(170, 523, 12, 8)'),
 };
 
-// For a moving return from pocket 1, wait until the leading edge
-// reaches the tip. This ball hasn't settled into a timed roll.
-export const leftTip = painted('ink(180, 527)');
+// Flip as the ball approaches the tip on a moving return from pocket 1.
+// At the very end of the rubber a frame of input delay can miss the shot.
+export const leftTip = painted('ink(169, 524)');
 
 export const expectBats = (page, state) => page.wait(`${flipperPixels} === '${state}'`);
 export const charging = /Charge [1-9]\d*%/;

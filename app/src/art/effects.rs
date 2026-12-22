@@ -17,6 +17,7 @@ const GOLD: u32 = 0xffda72;
 
 pub fn accent(contact: Option<TableEvent>) -> u32 {
     match contact {
+        Some(TableEvent::Shot(Shot::LaunchRamp)) => 0x77f6b3,
         Some(TableEvent::Shot(shot)) => rails::legend(shot).1,
         Some(TableEvent::Lane(_) | TableEvent::Reentry(_) | TableEvent::Refuel(_)) => CYAN,
         Some(TableEvent::Slingshot) => 0xff6986,
@@ -193,6 +194,8 @@ fn diverter(ink: &mut Ink, gate: Gate) {
     let (color, end) = match (gate.target, gate.open) {
         (GateTarget::Multiplier, false) => (CYAN, (x + 11., y)),
         (GateTarget::Multiplier, true) => (0x83dcff, (x + 7., y + 8.)),
+        (GateTarget::UpperLanes, true) => (GOLD, (x + 11., y + 0.45)),
+        (GateTarget::LeftHazard, true) => (0xff637d, (x - 4., y - 10.)),
         (GateTarget::Refuel, false) => (0xd9adff, (x + 4., y + 10.)),
         (GateTarget::Refuel, true) => (0x77f6b3, (x + 8., y + 7.)),
         (GateTarget::Mission, true) => (0xffb25c, (x - 11., y)),

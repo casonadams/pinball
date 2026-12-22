@@ -80,6 +80,10 @@ impl Snapshot {
         if self.notice != old.notice
             && let Some(n) = self.notice
         {
+            if matches!(n, Notice::Fuel(_)) && self.hit == Some(TableEvent::Shot(Shot::LaunchRamp))
+            {
+                return Cue::Ramp;
+            }
             return notice_cue(n);
         }
         if matches!(self.mission, MissionStatus::Active { .. })

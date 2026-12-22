@@ -3,7 +3,7 @@
 use nsh_core::prelude::*;
 use pinball_core::{
     Side::{self, Left, Right},
-    TICKS_PER_SECOND, Table, TableEvent,
+    TICKS_PER_SECOND, Table,
 };
 
 use super::{
@@ -11,84 +11,10 @@ use super::{
     ink::{Ink, Pos, elevated, screen},
     inserts, layer, live, rails, stage,
 };
-use crate::{
-    feedback::Motion,
-    guidance::{BLUE, HINGE, TIP},
-    theme::*,
-};
+use crate::{feedback::Motion, theme::*};
 
-#[derive(Clone, Copy)]
-struct Example {
-    roll: u32,
-    name: &'static str,
-    cue: &'static str,
-}
-
-const fn shot(roll: u32, name: &'static str, cue: &'static str) -> Example {
-    Example { roll, name, cue }
-}
-
-const RAMP: Example = shot(
-    BLUE,
-    "Launch ramp",
-    "Flip on blue. Clear the crest and hold right to catch.",
-);
-const RIGHT: [Example; 6] = [
-    shot(
-        HINGE,
-        "Pocket 2",
-        "Flip at the red mark near the hinge for a short backhand.",
-    ),
-    shot(
-        45,
-        "Bumpers",
-        "Flip before blue to shoot straight past the ramp.",
-    ),
-    RAMP,
-    shot(
-        68,
-        "Wide lane",
-        "Flip just short of the tip to skim past pocket 3.",
-    ),
-    shot(
-        69,
-        "Pocket 3",
-        "A fraction later, the ball enters the green pocket.",
-    ),
-    shot(
-        TIP,
-        "Orbit",
-        "Flip on the green tip. Hold right for the upper lanes.",
-    ),
-];
-const LEFT: [Example; 6] = [
-    shot(
-        HINGE,
-        "Pocket 1",
-        "Flip at the yellow mark near the hinge for a short backhand.",
-    ),
-    shot(
-        35,
-        "Pocket 3",
-        "Just past yellow, the ball climbs the left side into pocket 3.",
-    ),
-    shot(
-        53,
-        "Short ramp",
-        "Just shy of blue. The ball rolls back. Hold right to catch.",
-    ),
-    RAMP,
-    shot(
-        60,
-        "Bumpers",
-        "Flip just past blue to reach the bumpers across the table.",
-    ),
-    shot(
-        TIP,
-        "Hyperspace",
-        "Flip on the purple tip. Hold right on the ride to refuel.",
-    ),
-];
+mod shots;
+use shots::{Example, LEFT, RIGHT};
 
 #[derive(Clone, Copy, PartialEq)]
 struct Selection {
@@ -98,7 +24,23 @@ struct Selection {
 
 impl Selection {
     fn shots(self) -> &'static [Example] {
-        if self.side == Right { &RIGHT } else { &LEFT }
+        if self.side == Right { RIGHT } else { LEFT }
+    }
+
+    fn initial(side: Side, refill: bool) -> Self {
+        let mut choice = Self { side, index: 0 };
+        choice.index = choice
+            .shots()
+            .iter()
+            .position(|s| {
+                if refill {
+                    s.aims_at_spinner()
+                } else {
+                    s.aims_at_bumpers()
+                }
+            })
+            .unwrap_or(0);
+        choice
     }
 
     fn example(self) -> Example {
@@ -122,18 +64,15 @@ impl Selection {
     fn trace(self, mut table: Table) -> Vec<Pos> {
         let mut points = vec![elevated(table.position(), 0.)];
         table.set_flipper(self.side, true);
-        for _ in 0..2 * TICKS_PER_SECOND {
+        let example = self.example();
+        for tick in 0..2 * TICKS_PER_SECOND {
+            example.operate(&mut table, tick);
             let event = table.tick();
             if !table.is_live() {
                 break;
             }
             points.push(elevated(table.position(), table.elevation()));
-            if table.rolling_back()
-                || matches!(
-                    event,
-                    Some(TableEvent::Shot(_) | TableEvent::AttackBumper | TableEvent::Target(_))
-                )
-            {
+            if table.rolling_back() || event.is_some_and(|hit| example.reached(hit)) {
                 break;
             }
         }
@@ -155,12 +94,16 @@ fn draw(ink: &mut Ink, example: Selection, ball: Table) {
     ink.line(&path, (8., rgba(0x020920c0)));
     ink.line(&path, (4., rgb(0xffc461)));
     ink.line(&path, (1.5, rgb(0xfff5d4)));
-    let end = path[path.len() - 1];
-    ink.ring((end, 12.), (6., rgb(DEEP)));
-    ink.ring((end, 12.), (3., rgb(0xffc461)));
-    ink.disc((end, 4.5), rgb(ICE));
     ink.ring((path[0], 11.), (2., rgb(CYAN)));
     live::draw(ink, ball, (None, Motion::default(), None));
+    // Keep a continuous rim over the axle, even when the whole diagram
+    // is less than 200 CSS pixels tall. Leave the lightning bolt visible.
+    let end = path[path.len() - 1];
+    ink.ring((end, 12.), (7., rgb(DEEP)));
+    ink.ring((end, 12.), (4., rgb(0xffc461)));
+    if !example.example().aims_at_spinner() {
+        ink.disc((end, 4.5), rgb(ICE));
+    }
 }
 
 fn step(current: Signal<Selection>, earlier: bool) -> View {
@@ -191,14 +134,17 @@ fn step(current: Signal<Selection>, earlier: bool) -> View {
 
 fn controls(current: Signal<Selection>) -> View {
     let mut sides = row().gap_2();
-    for (side, name, index) in [(Left, "Left catch", 4), (Right, "Right catch", 1)] {
+    for (side, name) in [(Left, "Left catch"), (Right, "Right catch")] {
         let selected = move || current.get().side == side;
         sides = sides.child(
             pad_button()
                 .flex_1()
                 .bg(move || rgb(if selected() { CYAN } else { DEEP }))
                 .border_color(move || rgb(if selected() { CYAN } else { BORDER }))
-                .on_press(move || current.set(Selection { side, index }))
+                .on_press(move || {
+                    let ramp = current.get_untracked().example().aims_at_spinner();
+                    current.set(Selection::initial(side, ramp));
+                })
                 .child(
                     typeface(name, 14., ICE)
                         .font_weight(FontWeight::BOLD)
@@ -244,7 +190,7 @@ fn detail(current: Signal<Selection>, setup: Memo<Table>) -> View {
     view()
         .relative()
         .w(px(160.))
-        .h(px(88.))
+        .h(px(76.))
         .child(layer(move || {
             let ball = setup.get();
             let bat = ball.flippers()[current.get().side as usize];
@@ -252,7 +198,7 @@ fn detail(current: Signal<Selection>, setup: Memo<Table>) -> View {
             let b = screen(bat.tip);
             let mut ink = Ink::new();
             ink.add(|p| {
-                p.translate(80., 44.)
+                p.translate(80., 32.)
                     .scale(1.8, 1.8)
                     .translate(-(a.0 + b.0) / 2., -a.1 - 6.)
             });
@@ -262,11 +208,11 @@ fn detail(current: Signal<Selection>, setup: Memo<Table>) -> View {
         }))
 }
 
-pub(crate) fn shot_map((width, height): Pos) -> View {
-    let current = signal(Selection {
-        side: Right,
-        index: 1,
-    });
+pub(crate) fn shot_map((width, height): Pos, refill: Option<Side>) -> View {
+    let current = signal(Selection::initial(
+        refill.unwrap_or(Right),
+        refill.is_some(),
+    ));
     let setup = computed(move || current.get().setup());
     let area = signal((0., 0.));
     let diagram = view()

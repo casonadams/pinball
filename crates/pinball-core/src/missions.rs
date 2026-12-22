@@ -157,7 +157,7 @@ impl Missions {
             | (Goal::Satellite, TableEvent::SatelliteBumper)
             | (Goal::Rebound, TableEvent::Slingshot)
             | (Goal::Warp, TableEvent::Shot(Shot::LaunchRamp | Shot::Hyperspace))
-            | (Goal::Refuel, TableEvent::Refuel(_)) => 1,
+            | (Goal::Refuel, TableEvent::Refuel(_) | TableEvent::Shot(Shot::LaunchRamp)) => 1,
             (Goal::Shot(expected), TableEvent::Shot(actual)) => u8::from(expected == actual),
             (Goal::Spin, TableEvent::Spinner(turns)) => turns,
             (Goal::ReentryBank, TableEvent::Reentry(spot))

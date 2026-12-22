@@ -98,7 +98,7 @@ impl Cue {
             Self::Target => (Glass, 58, &[831.]),
             Self::Lane => (Glass, 82, &[988., 1319.]),
             Self::Spinner => (Pop, 41, &[1047., 1319., 1568.]),
-            Self::Ramp => (Glide, 121, &[294., 440.]),
+            Self::Ramp => (Glass, 56, &[440., 587., 740., 880., 1175.]),
             Self::Orbit => (Glass, 66, &[392., 587., 784., 1175.]),
             Self::Hyper => (Glide, 112, &[659., 494., 330.]),
             Self::Pocket => (Low, 89, &[784., 392., 262.]),

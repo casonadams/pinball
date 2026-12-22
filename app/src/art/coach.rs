@@ -51,6 +51,9 @@ impl Preview {
         let mut path = Vec::new();
         sample.set_flipper(side, true);
         for _ in 0..2 * TICKS_PER_SECOND {
+            // A crossing can immediately complete a stage. Use the objective
+            // before the crossing to decide where this preview should end.
+            let before = sample;
             let hit = sample.tick();
             if !sample.is_live() {
                 return None;
@@ -60,7 +63,10 @@ impl Preview {
             }
             if sample.active_shot().is_some()
                 || hit.is_some_and(|event| {
-                    !matches!(event, TableEvent::Spinner(_)) || sample.guides(event)
+                    !matches!(
+                        event,
+                        TableEvent::Spinner(_) | TableEvent::SpaceWarp | TableEvent::Lane(_)
+                    ) || before.guides(event)
                 })
             {
                 return Some(Self {

@@ -67,7 +67,7 @@ fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
     for (shot, ms, delay, ticks) in [
         (YellowWormhole, 0, 268, 55),
         (RedWormhole, 25, 255, 105),
-        (GreenWormhole, 5, 259, 146),
+        (GreenWormhole, 3, 259, 118),
     ] {
         let path = SHOT_PATHS.iter().find(|p| p.shot == shot).unwrap();
         let mut table = launch(ms as f32 / 1000. / 0.85, (delay, Right));
@@ -89,14 +89,15 @@ fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
 }
 
 #[test]
-fn a_ball_that_barely_clears_orbit_rolls_through_either_gate_setting() {
+fn a_ball_that_barely_clears_orbit_rolls_through_all_three_gate_settings() {
     // On this glancing backhand the ball used to stop between the crest
     // switch and the diverter, beyond the reach of a nudge.
     let mut start = launch(0.4721 / 0.85, (269, Left));
     enter(&mut start, Orbit);
-    for open in [false, true] {
+    for (left, right) in [(false, true), (true, false), (false, false)] {
         let mut table = start;
-        table.set_flipper(Left, open);
+        table.set_flipper(Left, left);
+        table.set_flipper(Right, right);
         let mut awards = 0;
         for _ in 0..360 {
             awards += usize::from(table.tick() == Some(TableEvent::Shot(Orbit)));
@@ -107,7 +108,7 @@ fn a_ball_that_barely_clears_orbit_rolls_through_either_gate_setting() {
         assert_eq!(awards, 1);
         assert_eq!(table.active_shot(), None);
         let exit = SHOT_PATHS.iter().find(|p| p.shot == Orbit).unwrap().exit;
-        let (x, y) = if open { ORBIT_GATE } else { exit };
+        let (x, y) = if right { exit } else { ORBIT_GATE };
         let (bx, by) = table.position();
         assert!((x - bx).hypot(y - by) < 6.);
     }
@@ -194,7 +195,12 @@ fn both_flippers_can_reach_the_upper_third_without_a_capture_or_deflection() {
         let mut table = from_catch(side, roll);
         for _ in 0..75 {
             let event = table.tick();
-            assert!(matches!(event, None | Some(TableEvent::Spinner(_))));
+            assert!(matches!(
+                event,
+                None | Some(
+                    TableEvent::Spinner(_) | TableEvent::Lane(pinball_core::Lane::Launch(_))
+                )
+            ));
             assert_eq!(table.active_shot(), None);
             if table.position().1 < HEIGHT / 3. {
                 break;
@@ -281,6 +287,7 @@ fn short_shot(side: Side, roll: usize, shot: Shot) -> f32 {
     assert_eq!(table.active_shot(), None);
     let after = table.status();
     assert_eq!(before.score, after.score);
+    assert!(after.fuel_seconds <= before.fuel_seconds);
     assert_eq!(before.mission, after.mission);
     assert_eq!(before.combo, after.combo);
     assert!(!after.ramp_reflex_lit && !after.hyperspace_reflex_lit);

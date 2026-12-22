@@ -2,8 +2,8 @@ use std::f32::consts::TAU;
 
 use nsh_core::prelude::*;
 use pinball_core::{
-    FIXTURES, Fixture, FixtureKind, FuelRollover, Lane, SENSORS, SLING_BACKS, Spot, TableEvent,
-    Target, TargetBank,
+    FIXTURES, Fixture, FixtureKind, Lane, SENSORS, SLING_BACKS, Spot, TableEvent, Target,
+    TargetBank,
 };
 
 use super::{
@@ -64,15 +64,24 @@ fn switches(ink: &mut Ink, lights: Lights) {
                 }
                 continue;
             }
-            TableEvent::Refuel(level) => {
-                if level == FuelRollover::OneSixth {
-                    super::cues::fuel_label(ink, pos, lights.refuel);
-                }
-                gate(ink, (pos, w), 0x5bf8a9);
+            TableEvent::Refuel(_) => {
+                gate(ink, (pos, w), 0x5eb89c);
                 continue;
             }
-            TableEvent::Spinner(_) => 0xf69765,
-            TableEvent::SpaceWarp => 0xf09fef,
+            TableEvent::Spinner(_) => {
+                flag(ink, pos, w);
+                if guide {
+                    arrow(ink, (pos.0, pos.1 + 9.), 0xffdf7c);
+                }
+                continue;
+            }
+            TableEvent::SpaceWarp => {
+                space_warp(ink, pos, w);
+                if guide {
+                    arrow(ink, (pos.0, pos.1 + 10.), 0xffdf7c);
+                }
+                continue;
+            }
             TableEvent::Lane(Lane::Bonus) if lit => {
                 ink.glow((pos, 19.), 0xffcb34b0);
                 ink.word(("BONUS", (pos.0, pos.1 - 5.)), (6, 0xffed96));
@@ -85,6 +94,43 @@ fn switches(ink: &mut Ink, lights: Lights) {
             arrow(ink, (pos.0, pos.1 + 7.), 0xffdf7c);
         }
     }
+}
+
+fn flag(ink: &mut Ink, (x, y): Pos, half: f32) {
+    gate(ink, ((x, y), half), 0xf69765);
+    ink.local((x, y), 0.);
+    let cloth = [
+        (-4., -4.5),
+        (5.5, -3.5),
+        (3., 0.),
+        (5.5, 3.5),
+        (-4., 4.),
+        (-4., -4.5),
+    ];
+    ink.line(&cloth, (2.6, rgb(0x090f25)));
+    ink.shape(&cloth, linear((0., -4.), (0., 4.), &[0xffdfa3, 0xfb804b]));
+    ink.line(&[(-4., -5.), (-4., 5.)], (1.5, rgb(0xffedcb)));
+    ink.line(&[(-1.5, -2.5), (-1.5, 2.)], (1.6, rgb(0x7d382f)));
+    ink.restore();
+}
+
+fn space_warp(ink: &mut Ink, center: Pos, half: f32) {
+    gate(ink, (center, half), 0xf09fef);
+    ink.disc((center, 7.3), rgb(0x130f33));
+    ink.ring((center, 5.9), (1.3, rgb(0xd999ee)));
+    ink.local(center, 0.);
+    let star = [
+        (0., -4.7),
+        (1.4, -1.4),
+        (4.7, 0.),
+        (1.4, 1.4),
+        (0., 4.7),
+        (-1.4, 1.4),
+        (-4.7, 0.),
+        (-1.4, -1.4),
+    ];
+    ink.shape(&star, rgb(0xffdcfb));
+    ink.restore();
 }
 
 fn rollover(ink: &mut Ink, ((x, y), width): (Pos, f32), (lit, guide): (bool, bool)) {

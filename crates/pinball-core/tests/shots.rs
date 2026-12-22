@@ -2,6 +2,8 @@
 mod approaches;
 #[path = "shots/ramp.rs"]
 mod ramp;
+#[path = "shots/targets.rs"]
+mod targets;
 
 use pinball_core::{FIXTURES, FixtureKind, Nudge, SHOT_PATHS, Shot, Side, Table, TableEvent};
 
@@ -197,7 +199,7 @@ fn all_six_fuel_switches_are_reachable_and_score_at_the_drawn_strip() {
     for (level, ms, flip) in [
         (Full, 70, 270),
         (FiveSixths, 5, 260),
-        (TwoThirds, 5, 259),
+        (TwoThirds, 3, 259),
         (Half, 0, 263),
         (OneThird, 0, 260),
         (OneSixth, 15, 249),

@@ -15,9 +15,9 @@ impl ShotPath {
     const SIDE_PLAY: f32 = 2.4;
     pub const RAIL_HALF_WIDTH: f32 = crate::RADIUS + Self::SIDE_PLAY;
 
-    // Number of segments from the mouth to the highest point and its
-    // height above the bed. Index zero is the mouth throughout this file.
-    fn crest(&self) -> (usize, f32) {
+    /// Index and height of the scoring switch on a raised track.
+    /// Index zero is the mouth. Recessed pockets have no climb.
+    pub fn crest(&self) -> (usize, f32) {
         match self.shot {
             Shot::LaunchRamp => (10, 30.0),
             Shot::Hyperspace => (8, 19.0),

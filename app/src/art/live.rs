@@ -2,8 +2,8 @@ use std::f32::consts::TAU;
 
 use nsh_core::{canvas::CanvasTextAlign, prelude::*};
 use pinball_core::{
-    BallStatus, CENTER_POST, CENTER_POST_RADIUS, FLIPPER_RADIUS, Flipper, LAUNCH_X, RADIUS,
-    SKILL_SWITCHES, Shot, Side, SkillLevel, Table,
+    BallStatus, CENTER_POST, CENTER_POST_RADIUS, FLIPPER_RADIUS, Flipper, GateTarget, LAUNCH_X,
+    RADIUS, SKILL_SWITCHES, Shot, Side, SkillLevel, Table,
 };
 
 use super::ink::{Ink, Pos, elevated, linear, screen, sphere};
@@ -16,6 +16,7 @@ pub(super) fn draw(
     (charge, motion, preview): (Option<f32>, Motion, Option<&Preview>),
 ) {
     let status = table.status();
+    super::spinner::draw(ink, motion.spinner_ticks);
     if table.is_live() {
         effects::highlights(ink, table, motion);
     }
@@ -54,10 +55,14 @@ fn indicators(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motio
     let preview = charge.and_then(SkillLevel::for_charge);
     let catch = match motion.return_cue {
         Some((ReturnCue::Opening(arm) | ReturnCue::Rollback(arm), _)) => Some(arm),
-        Some((ReturnCue::Ramp(_), _)) if table.active_shot().is_none() => Some(Side::Left),
-        Some((ReturnCue::Pocket(Shot::YellowWormhole | Shot::GreenWormhole), _)) => {
-            Some(Side::Left)
-        }
+        Some((ReturnCue::Gate(target), _)) if table.active_shot().is_none() => Some(match target {
+            GateTarget::UpperLanes | GateTarget::Refuel => Side::Right,
+            _ => Side::Left,
+        }),
+        Some((
+            ReturnCue::Pocket(Shot::YellowWormhole | Shot::GreenWormhole | Shot::BlackHole),
+            _,
+        )) => Some(Side::Left),
         Some((ReturnCue::Pocket(Shot::RedWormhole), _)) => Some(Side::Right),
         _ if charge == Some(1.) => Some(table.launch_aim().unwrap_or(Side::Right)),
         _ => preview.map(SkillLevel::return_side),

@@ -53,8 +53,8 @@ pub(crate) const GRAVITY_WELL_MOUTH: (f32, f32) = (192.0, 359.0);
 pub(crate) const RETURN: (f32, f32) = (343.0, 420.0);
 pub(crate) const RETURN_VELOCITY: (f32, f32) = (-15.0, 155.0);
 
-/// Flipper-operated gates. A raised left arm selects a bank shot on
-/// the ramp. With both arms down the incoming angle chooses the return.
+/// The outside gates have a bank shot with both flippers down. On the
+/// center ramp the incoming angle also affects the passive return.
 pub const ORBIT_GATE: (f32, f32) = (99.0, 31.0);
 pub const HYPER_GATE: (f32, f32) = (40.0, 239.0);
 pub const RAMP_GATE: (f32, f32) = (310.0, 142.0);
@@ -62,7 +62,9 @@ pub const RAMP_GATE: (f32, f32) = (310.0, 142.0);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GateTarget {
     Multiplier,
+    UpperLanes,
     Refuel,
+    LeftHazard,
     Mission,
     RightHazard,
     LeftReturn,
@@ -71,8 +73,8 @@ pub enum GateTarget {
 impl GateTarget {
     pub fn shot(self) -> Shot {
         match self {
-            Self::Multiplier => Shot::Orbit,
-            Self::Refuel => Shot::Hyperspace,
+            Self::Multiplier | Self::UpperLanes => Shot::Orbit,
+            Self::Refuel | Self::LeftHazard => Shot::Hyperspace,
             Self::Mission | Self::RightHazard | Self::LeftReturn => Shot::LaunchRamp,
         }
     }
@@ -80,7 +82,12 @@ impl GateTarget {
     fn velocity(self) -> (f32, f32) {
         match self {
             Self::Multiplier => (401.0, 473.0),
+            // A shallow kick across the top catches the fuel bank and
+            // lets the pop bumpers feed the middle and far lanes.
+            Self::UpperLanes => (548.0, 22.0),
             Self::Refuel => (365.0, 326.0),
+            // Bank off the outside wall above the green pocket.
+            Self::LeftHazard => (-214.0, -591.0),
             // Bank off the medal targets towards the selectors. Dropping
             // them for Science opens a path through the rest of the bank.
             Self::Mission => (-409.0, 5.0),
@@ -102,7 +109,13 @@ pub struct Gate {
 impl Shot {
     fn gate(self, raised: [bool; 2], cross_return: bool) -> Option<Gate> {
         let (position, control, target) = match self {
+            Self::Orbit if raised == [false; 2] => {
+                (ORBIT_GATE, Side::Right, GateTarget::UpperLanes)
+            }
             Self::Orbit => (ORBIT_GATE, Side::Left, GateTarget::Multiplier),
+            Self::Hyperspace if raised == [false; 2] => {
+                (HYPER_GATE, Side::Left, GateTarget::LeftHazard)
+            }
             Self::Hyperspace => (HYPER_GATE, Side::Right, GateTarget::Refuel),
             Self::LaunchRamp if cross_return && !raised[0] => {
                 (RAMP_GATE, Side::Right, GateTarget::LeftReturn)
@@ -115,11 +128,10 @@ impl Shot {
             position,
             control,
             target,
-            // Holding right closes the passive cross-table outlet.
-            open: if target == GateTarget::LeftReturn {
-                !raised[control.index()]
-            } else {
-                raised[control.index()]
+            open: match target {
+                GateTarget::UpperLanes | GateTarget::LeftHazard => true,
+                GateTarget::LeftReturn => !raised[control.index()],
+                _ => raised[control.index()],
             },
         })
     }
@@ -234,8 +246,8 @@ pub const SHOT_PATHS: [ShotPath; 8] = [
     HYPERSPACE,
     ShotPath {
         shot: Shot::BlackHole,
-        mouth: (55.0, 149.0),
-        radius: 12.0,
+        mouth: (93.0, 112.0),
+        radius: 10.0,
         deck: &[],
         exit: (76.0, 145.0),
         velocity: (215.0, 112.0),

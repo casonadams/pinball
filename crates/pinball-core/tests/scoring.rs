@@ -328,3 +328,27 @@ fn the_charge_preview_matches_the_award_on_both_sides_of_each_gate() {
         );
     }
 }
+
+#[test]
+fn the_crest_restores_fuel_on_the_last_tick_but_tilt_disables_it() {
+    let mut run = Run::default();
+    run.start_ball();
+    for _ in 1..33 * TICKS_PER_SECOND {
+        run.tick();
+    }
+    assert_eq!(run.status().fuel_seconds, 1);
+    let mut tilt = run;
+    let ramp = TableEvent::Shot(Shot::LaunchRamp);
+    run.hit(ramp);
+    run.tick();
+    assert_eq!(run.status().fuel_seconds, 33);
+    assert_eq!(run.status().score, 5_000);
+    for _ in 0..3 {
+        tilt.nudge();
+    }
+    tilt.hit(ramp);
+    tilt.tick();
+    assert!(tilt.status().tilt_active());
+    assert_eq!(tilt.status().score, 0);
+    assert!(tilt.status().out_of_fuel());
+}

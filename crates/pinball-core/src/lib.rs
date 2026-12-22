@@ -366,7 +366,7 @@ impl Ball {
     }
 
     fn advance(&mut self) -> Option<TableEvent> {
-        let previous_y = self.y;
+        let previous = (self.x, self.y);
         self.dy += GRAVITY * STEP;
         // A fast bat must be able to finish its sweep. Limit the speed in
         // open play without changing the angle at which the ball left it.
@@ -385,11 +385,11 @@ impl Ball {
         self.y += self.dy * STEP;
         let event = match self.route {
             Route::Launcher(level) => {
-                self.advance_launcher(level, previous_y);
+                self.advance_launcher(level, previous.1);
                 None
             }
             Route::Gate(level) => self.clear_gate(level),
-            Route::Free => sensors::crossed((self.x, previous_y, self.y), self.dy),
+            Route::Free => sensors::crossed(previous, (self.x, self.y), self.dy),
             _ => None,
         };
         if self.y < TOP + RADIUS {

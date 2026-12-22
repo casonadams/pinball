@@ -68,7 +68,7 @@ fn objective(s: Status, brief: bool) -> String {
         MissionStatus::Choose => {
             "Hit an orange target, then shoot the blue ramp to start.".to_owned()
         }
-        MissionStatus::Ready(_) if s.out_of_fuel() => "Refuel before starting.".to_owned(),
+        MissionStatus::Ready(_) if s.out_of_fuel() => "Blue ramp to refill and start.".to_owned(),
         MissionStatus::Ready(_) => "Shoot the blue ramp to start.".to_owned(),
         MissionStatus::Active { mission, remaining } => {
             let goal = mission.stage_objective(s.mission_stage);
@@ -84,7 +84,7 @@ fn objective(s: Status, brief: bool) -> String {
         MissionStatus::Complete { points, .. } => {
             format!("+{}  ·  {}", number(points), rank_progress(s))
         }
-        MissionStatus::Expired => "Mission ended. Refill to try again.".to_owned(),
+        MissionStatus::Expired => "Mission ended. Blue ramp for fuel.".to_owned(),
     }
 }
 

@@ -10,6 +10,7 @@ mod inserts;
 mod live;
 mod mission;
 mod rails;
+mod spinner;
 mod symbols;
 pub(super) use aim::shot_map;
 pub use symbols::{Icon, balls, icon, logo};
@@ -70,8 +71,7 @@ impl Lights {
             hyper: s.hyperspace_reflex_lit,
             destination: s.wormhole_destination,
             riding: table.active_shot(),
-            refuel: crate::guidance::needs_fuel(s)
-                || s.goal() == Some(pinball_core::MissionGoal::Refuel),
+            refuel: crate::guidance::aim_at_spinner(s),
             ..Self::default()
         };
         for (i, f) in FIXTURES.iter().enumerate() {
@@ -93,6 +93,11 @@ impl Lights {
         }
         for path in SHOT_PATHS {
             result.paths |= u8::from(s.guides_shot(path.shot)) << (path.shot as u8);
+        }
+        if result.refuel {
+            result.paths = 1 << Shot::LaunchRamp as u8;
+            result.fixtures = 0;
+            result.sensors = 0;
         }
         result
     }

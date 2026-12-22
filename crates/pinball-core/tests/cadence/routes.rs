@@ -5,7 +5,7 @@ use std::fmt::Write;
 use pinball_core::{
     Mission::{self, *},
     MissionStatus, Nudge, Rank,
-    Side::{Left, Right},
+    Side::{self, Left, Right},
     Table,
 };
 
@@ -14,6 +14,7 @@ use Stroke::*;
 #[derive(Clone, Copy, Debug)]
 enum Stroke {
     Flip(u32),
+    TapTip,
     Push(u32, Nudge, u32),
     Orange,
     Hazards,
@@ -27,33 +28,40 @@ impl Stroke {
         match self {
             Flip(n) | Push(n, ..) => n,
             Orange | Hazards => 56,
-            Transfer => 72,
+            Transfer | TapTip => 72,
+        }
+    }
+
+    // Gate inputs are relative to the flip. On other shots raise
+    // the second arm late enough to catch without steering a gate.
+    fn buttons(self, t: &mut Table, (arm, elapsed): (Side, u32)) {
+        let other = if arm == Left { Right } else { Left };
+        match (self, elapsed) {
+            (_, 0) => t.set_flipper(arm, true),
+            (TapTip, 12) | (Orange, 46) => t.set_flipper(arm, false),
+            (Transfer | Orange | Hazards, 54) => t.set_flipper(other, true),
+            (TapTip, 168) => {
+                t.set_flipper(arm, true);
+                t.set_flipper(other, true);
+            }
+            (Flip(_) | Push(..), 168) => t.set_flipper(other, true),
+            _ => {}
         }
     }
 
     fn play(self, t: &mut Table) {
-        let (arm, other) = if t.position().0 < pinball_core::CENTER_X {
-            (Left, Right)
+        let arm = if t.position().0 < pinball_core::CENTER_X {
+            Left
         } else {
-            (Right, Left)
+            Right
         };
         t.set_flipper(Left, false);
         t.set_flipper(Right, false);
         let roll = self.roll();
-        // Raise the other arm early to operate a gate, late to catch
-        // a cross-table return without changing the gate.
-        let gate = matches!(self, Transfer | Orange | Hazards);
-        let other_press = roll + if gate { 54 } else { 168 };
         let mut catch = super::Catch::default();
-        for tick in 0..1_440 {
-            if tick == roll {
-                t.set_flipper(arm, true);
-            }
-            if matches!(self, Orange) && tick == roll + 46 {
-                t.set_flipper(arm, false);
-            }
-            if tick == other_press {
-                t.set_flipper(other, true);
+        for tick in 0_u32..1_440 {
+            if let Some(elapsed) = tick.checked_sub(roll) {
+                self.buttons(t, (arm, elapsed));
             }
             if let Push(_, direction, at) = self
                 && tick == at
@@ -91,7 +99,10 @@ fn accept(mut t: Table, mission: Mission) -> Table {
         t.tick();
     }
     assert!(!t.is_live());
-    let special = matches!(mission, Science | Secret | CosmicPlague | TimeWarp);
+    let special = matches!(
+        mission,
+        Science | Secret | CosmicPlague | TimeWarp | Maelstrom
+    );
     let from_left = matches!(mission, AlienMenace | BlackHoleThreat | DoomsdayMachine);
     t.set_flipper(Left, from_left);
     t.launch(if special { 0. } else { 1. });
@@ -111,43 +122,70 @@ fn accept(mut t: Table, mission: Mission) -> Table {
     t
 }
 
-pub fn check(table: Table, trace: &mut String) {
-    let mut win = |mission, strokes: &[Stroke]| {
-        let mut t = accept(table, mission);
-        for stroke in strokes {
-            stroke.play(&mut t);
-            writeln!(
-                trace,
-                "Branch {mission:?} {stroke:?} {:?} {:?}",
-                t.position(),
-                t.status()
-            )
-            .unwrap();
-        }
-        let MissionStatus::Complete {
-            mission: won,
-            points,
-        } = t.status().mission
-        else {
-            panic!("Expected {mission:?}, got {:?}", t.status().mission);
-        };
-        assert_eq!(won, mission);
-        assert!(points > 0);
+fn finish((table, trace): (Table, &mut String), mission: Mission, strokes: &[Stroke]) {
+    let mut t = accept(table, mission);
+    for stroke in strokes {
+        stroke.play(&mut t);
+        writeln!(
+            trace,
+            "Branch {mission:?} {stroke:?} {:?} {:?}",
+            t.position(),
+            t.status()
+        )
+        .unwrap();
+    }
+    let MissionStatus::Complete {
+        mission: won,
+        points,
+    } = t.status().mission
+    else {
+        panic!("Expected {mission:?}, got {:?}", t.status().mission);
     };
+    assert_eq!(won, mission);
+    assert!(points > 0);
+}
+
+// Maelstrom's refill and ramp are consecutive objectives. Clear the
+// crest twice before spinning the right flag and taking pocket 2.
+const MAELSTROM: &[Stroke] = &[
+    Transfer,
+    Transfer,
+    Hazards,
+    Transfer,
+    Hazards,
+    Flip(56),
+    Flip(56),
+    Flip(39),
+    Flip(30),
+    Hazards,
+    Flip(72),
+];
+
+pub fn check(table: Table, trace: &mut String) {
+    let mut win = |mission, strokes: &[Stroke]| finish((table, trace), mission, strokes);
     let orbit = Flip(72);
     match table.status().rank {
         Rank::Cadet => win(Science, &[Transfer, Transfer, Orange, Transfer, orbit]),
         Rank::Ensign => {
             win(AlienMenace, &[Push(72, Nudge::Left, 207), Flip(49)]);
+            win(AlienMenace, &[orbit, TapTip, orbit, orbit]);
             win(Rescue, &[orbit, Transfer, Transfer]);
             win(Secret, &[Transfer, Flip(30), Transfer, Flip(30), Flip(69)]);
         }
         Rank::Captain => {
+            win(BlackHoleThreat, &[Hazards, Flip(61), Flip(42), Flip(62)]);
             win(
                 BlackHoleThreat,
                 &[Push(51, Nudge::Up, 209), Flip(42), Hazards, Flip(18)],
             );
             win(SpaceRadiation, &[Flip(63), Flip(30)]);
+            win(SpaceRadiation, &[Transfer, TapTip, Flip(30)]);
+            let mut fast_flags = vec![Flip(39); 6];
+            fast_flags.push(Flip(61));
+            win(CosmicPlague, &fast_flags);
+            let mut flags = [Transfer, Transfer].repeat(8);
+            flags.push(Flip(61));
+            win(CosmicPlague, &flags);
             let spin = Push(69, Nudge::Up, 145);
             win(
                 CosmicPlague,
@@ -157,9 +195,16 @@ pub fn check(table: Table, trace: &mut String) {
         Rank::Commander => {
             win(DoomsdayMachine, &[Flip(28), Flip(28), Flip(28)]);
             win(Recon, &[Hazards, Transfer].repeat(5));
+            // Refuel when the low-fuel cue appears at 11 seconds.
+            let mut rebounds = vec![Flip(18); 4];
+            rebounds.push(Flip(56));
+            let mut warp = rebounds.repeat(3);
+            warp.extend([Flip(18), Flip(56)]);
+            win(TimeWarp, &warp);
             let sling = Push(38, Nudge::Up, 128);
             win(TimeWarp, &[sling, sling, sling, Push(59, Nudge::Up, 84)]);
         }
+        Rank::Admiral => win(Maelstrom, MAELSTROM),
         _ => {}
     }
 }

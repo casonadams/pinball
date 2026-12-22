@@ -18,6 +18,9 @@ struct Totals {
     bumpers: u32,
     fuel_switches: u32,
     fuel_increases: u32,
+    ramp_gains: u32,
+    low_ramps: u32,
+    low_fills: u32,
     ran_dry: u32,
     distances: Vec<f32>,
 }
@@ -135,6 +138,13 @@ impl Totals {
     }
 
     fn observe_fuel(&mut self, event: Option<TableEvent>, (before, after): (u32, u32)) {
+        if event == Some(TableEvent::Shot(Shot::LaunchRamp)) {
+            self.ramp_gains += u32::from(after > before);
+            if before <= 11 {
+                self.low_ramps += 1;
+                self.low_fills += u32::from(after == 33);
+            }
+        }
         if matches!(event, Some(TableEvent::Refuel(_))) {
             self.fuel_switches += 1;
             // Count gains the player can see on the whole-second clock.
@@ -223,6 +233,10 @@ fn print_results(mut total: Totals) {
     println!(
         "Fuel: {} of {} switch crossings raised the timer, {} balls ran dry at least once",
         total.fuel_increases, total.fuel_switches, total.ran_dry
+    );
+    println!(
+        "Ramp: {} of {} raised the timer, {} of {} low or empty tanks filled at the crest",
+        total.ramp_gains, total.ramp, total.low_fills, total.low_ramps
     );
     let distances = &mut total.distances;
     distances.sort_unstable_by(f32::total_cmp);

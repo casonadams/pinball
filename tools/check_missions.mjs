@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
 import {
-    aboveFlippers, catchLights, cueLights, expectBats, flipperPixels, greenExit, key, leftTip, liveCanvas,
-    missionLights, orbitRing, point, shotMarks, touch,
+    aboveFlippers, catchLights, click, cueLights, expectBats, flipperPixels, greenExit, key, leftTip, liveCanvas,
+    missionLights, orbitRing, point, shotMarks, tap, touch,
 } from './play.mjs';
 
 const openings = [
@@ -323,48 +323,103 @@ async function checkCue(page, target, steady) {
         await advance(page, 20);
         if (frame % 3) continue;
         const lights = await page.evaluate(cueLights);
-        const fuel = target === 'fuel';
-        assert.equal(lights.green, fuel ? 6 : 0);
-        if (fuel) {
-            assert.equal(lights.ramp + lights.orbit, 0);
-            assert.ok(lights.arrows.every(a => a > 55), 'Missing downward arrow above a switch');
+        assert.equal(lights.strip, 0, 'The old fuel strip is competing with the ramp');
+        assert.ok(lights.face > 45, 'No green spinner on the crest');
+        for (const other of ['ramp', 'orbit', 'fuel']) {
+            if (other !== target) assert.equal(lights[other], 0, 'Unexpected pulse at ' + other);
         }
-        samples.push(fuel ? Math.min(...lights.arrows) : lights[target]);
+        samples.push(lights[target]);
     }
     const range = Math.max(...samples) - Math.min(...samples);
     assert.ok(Math.max(...samples) > 65, 'Missing cue at ' + target);
     assert.ok(steady ? range <= 2 : range > 65, target + ' brightness ' + samples);
 }
 
-async function refuel(page, hold, steady) {
+async function spinner(page, steady) {
+    // Once the ball is off the blade, its face narrows and widens as
+    // the spindle coasts. With reduced motion the bolt stays face-on.
+    const areas = [];
+    for (let i = 0; i < 24; i++) {
+        await advance(page);
+        if (i > 5) areas.push((await page.evaluate(cueLights)).face);
+    }
+    const span = Math.max(...areas) - Math.min(...areas);
+    assert.ok(steady ? span < 10 : span > 45, 'Spinner blade areas ' + areas);
+}
+
+async function tapExit(page, hold, orbit) {
+    const arm = orbit ? 'right' : 'left';
+    await roll(page, hold, orbit ? 'orbit' : 'hyper');
+    await until(page, orbit ? /Keep right held/ : /Hold right to switch/);
+    await input(page, hold(arm, false));
+    await until(page, orbit ? /Both down until Orbit/ : /Both down until Hyper/);
+    assert.equal(await page.evaluate(flipperPixels), 'dd');
+    await until(page, orbit ? /Far lanes · Hold right/ : /Left hazards · Hold left/);
+    assert.equal(await page.evaluate(catchLights), orbit ? '01' : '10');
+    await input(page, hold(arm, true));
+    return until(page, orbit ? /RIGHT CATCH|Release, then flip at the green tip/
+        : /LEFT CATCH|Purple tip, then hold right/);
+}
+
+async function refillMap(page, mobile) {
+    const open = (label) => input(page, mobile ? tap(page, label) : click(page, label));
+    await open(mobile ? 'Menu' : 'How to play');
+    await until(page, /Shot map/);
+    await open('Shot map');
+    const ramp = /Launch ramp Flip at 467 ms/;
+    assert.match(await until(page, ramp), /green spinner for a full tank/);
+    await open('Left catch');
+    await until(page, ramp);
+    // Only the left sequence has a short climb just before the ramp.
+    await open('Earlier flip');
+    await until(page, /Short ramp Flip at 442 ms/);
+    await open('Back to table');
+    assert.match(await until(page, /Resume/), /fuel 11s/i);
+}
+
+async function refuel(page, hold, mobile) {
+    const steady = !mobile;
     await select(page, hold, openings[1]);
     await checkCue(page, 'ramp', steady);
-    await fuelHint(page, /Refuel · Flip on blue, then hold both/);
+    const blue = /Flip on blue\. The ramp spinner fills the tank/;
+    await fuelHint(page, blue);
     await checkCue(page, 'fuel', steady);
     await roll(page, hold, 'ramp');
-    await until(page, /Hold both for the bonus lane/);
-    await input(page, hold('left', true));
-    const bonus = await until(page, /Fuel \+\d+s/);
-    assert.match(bonus, /fuel 33s/i);
-    const left = await until(page, /LEFT CATCH|Purple tip, then hold right/);
-    assert.match(left, /Purple tip, then hold right to switch sides/);
-    assert.equal(await page.evaluate(flipperPixels), 'uu');
-    await input(page, hold('right', false));
+    await until(page, /Clear the crest for a full tank/);
+    const start = await until(page, /Tank full · Hold right to catch/);
+    assert.match(start, /fuel 33s/i);
+    assert.match(start, /3 upper lanes left/);
+    assert.equal(await page.evaluate(flipperPixels), 'du');
+    await spinner(page, steady);
+    await catchRight(page);
     await checkCue(page, 'orbit', steady);
-    const low = await fuelHint(page, /Refuel · Purple tip, then hold right/);
-    assert.match(low, /3 upper lanes left/);
-    await roll(page, hold, 'hyper');
-    await until(page, /Hold right to refuel\. Catch right/);
-    await input(page, hold('right', true));
-    const hyper = await until(page, /Fuel \+\d+s/);
-    assert.match(hyper, /fuel 33s/i);
-    const caught = await catchRight(page, 'uu');
-    assert.match(caught, /3 upper lanes left/);
-    assert.match(caught, /fuel 3[0-3]s/i);
-    await input(page, hold('left', false));
+    // Orbit with both down reaches two actual lanes. Use the existing
+    // multiplier gate to set up a left catch without finishing the mission.
+    assert.match(await tapExit(page, hold, true), /1 upper lane left/);
+    await roll(page, hold, 'orbit');
+    await until(page, /Keep right held/);
+    await input(page, hold('left', true));
+    await until(page, /LEFT CATCH|Purple tip, then hold right/);
     await input(page, hold('right', false));
-    console.log('Ramp, six fuel switches and Orbit passed with ' + (steady ? 'reduced motion' : 'pulsing lights'));
-    console.log('Both low-fuel shots, full refills, opposite catches and mission progress passed');
+    assert.match(await tapExit(page, hold, false), /1 upper lane left/);
+    const low = await fuelHint(page, blue);
+    assert.match(low, /1 upper lane left/);
+    await checkCue(page, 'fuel', steady);
+    await roll(page, hold, 'leftRamp');
+    await until(page, /Clear the crest for a full tank/);
+    const crest = await until(page, /Tank full · Hold right to catch/);
+    assert.match(crest, /fuel 33s/i);
+    assert.equal(await page.evaluate(flipperPixels), 'ud');
+    await input(page, hold('right', true));
+    await input(page, hold('left', false));
+    const caught = await catchRight(page);
+    assert.match(caught, /1 upper lane left/);
+    assert.match(caught, /fuel 3[0-3]s/i);
+    await fuelHint(page, blue);
+    await input(page, hold('right', false));
+    await refillMap(page, mobile);
+    console.log('Made ramp from each hand, full fuel before changing hands, both tap exits, refill map and ' +
+        (steady ? 'steady cues' : 'moving spinner') + ' passed');
 }
 
 // Switch the return during each ride. Both arms should rise, then
@@ -469,7 +524,7 @@ export async function checkMissions(mode) {
 
 async function playMissions(page, hold, mode) {
     if (mode.startsWith('--missions-fuel')) {
-        await refuel(page, hold, mode === '--missions-fuel');
+        await refuel(page, hold, mode.endsWith('-touch'));
         return;
     }
     if (mode === '--missions-rollbacks') {

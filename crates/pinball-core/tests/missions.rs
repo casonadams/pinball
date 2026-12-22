@@ -138,7 +138,7 @@ fn science_requires_nine_distinct_targets_and_two_awards_promote() {
 }
 
 #[test]
-fn after_expiry_a_fresh_selection_needs_fuel_to_start() {
+fn a_fresh_selection_on_empty_can_refill_and_start_on_the_same_crest() {
     let mut run = Run::default();
     run.start_ball();
     run.hit(target(TargetBank::Mission, Spot::Bottom));
@@ -148,21 +148,27 @@ fn after_expiry_a_fresh_selection_needs_fuel_to_start() {
     }
     assert_eq!(run.status().mission, MissionStatus::Expired);
     run.hit(target(TargetBank::Mission, Spot::Bottom));
-    run.hit(TableEvent::Shot(Shot::LaunchRamp));
     assert_eq!(
         run.status().mission,
         MissionStatus::Ready(Mission::TargetPractice)
     );
-    for spot in [Spot::Top, Spot::Middle, Spot::Bottom] {
-        run.hit(target(TargetBank::Fuel, spot));
-    }
+    assert!(run.status().out_of_fuel());
+    assert!(run.status().guides_shot(Shot::LaunchRamp));
+    let score = run.status().score;
     run.hit(TableEvent::Shot(Shot::LaunchRamp));
     assert_eq!(run.status().fuel_seconds, 33);
-    assert!(matches!(run.status().mission, MissionStatus::Active { .. }));
+    assert_eq!(run.status().score - score, 10_000);
+    assert_eq!(
+        run.status().mission,
+        MissionStatus::Active {
+            mission: Mission::TargetPractice,
+            remaining: 8
+        }
+    );
 }
 
 #[test]
-fn an_expired_mission_points_to_fuel_then_back_to_the_selector() {
+fn an_expired_mission_points_to_the_ramp_and_stays_over_after_either_refill() {
     let mut run = Run::default();
     run.start_ball();
     let selector = target(TargetBank::Mission, Spot::Bottom);
@@ -175,11 +181,16 @@ fn an_expired_mission_points_to_fuel_then_back_to_the_selector() {
     assert_eq!(run.status().mission, MissionStatus::Expired);
     assert_eq!(run.status().goal(), None);
     assert!(!run.guides(selector));
-    assert!(run.guides(refuel));
-    run.hit(refuel);
-    assert_eq!(run.status().mission, MissionStatus::Choose);
-    assert!(run.guides(selector));
     assert!(!run.guides(refuel));
+    let ramp = TableEvent::Shot(Shot::LaunchRamp);
+    assert!(run.guides(ramp));
+    for shot in [ramp, refuel] {
+        let mut retry = run;
+        retry.hit(shot);
+        assert_eq!(retry.status().mission, MissionStatus::Choose);
+        assert!(retry.guides(selector));
+        assert!(!retry.guides(ramp));
+    }
 }
 
 #[test]

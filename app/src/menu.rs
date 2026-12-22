@@ -54,7 +54,17 @@ pub(super) fn panel(session: Session, section: Section, (w, h): (f32, f32)) -> V
                 .child(icon(Icon::Guide, CYAN))
                 .child(typeface("Guide text", 14., ICE).font_weight(FontWeight::BOLD)),
         );
-        crate::art::shot_map((w, h))
+        // A player looking for fuel should see the climb from the arm
+        // they were holding, without having to page through the map.
+        let refill = crate::guidance::aim_at_spinner(session.status.get()).then(|| {
+            session
+                .play
+                .motion
+                .get()
+                .aiming
+                .map_or(pinball_core::Side::Right, |(side, _)| side)
+        });
+        crate::art::shot_map((w, h), refill)
     } else {
         top = top.child(crate::controls::sound_button(session.audio, false));
         pages(session, section)
@@ -151,7 +161,7 @@ const SHOT_TIPS: [(&str, &str, u32); 10] = [
     ),
     (
         "Orbit",
-        "Leave left released for the upper lanes and bumpers. After a mission, shoot Orbit again. Once the ball enters, hold left to hit the blue multiplier targets, select another mission and catch on the left.",
+        "Hold right at the green tip for the near lane and bumpers. Tap instead and keep both down through the gate for the middle and far lanes. Hold left during the ride for the blue multiplier targets and a left catch.",
         0x77f6b3,
     ),
     (
@@ -166,16 +176,21 @@ const SHOT_TIPS: [(&str, &str, u32); 10] = [
     ),
 ];
 
-const TABLE_TIPS: [(&str, &str, u32); 7] = [
+const TABLE_TIPS: [(&str, &str, u32); 8] = [
     (
         "Lane lights",
-        "Tap either flipper to shift the lights in both three-lane rows. Fill a row to double its bumper value for a minute, up to ×8. Mission goals count actual crossings.",
+        "Tap a flipper to shift the lights. Fill a row to double its bumper value for a minute, up to ×8. Cross the top lanes downhill. The three lanes below the cyan bumper and the pink Space Warp switch work both ways.",
         CYAN,
     ),
     (
         "Fuel",
-        "Look above Orbit on the left. At 11 seconds the six FUEL switches pulse green. Roll down across them to top up, fullest on the left. For a full refill from a right catch, flip on blue and hold both on the ramp. From the left, flip at the purple tip and hold right on Hyper. All three green targets together also fill the tank.",
+        "From either catch, release and flip on blue. Hit the green spinner at the top of the ramp for a full 33 seconds. Any exit works. At 11 seconds, green arrows light the ramp. The small green switches on the left still give top-ups.",
         0x77f6b3,
+    ),
+    (
+        "Flags and Space Warp",
+        "Shoot through the orange flags for spins. Flip just past red on the right for a chance to spin twice. For Space Warp, aim at the pink star left of the ramp. The green ramp spinner only refills fuel.",
+        0xffb380,
     ),
     (
         "Reflex",
@@ -184,7 +199,7 @@ const TABLE_TIPS: [(&str, &str, u32); 7] = [
     ),
     (
         "Hyperspace",
-        "Hold left for the usual return. Hold right during the ride to take the fuel switch and bonus lane, then catch on the right. Each successful climb advances the jackpot, center post, extra ball and Gravity Well sequence.",
+        "Hold left at the purple tip for the usual return. Keep both down through the gate for the red hazards on the left. Hold right for the bonus lane and a right catch. Five climbs light the Gravity Well.",
         0xc596ff,
     ),
     (

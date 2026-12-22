@@ -25,17 +25,17 @@ pub const SENSORS: &[Sensor] = &[
     ),
     gate(
         (215.0, 207.0),
-        9.0,
+        11.0,
         TableEvent::Lane(Lane::Launch(Spot::Top)),
     ),
     gate(
         (242.0, 207.0),
-        9.0,
+        11.0,
         TableEvent::Lane(Lane::Launch(Spot::Middle)),
     ),
     gate(
         (269.0, 207.0),
-        9.0,
+        11.0,
         TableEvent::Lane(Lane::Launch(Spot::Bottom)),
     ),
     gate(
@@ -55,7 +55,8 @@ pub const SENSORS: &[Sensor] = &[
         TableEvent::Lane(Lane::Out(Side::Right)),
     ),
     gate((151.0, 356.0), 12.0, TableEvent::Lane(Lane::Bonus)),
-    gate((158.0, 139.0), 11.0, TableEvent::SpaceWarp),
+    // Keep Space Warp in the open just left of the center ramp.
+    gate((147.0, 260.0), 14.0, TableEvent::SpaceWarp),
     // Keep the whole strip below the mission bank.
     fuel_gate(53.0, FuelRollover::Full),
     fuel_gate(65.0, FuelRollover::FiveSixths),
@@ -64,7 +65,7 @@ pub const SENSORS: &[Sensor] = &[
     fuel_gate(101.0, FuelRollover::OneThird),
     fuel_gate(113.0, FuelRollover::OneSixth),
     gate((269.0, 330.0), 13.0, TableEvent::Spinner(1)),
-    gate((109.0, 289.0), 12.0, TableEvent::Spinner(1)),
+    gate((110.0, 289.0), 12.0, TableEvent::Spinner(1)),
 ];
 
 const fn fuel_gate(x: f32, level: FuelRollover) -> Sensor {
@@ -79,13 +80,31 @@ const fn gate(center: (f32, f32), half_width: f32, event: TableEvent) -> Sensor 
     }
 }
 
-pub(crate) fn crossed((x, from_y, to_y): (f32, f32, f32), velocity: f32) -> Option<TableEvent> {
+impl Sensor {
+    fn crosses(&self, from: f32, to: f32) -> bool {
+        let y = self.center.1;
+        if from < y {
+            return to >= y;
+        }
+        from > y
+            && to <= y
+            && matches!(
+                self.event,
+                TableEvent::Spinner(_) | TableEvent::Lane(Lane::Launch(_)) | TableEvent::SpaceWarp
+            )
+    }
+}
+
+pub(crate) fn crossed(from: (f32, f32), to: (f32, f32), velocity: f32) -> Option<TableEvent> {
     SENSORS.iter().find_map(|sensor| {
+        if !sensor.crosses(from.1, to.1) {
+            return None;
+        }
         let (sx, sy) = sensor.center;
-        let flag = matches!(sensor.event, TableEvent::Spinner(_));
-        let down = from_y < sy && to_y >= sy;
-        let up = flag && from_y > sy && to_y <= sy;
-        ((down || up) && (sx - x).abs() <= sensor.half_width).then(|| match sensor.event {
+        // Test where the center crosses the switch. On a diagonal the
+        // end of the substep may already be over the next lane.
+        let x = from.0 + (to.0 - from.0) * ((sy - from.1) / (to.1 - from.1));
+        ((sx - x).abs() <= sensor.half_width).then(|| match sensor.event {
             TableEvent::Spinner(_) => {
                 TableEvent::Spinner((velocity.abs() / 80.0).clamp(1.0, 12.0) as u8)
             }

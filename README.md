@@ -38,31 +38,27 @@ The path can be a setup for the next shot. For example, Orbit carries the ball t
 
 ### Refill from either flipper
 
-Look just **above Orbit on the left**. The [row of six green switches](docs/refuel.webp) under the orange targets is marked **FUEL**. Roll down across a switch to top up. The leftmost switch fills the tank.
+**Shoot the blue center ramp.** Let the ball settle on either raised flipper. Release, then flip again on the blue mark, about **0.47 seconds** later. The [green spinner between the bumpers](docs/refuel.webp) fills the tank to **33 seconds** as the ball clears the crest. Every exit works. A ball that rolls back short earns nothing.
 
-A full tank lasts **33 seconds**. At **11 seconds** the timer turns gold and the switches pulse green with downward arrows. Catch the ball and the gold line shows a refill shot. At six seconds the clock turns orange. The mission and hit count stay below the flippers. With Reduce Motion enabled, the highlights stay steady.
+At **11 seconds** the clock turns gold and green arrows light the ramp. Catch the ball for an aim line, or open **Menu → Shot map** for the refill shot. At six seconds the clock turns orange. Your mission progress stays below the flippers. Reduce Motion keeps the blade and highlights steady.
 
-Let the ball settle on a raised flipper. Release that flipper, then press it again as the ball rolls over the mark.
+Hold right for the usual return. If the Gravity Well is lit in front of the ramp, shoot blue to collect it, catch right and shoot blue again.
 
-| Catch | Flip again at | During the ride | Catch next |
-| --- | --- | --- | --- |
-| Right | Blue mark for the ramp (about 0.47 s) | Hold both flippers to cross the bonus lane | Left |
-| Left | Purple tip for Hyperspace (about 0.6 s) | Hold right to cross the full fuel switch | Right |
-
-Both shots fill the tank. A green readout shows how many seconds you gained. If the tank reaches zero, you can still refuel, but an active mission has already ended.
-
-The refill levels decrease from left to right. Each switch tops up to a fixed level, so a crossing can score 500 points without changing the timer. Hitting all three green targets at the top also fills the tank.
+The six green switches above Orbit still give top-ups, from full on the left to one-sixth on the right. The bonus lane and a complete set of green targets at the top also refill the tank. At zero, an active mission ends. You can select another and use one ramp shot to refill and start it.
 
 ### Aim past the ramp
 
 For a clear shot through to the **upper bumpers**, release a right catch and flip before blue. From a left catch, flip just past blue. A later right shot can bank off the outside wall beside pocket 3 and reach the blue targets at the top.
 
-Open **How to play → Shot map** from the table or the phone menu. Choose a catch and use the arrows to compare earlier and later flips. The gold line shows the path to the first impact, pocket, crest or turnaround. Each example runs on its own copy of the table. Your live game stays paused.
+Open **How to play → Shot map** from the table or the phone menu. Choose a catch and use the arrows to compare 30 shots. The gold line follows a simulated ball to the relevant switch, impact, crest or turnaround. Your live game stays paused. The [target guide](docs/target-audit.md) lists tested timing windows and which returns reach each bank.
 
 | Aim | From a left catch | From a right catch |
 | --- | --- | --- |
 | Side pocket | Yellow mark for 1, about 250 ms | Red mark for 2, about 250 ms |
 | Pocket 3 | Just past yellow | Just before the green tip |
+| Orange flag | Past yellow, about 333 ms | Past red, about 325 ms |
+| Black hole | Past yellow, about 350 ms | Past blue, about 517 ms |
+| Space Warp | Before blue, about 392 ms | Past blue, about 508 ms |
 | Upper bumpers | Just past blue, about 500 ms | Before blue, about 375 ms |
 | Launch ramp | Blue, about 467 ms | Blue, about 467 ms |
 | Long rail | Purple tip for Hyperspace | Green tip for Orbit |
@@ -73,7 +69,7 @@ Approach a numbered pocket from below through its opening. A fast shot can skip 
 
 A shot across a ramp entrance stays on the bed. An aligned shot starts climbing, slows on the incline and earns credit at the crest. **A short shot rolls back.** Look for the gold chevrons. An early shot at the blue ramp from a catch rolls back toward the opposite flipper. Catch a short Hyperspace on the right and a short Orbit on the left.
 
-<img src="docs/shot-map.webp" alt="Shot map showing the right flipper timing and a bank shot that travels just outside pocket 3" width="320">
+<img src="docs/shot-map.webp" alt="Shot map showing the 467 ms shot from the right flipper to the green spinner at the top of the ramp" width="320">
 
 ### Choose a return
 
@@ -87,15 +83,18 @@ The gates let you change the path while the ball is riding a rail. Watch the arr
 | Blue ramp | Tap the blue mark from the right. On an angled shot, keep both flippers down until the ball exits toward the left. Straighter shots stay on the outside rail. | Left on the cross, otherwise right |
 | Blue ramp | Press left **after entry**, then release right for the orange mission targets | Left |
 | Blue ramp | Press left **after entry** and hold both for the right hazard targets and bonus lane | Left |
-| Orbit | Leave left released for the upper lanes and bumpers | Right |
+| Orbit | Hold right alone for the first upper lane and bumpers | Right |
+| Orbit | Tap at the green tip. Keep both down through the gate for the middle and far lanes | Right |
 | Orbit | Hold left at the crest to hit the multiplier targets | Left |
-| Hyperspace | Stay on the left for the regular return, or hold right to refuel and cross the bonus lane | Left or right, respectively |
+| Hyperspace | Hold left alone for the regular return | Left |
+| Hyperspace | Tap at the purple tip. Keep both down through the gate for the left red hazards | Left |
+| Hyperspace | Hold right to cross the full fuel switch and bonus lane | Right |
 
 For **Science**, finish Target Practice and take the orange ramp exit. Catch on the left, shoot Hyperspace and hold right to refuel. Start Science with another blue ramp.
 
 1. Shoot Orbit and hold left at the crest to drop the three blue targets. Catch left, then take the Hyperspace refuel exit back to the right.
 2. Take the orange ramp exit to hit the gold targets. Catch left and refuel the same way.
-3. Shoot Orbit with left released for the three pink targets. This route works even if you already spent the right kickback. You can also drop the pink targets first. Checked slots let the ball pass.
+3. Shoot Orbit and hold right alone for the three pink targets. This route works even if you already spent the right kickback. You can also drop the pink targets first. Checked slots let the ball pass.
 
 <details>
 <summary>Mission guide for all nine ranks</summary>
@@ -112,25 +111,25 @@ At full charge, the flippers aim for different orange targets. To select the spe
 
 **Ensign and Lieutenant**
 
-- **Alien Menace** needs all three different upper lanes, then eight bumper hits. Use Orbit to reach the top and a nudge as the ball comes off the rail to change lanes.
+- **Alien Menace** needs three different upper lanes, then eight bumper hits. Hold right on the first Orbit. Tap right on the next one and leave both arms down through the gate to reach the other two lanes. Return to holding right for bumpers.
 - **Rescue** needs the three pink targets, then Hyperspace. **Bug Hunt** counts 15 target hits. The multiplier exit on Orbit gives you several in one pass.
 - **Secret** sends you through the yellow, red and green pockets in that order. The cyan replay ring can point to a different pocket. Follow the gold mission arrow.
 
 **Captain and Lt. Commander**
 
-- **Black Hole Threat** needs the three launch lanes on the right, then the black hole on the left. The red hazard exit of the ramp crosses a launch lane. Try the open shot from the right for another.
-- **Space Radiation** needs the left red bank, then any wormhole. **Stray Comet** needs the right red bank, then Hyperspace. Hold both flippers after entering the ramp for a sweep of the right bank.
-- **Cosmic Plague** needs 75 flag spins, then the Space Warp rollover. Alternate the multiplier exit on Orbit with the refuel exit on Hyperspace to keep spinning the flags.
+- **Black Hole Threat** needs all three launch lanes below the cyan bumper, then the black hole under the blue targets. Try the red ramp exit, a left shot just past blue and a right shot past red. Both flippers can reach the hole.
+- **Space Radiation** needs the left red bank, then any wormhole. Tap at the purple tip and keep both flippers down through the gate. Catch left for pocket 1. **Stray Comet** needs the right red bank, then Hyperspace. Hold both flippers after entering the ramp to sweep the right bank.
+- **Cosmic Plague** needs 75 turns of the orange flags. Shoot past the red mark on the right. A rebound can spin the same flag twice. Then shoot across the pink Space Warp star just left of the ramp. The green spinner is for fuel only.
 
 **Commander and Commodore**
 
 - **Doomsday Machine** needs three trips through the outlanes. Relight a spent kickback by finishing its hazard bank before you risk that side again.
 - **Recon** counts 15 lane passes. Alternate the red ramp exit and the Hyperspace refuel exit to cross several lanes on each trip. **Satellite Retrieval** needs three hits on the lone bumper. Use Orbit with left released.
-- **Time Warp** needs 25 slingshot rebounds. Flip near the hinge, then take the red ramp exit to refuel when the tank gets low. Finish at the blue ramp to go forward a rank and gain 12 cells. Finishing at Hyperspace sends you back a rank.
+- **Time Warp** needs 25 slingshot rebounds. Flip near the hinge and shoot the blue ramp to refuel between sets. After the last hit, take the ramp to go forward a rank and gain 12 cells. Finishing at Hyperspace sends you back a rank.
 
 **Admiral and Fleet Admiral**
 
-**Maelstrom** pays 5,000,000 for eight stages. Drop three targets, hit three spot targets, cross five lanes, refuel, shoot the ramp, spin a flag, enter any wormhole and finish at Hyperspace. Each stage starts counting once the previous one is complete. Once the blue targets are down, take the red ramp exit to set up a left catch for Hyperspace.
+**Maelstrom** pays 5,000,000 for eight stages. Drop three targets, hit three spot targets, cross five lanes, refuel, shoot the ramp, spin a flag, enter any wormhole and finish at Hyperspace. A ramp refill clears the fuel stage. Shoot the ramp again for the next stage. Once the blue targets are down, take the red ramp exit to set up a left catch for Hyperspace.
 
 </details>
 
@@ -197,11 +196,12 @@ For a portable copy, run `mise run zip` with Node.js installed. Extract `dist/Io
 | Check | Coverage |
 | --- | --- |
 | `mise run rust` | Formatting, Clippy, Wasm compilation and Rust scenarios |
-| `mise run test-traces` | Native and Wasm replays at three frame cadences, a one-ball climb to Fleet Admiral and alternate paths covering all 17 missions |
+| `mise run test-traces` | Check for missing flipper routes, compare native and Wasm replays at three frame cadences and play all 17 missions across the climb to Fleet Admiral and alternate paths |
 | `mise run test-web` | Packaged entry, assets, project path and file inventory |
 | `mise run test-browser` | Desktop and touch playthroughs in fresh Chrome profiles, including missed pointer events and button-only controls |
 | `mise run test-missions` | Painted aim guides, both low-fuel shots, a mission spanning two balls, a pocket redirect, a rollback, four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
 | `mise run test-timing` | One minute of frame intervals and painted flipper response |
+| `cargo run --release --locked -p pinball-core --example targets` | Print the direct and follow-up windows for every playfield contact from each catch |
 | `cargo run --release -p pinball-core --example openings` | Compare 9,361 scripted openings without nudges |
 | `cargo run --release -p pinball-core --example openings -- --routes` | Compare flipper use, fuel gains, empty tanks, returns by route, shot height, pocket entries, repeated shots and time in open play |
 | `cargo run --release -p pinball-core --example openings -- --full` | Check flipper balance across 1,177 full-power starts without a held flipper |

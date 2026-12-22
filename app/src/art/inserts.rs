@@ -125,7 +125,7 @@ fn gate(ink: &mut Ink, center: Pos, color: u32) {
 }
 
 fn multiplier(ink: &mut Ink, factor: u64) {
-    let (x, y) = screen((115., 106.));
+    let (x, y) = screen((124., 104.));
     let color = if factor > 1 { 0xffdb67 } else { 0x99d8ff };
     ink.line(&[(x - 7., y), (x + 7., y)], (13., rgb(0x0c1c3a)));
     ink.word((&format!("×{factor}"), (x, y + 3.3)), (9, color));

@@ -71,6 +71,7 @@ mkdir -p "$out"
 export PINBALL_TRACE="$(cd "$out" && pwd)/native.txt"
 rustfmt --edition 2024 --check "$src"
 cargo build --release -p pinball-core --locked
+cargo run --quiet --release --locked -p pinball-core --example targets -- --check
 clippy-driver --edition=2024 -D warnings --emit=metadata "$src" --extern pinball_core="$target_dir/release/libpinball_core.rlib" -o "$out/compare.rmeta"
 rustc --edition=2024 -D warnings -O "$src" --extern pinball_core="$target_dir/release/libpinball_core.rlib" -o "$out/native"
 "$out/native" > "$PINBALL_TRACE"

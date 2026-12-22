@@ -28,7 +28,7 @@ const RAMP: Aim = aim(
 const ORBIT: Aim = aim(
     TIP,
     "Green tip",
-    "Release, then flip at the green tip for Orbit.",
+    "Release, then flip at the green tip and hold.",
 );
 const HYPER: Aim = aim(
     TIP,
@@ -41,22 +41,36 @@ const TO_RIGHT: Aim = aim(
     "Purple tip",
     "Purple tip, then hold right to switch sides.",
 );
-const REFUEL_LEFT: Aim = aim(TIP, "Purple tip", "Refuel · Purple tip, then hold right.");
+const REFILL: Aim = aim(
+    BLUE,
+    "Blue mark",
+    "Flip on blue. The ramp spinner fills the tank.",
+);
+pub const LEFT_HOLE: Aim = aim(42, "Past yellow", "Flip past yellow for the black hole.");
+pub const RIGHT_HOLE: Aim = aim(62, "Past blue", "Flip past blue for the black hole.");
+pub const LEFT_WARP: Aim = aim(47, "Before blue", "Flip before blue for Space Warp.");
+pub const RIGHT_WARP: Aim = aim(61, "Past blue", "Flip past blue for Space Warp.");
+pub const RIGHT_FLAG: Aim = aim(39, "Past red", "Flip past red through the orange flag.");
 
 // A third of a tank leaves time to catch, aim and retry a missed shot.
 pub fn needs_fuel(s: Status) -> bool {
     matches!(s.ball, BallStatus::Live(_)) && !s.tilt_active() && s.fuel_seconds <= 11
 }
 
+pub fn aim_at_spinner(s: Status) -> bool {
+    !s.gravity_well && (needs_fuel(s) || s.goal() == Some(Goal::Refuel))
+}
+
 pub fn from_catch(side: Side, s: Status) -> Aim {
     if s.gravity_well {
-        return aim(BLUE, "Blue mark", "Flip on blue for the well. Catch right.");
+        return aim(
+            BLUE,
+            "Blue mark",
+            "Clear the well first. Flip on blue and catch right.",
+        );
     }
-    if needs_fuel(s) {
-        return match side {
-            Side::Right => aim(BLUE, "Blue mark", "Refuel · Flip on blue, then hold both."),
-            Side::Left => REFUEL_LEFT,
-        };
+    if aim_at_spinner(s) {
+        return REFILL;
     }
     if side == Side::Right && via_red_exit(s) {
         return aim(
@@ -87,24 +101,31 @@ pub fn from_catch(side: Side, s: Status) -> Aim {
 // Without the multiplier plates the Orbit bank can no longer feed the
 // left flipper. The red exit still sets up a shot at Hyperspace.
 pub fn via_red_exit(s: Status) -> bool {
-    matches!(
-        s.goal(),
-        Some(Goal::Spin | Goal::Refuel | Goal::Shot(Shot::Hyperspace))
-    ) && [Spot::Top, Spot::Middle, Spot::Bottom]
-        .into_iter()
-        .all(|spot| {
-            s.target_down(Target {
-                bank: TargetBank::Multiplier,
-                spot,
+    matches!(s.goal(), Some(Goal::Shot(Shot::Hyperspace)))
+        && [Spot::Top, Spot::Middle, Spot::Bottom]
+            .into_iter()
+            .all(|spot| {
+                s.target_down(Target {
+                    bank: TargetBank::Multiplier,
+                    spot,
+                })
             })
-        })
 }
 
 fn gate_shot(side: Side, gate: GateTarget, goal: Option<Goal>) -> Aim {
     match (side, gate) {
+        (Side::Right, GateTarget::UpperLanes) => aim(
+            TIP,
+            "Green tip",
+            "Tap at the green tip. Both down for the far lanes.",
+        ),
+        (Side::Left, GateTarget::LeftHazard) => aim(
+            TIP,
+            "Purple tip",
+            "Tap at the purple tip. Both down for left hazards.",
+        ),
         (Side::Right, GateTarget::RightHazard) => {
             let hint = match goal {
-                Some(Goal::Rebound) => "Flip on blue, then hold both to refuel.",
                 Some(Goal::LaunchBank | Goal::AnyLane) => "Flip on blue, then hold both for lanes.",
                 _ => "Flip on blue, then hold both for red targets.",
             };
@@ -115,19 +136,39 @@ fn gate_shot(side: Side, gate: GateTarget, goal: Option<Goal>) -> Aim {
             "Blue mark",
             "Flip on blue, then hold left alone for orange.",
         ),
-        (Side::Right, GateTarget::Multiplier | GateTarget::Refuel) => TO_LEFT,
+        (Side::Right, GateTarget::Multiplier | GateTarget::Refuel | GateTarget::LeftHazard) => {
+            TO_LEFT
+        }
         (Side::Right, GateTarget::LeftReturn) => aim(
             BLUE,
             "Blue mark",
             "Flip on blue. Tap to switch sides or hold right.",
         ),
         (Side::Left, GateTarget::LeftReturn) => RAMP,
-        (Side::Left, GateTarget::Refuel) => REFUEL_LEFT,
         (Side::Left, _) => TO_RIGHT,
     }
 }
 
 fn from_left(s: Status) -> Aim {
+    match s.goal() {
+        Some(Goal::Shot(Shot::BlackHole)) => return LEFT_HOLE,
+        Some(Goal::SpaceWarp) => return LEFT_WARP,
+        Some(Goal::Spin) => {
+            return aim(
+                TIP,
+                "Purple tip",
+                "Flip at the purple tip through the flag.",
+            );
+        }
+        Some(Goal::LaunchBank) if s.next_lane() == Some(Spot::Middle) => {
+            return aim(
+                61,
+                "Past blue",
+                "Flip past blue for the middle launch lane.",
+            );
+        }
+        _ => {}
+    }
     if s.bonus_lane_lit {
         return aim(
             TIP,
@@ -159,7 +200,7 @@ fn from_left(s: Status) -> Aim {
         );
     }
     match s.goal() {
-        Some(Goal::Shot(Shot::Hyperspace) | Goal::Spin) => HYPER,
+        Some(Goal::Shot(Shot::Hyperspace)) => HYPER,
         Some(Goal::Rebound) => REBOUND,
         Some(Goal::Outlane) => OUTLANE,
         _ => TO_RIGHT,
@@ -167,21 +208,6 @@ fn from_left(s: Status) -> Aim {
 }
 
 fn from_right(s: Status) -> Aim {
-    if s.goal() == Some(Goal::ReentryBank) {
-        return match s.next_lane() {
-            Some(Spot::Middle) => aim(
-                49,
-                "Before blue",
-                "Flip before blue for the middle top lane.",
-            ),
-            Some(Spot::Bottom) if s.nudges < 2 => aim(
-                TIP,
-                "Green tip",
-                "Green tip. Nudge left below the middle top lane.",
-            ),
-            _ => ORBIT,
-        };
-    }
     if s.guides_shot(Shot::LaunchRamp) {
         return RAMP;
     }
@@ -210,17 +236,11 @@ fn from_right(s: Status) -> Aim {
         );
     }
     match s.goal() {
-        Some(Goal::Shot(Shot::BlackHole)) => {
-            aim(76, "Very tip", "Flip at the very end for the black hole.")
-        }
-        Some(Goal::Bank(TargetBank::LeftHazard)) => aim(
-            63,
-            "Past blue",
-            "Flip past blue to bank into the left targets.",
-        ),
+        Some(Goal::Shot(Shot::BlackHole)) => RIGHT_HOLE,
+        Some(Goal::Spin) => RIGHT_FLAG,
         Some(Goal::Bank(TargetBank::Booster)) => pink_targets(s),
         Some(Goal::LaunchBank) if s.next_lane() == Some(Spot::Middle) => aim(
-            45,
+            47,
             "Before blue",
             "Flip before blue for the middle launch lane.",
         ),
@@ -229,11 +249,7 @@ fn from_right(s: Status) -> Aim {
             "Past red",
             "Flip past red for the far right launch lane.",
         ),
-        Some(Goal::SpaceWarp) => aim(
-            68,
-            "Before tip",
-            "Flip just before the tip for the Space Warp bank shot.",
-        ),
+        Some(Goal::SpaceWarp) => RIGHT_WARP,
         Some(Goal::Rebound) => REBOUND,
         Some(Goal::Outlane) => OUTLANE,
         _ => TO_LEFT,

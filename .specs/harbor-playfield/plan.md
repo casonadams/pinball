@@ -188,6 +188,30 @@ New tables, multiplayer, imported game resources, a new renderer, remote service
 
 **Tests and verification** — Compare first approaches, returns by route, repeated presses and long runs on one side with `7ba2855`. Check a straight approach, a released angled shot and a held right return. Play left to right and back on the packaged page. Repeat the mission, rollback and bank shot checks.
 
+### Aim and fuel review
+
+**Research** — In 0ea0136 a plain ramp could miss all six switches. The first catch sweep also found the far upper lane missing without a nudge. [Attack from Mars](https://pinball.org/rules/attackfrommars2.html) separates the ramp entrance from the switch confirming a completed climb. In [Foo Fighters](https://pinside.com/pinball/machine/foo-fighters-le/details), one New York mode spinner action adds time. The [Mission Pinball Framework layout guide](https://missionpinball.org/latest/physical_building/layout_considerations/) recommends checking unobstructed ball-width paths and controllable returns.
+
+**Decision** — Give one full tank for the existing crest event. Keep ordinary scoring, optional rollover contacts and the clock. Reuse the physical shot paths and existing motion and HUD layers. Favor measured changes to failing shots and their approaches. Keep the open lower field, free-ball physics and existing input scheme. Recheck accessibility of both the shot and its return after each change.
+
+#### Task 3.10 · Measure deliberate shots [3]
+
+**Goal** — Separate first contacts, bank shots and gated feeds from encounters later in a rally. Identify fragile or missing shots.
+
+**Acceptance** — REQ-001 and AC-002. Use the public table API to sweep both catches. Account for every bank plate, bumper, sling, sensor and shot. Record the inputs and compare against 0ea0136.
+
+#### Task 3.11 · Refill on a made ramp [3]
+
+**Goal** — Award fuel in the core and show the turn of a dedicated spinner on the raised ramp. Guide low fuel to one shot from either hand and remove the competing switch label and pulse.
+
+**Acceptance** — REQ-002 and REQ-004. Exercise both catches, all returns, rollbacks, tilt, an empty tank, acceptance and consecutive mission stages. Inspect the HUD and award at phone and desktop sizes with motion enabled and reduced.
+
+#### Task 3.12 · Make difficult objectives deliberate [5]
+
+**Goal** — Improve routes to the weak targets identified by the sweep. Show the player the approach and any gate choice.
+
+**Acceptance** — REQ-001, REQ-004 and AC-002. Compare reachable windows, fuel starvation, shot mix and hand balance with the same control inputs. Verify all 17 missions, including difficult lane and bank objectives, and exercise the shot map in the package.
+
 ## 4. Playtest and package
 
 **Goal** — Verify the release players can open.

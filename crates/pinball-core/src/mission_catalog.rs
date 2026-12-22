@@ -155,7 +155,7 @@ impl Goal {
             Self::Satellite => "lone bumper hits",
             Self::Rebound => "rebound hits",
             Self::Warp => "Ramp forward or Hyperspace back",
-            Self::Refuel => "fuel chutes",
+            Self::Refuel => "ramp refills",
         }
     }
 }
