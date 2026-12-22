@@ -1,5 +1,7 @@
 use nsh_core::prelude::*;
-use pinball_core::{HEIGHT, LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y};
+use pinball_core::{
+    HEIGHT, LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, LEFT_RAIL, SKILL_EXIT_Y, WIDTH, WING,
+};
 
 use super::{
     cosmos,
@@ -7,16 +9,16 @@ use super::{
 };
 
 const FACE: &[Pos] = &[
-    (15., 36.),
-    (24., 20.),
-    (45., 12.),
-    (255., 12.),
-    (276., 20.),
-    (285., 36.),
-    (300., 482.),
-    (294., 500.),
-    (6., 500.),
-    (0., 482.),
+    (15. - WING, 36.),
+    (24. - WING, 20.),
+    (45. - WING, 12.),
+    (255. + WING, 12.),
+    (276. + WING, 20.),
+    (285. + WING, 36.),
+    (300. + WING, 482.),
+    (294. + WING, 500.),
+    (6. - WING, 500.),
+    (-WING, 482.),
 ];
 
 pub fn draw(ink: &mut Ink) {
@@ -28,8 +30,8 @@ pub fn draw(ink: &mut Ink) {
         &[0x9cb1cf, 0x31486b, 0x586a92, 0x1a2641, 0x7c95b9, 0x283858],
     );
     let inner = linear(
-        (0., 0.),
-        (300., 0.),
+        (-WING, 0.),
+        (300. + WING, 0.),
         &[0x6cfbf1, 0x428abe, 0x8c80f4, 0x4683bb, 0x6cfbf1],
     );
     ink.line(&outline, (28., rgb(0x030811)));
@@ -40,6 +42,7 @@ pub fn draw(ink: &mut Ink) {
     ink.line(&outline, (6., rgb(0x455879)));
     ink.clip(FACE);
     bed(ink);
+    side_rails(ink);
     apron(ink);
     launcher(ink);
     ink.restore();
@@ -72,7 +75,9 @@ fn bed(ink: &mut Ink) {
         }
         ink.restore();
     }
-    cosmos::stars(ink, (300., 475.), 240);
+    ink.local((-WING, 0.), 0.);
+    cosmos::stars(ink, (WIDTH, 475.), 260);
+    ink.restore();
     cosmos::planet(ink, screen((92., 57.)), 20.);
     ink.spark(((121., 70.), 4.), 0xffde97);
     ink.spark(((186., 253.), 3.8), 0xa1e9ff);
@@ -147,6 +152,43 @@ fn spacecraft(ink: &mut Ink) {
     ink.restore();
 }
 
+fn side_rails(ink: &mut Ink) {
+    let [top, toe] = LEFT_RAIL.map(screen);
+    let bank = [top, toe, screen((0., 429.))];
+    let guard = [screen((300., 32.)), screen(LAUNCH_RAIL[0])];
+    for wall in [&bank[..], &guard[..]] {
+        ink.line(wall, (5., rgb(0x040d23)));
+        ink.line(wall, (3., rgb(0x536f96)));
+        ink.line(wall, (0.85, rgb(0xcee5ff)));
+    }
+    for center in [toe, guard[0], guard[1]] {
+        ink.disc((center, 3.9), rgb(0x06132a));
+        ink.disc(
+            (center, 2.9),
+            sphere(center, 2.9, &[0xeef6ff, 0x5978a4, 0x223959]),
+        );
+    }
+    for x in METERS {
+        let spine = [screen((x, 302.)), screen((x, 423.))];
+        ink.line(&spine, (13., rgb(0x070f24)));
+        ink.line(&spine, (11., rgb(0x132b4a)));
+    }
+    power(ink, 1., 0x40628c);
+}
+
+const METERS: [f32; 2] = [-WING / 2., LAUNCH_RAIL[0].0 + WING / 2.];
+
+// Both strips stay visible while a thumb covers the pad or the plunger.
+pub(super) fn power(ink: &mut Ink, charge: f32, color: u32) {
+    let bars = (charge * 12.).ceil() as u32;
+    for x in METERS {
+        for i in 0..bars {
+            let (x, y) = screen((x, 418. - i as f32 * 10.));
+            ink.line(&[(x - 2.6, y + 1.), (x + 2.6, y - 1.)], (2.4, rgb(color)));
+        }
+    }
+}
+
 fn launcher(ink: &mut Ink) {
     let foot = screen((LAUNCH_X, HEIGHT));
     let head = screen((LAUNCH_X, LANE_EXIT_Y));
@@ -213,18 +255,18 @@ fn apron(ink: &mut Ink) {
         ink.local((150., 0.), 0.);
         ink.add(|p| p.scale(sign, 1.));
         let edge = [
-            (-146., 425.),
+            (-146. - WING, 425.),
             (-74., 458.),
             (-31., 470.),
             (-21., 500.),
-            (-146., 500.),
+            (-146. - WING, 500.),
         ];
         ink.shape(
             &edge,
             linear((0., 444.), (0., 500.), &[0x314969, 0x121e35, 0x0f1930]),
         );
         ink.line(&edge[..4], (1.6, rgb(0x627b9e)));
-        let bevel = [(-141., 434.), (-78., 462.), (-43., 470.)];
+        let bevel = [(-141. - WING, 434.), (-78., 462.), (-43., 470.)];
         ink.line(&bevel, (1.5, rgb(0x132844)));
         ink.line(&bevel, (0.65, rgb(0x5e8bad)));
         for x in [-134., -129., -124.] {
@@ -246,7 +288,7 @@ fn edging(ink: &mut Ink) {
         ink.local((150., 0.), 0.);
         ink.add(|p| p.scale(sign, 1.));
         for y in [50., 138., 235., 324., 430., 480.] {
-            let x = -141. - y * 0.03;
+            let x = -141. - WING - y * 0.03;
             ink.disc(((x, y), 3.5), rgb(0x091021));
             ink.disc(
                 ((x, y), 2.6),
@@ -258,10 +300,10 @@ fn edging(ink: &mut Ink) {
             );
         }
         for y in [72., 168., 264., 360.] {
-            let x = -141. - y * 0.03;
+            let x = -141. - WING - y * 0.03;
             ink.line(&[(x, y), (x - 1., y + 34.)], (2.1, rgb(0x60fce1)));
         }
         ink.restore();
     }
-    ink.line(&[(63., 6.), (238., 6.)], (1.5, rgb(0x60fce1)));
+    ink.line(&[(63. - WING, 6.), (238. + WING, 6.)], (1.5, rgb(0x60fce1)));
 }

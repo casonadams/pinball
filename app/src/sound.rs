@@ -1,10 +1,11 @@
+#[cfg(target_arch = "wasm32")]
+mod browser;
 mod synth;
 
 use crate::feedback::Notice;
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-};
+#[cfg(target_arch = "wasm32")]
+use browser::player;
+use std::cell::Cell;
 use synth::Cue;
 
 use nsh_core::prelude::*;
@@ -132,39 +133,51 @@ fn notice_cue(notice: Notice) -> Cue {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn player(audio: Audio) -> impl Fn(Cue, f32) {
+    use std::{cell::RefCell, rc::Rc};
+    let sounds = Rc::new(RefCell::new(Vec::new()));
+    let loaded = Rc::clone(&sounds);
+    spawn(async move {
+        for cue in Cue::ALL {
+            match load_sound(cue.wave()).await {
+                Ok(clip) => loaded.borrow_mut().push((cue, clip)),
+                Err(_) => {
+                    audio.unavailable.set(true);
+                    break;
+                }
+            }
+        }
+    });
+    move |cue, pitch| {
+        if let Some((_, clip)) = sounds.borrow().iter().find(|(kind, _)| *kind == cue) {
+            clip.play(cue.volume(), pitch);
+        }
+    }
+}
+
 impl Audio {
     pub(super) fn new(play: Play, records: Records) -> Self {
         let audio = Self {
             records,
             unavailable: signal(false),
         };
-        let sounds = Rc::new(RefCell::new(Vec::new()));
-        let loaded = Rc::clone(&sounds);
-        spawn(async move {
-            for cue in Cue::ALL {
-                match load_sound(cue.wave()).await {
-                    Ok(clip) => loaded.borrow_mut().push((cue, clip)),
-                    Err(_) => {
-                        audio.unavailable.set(true);
-                        break;
-                    }
-                }
-            }
-        });
+        let play_cue = player(audio);
         let current = computed(move || Snapshot::capture(play));
         let previous = Cell::new(None);
         effect(move || {
             let next = current.get();
-            let Some(old) = previous.replace(Some(next)) else {
+            let muted = audio.muted();
+            let Some((old, was_muted)) = previous.replace(Some((next, muted))) else {
                 return;
             };
-            let Some(cue) = next.change(old) else {
+            if muted || audio.unavailable() {
                 return;
-            };
-            if !untracked(|| audio.muted() || audio.unavailable())
-                && let Some((_, clip)) = sounds.borrow().iter().find(|(kind, _)| *kind == cue)
-            {
-                clip.play(cue.volume(), next.pitch(cue));
+            }
+            if was_muted {
+                play_cue(Cue::Lane, 1.);
+            } else if let Some(cue) = next.change(old) {
+                play_cue(cue, next.pitch(cue));
             }
         });
         audio

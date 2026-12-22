@@ -149,7 +149,7 @@ fn guide(records: Records) -> View {
     let mut list = view().gap_3().p_1().child(heading("How to play"));
     let [left, right, launch, nudge_left, nudge_right, up] = records.keys().map(key_name);
     let launch_tip = format!(
-        "Hold {launch} or the launch pad, then release. A short pull lights one of six skill shots. Try the third for 75,000. You can collect one per ball."
+        "Hold {launch}, the launch pad or the ball in the shooter lane. Release to launch. Tap for a quick shot. The side lights show your pull. Try the third skill switch for 75,000 once per ball."
     );
     let flip_tip = format!(
         "Use {left} and {right} or the flipper pads. Only the upstroke drives a shot. Hold to catch a return. Release to let it roll, then flip as the ball crosses a colored mark."
@@ -167,7 +167,7 @@ fn guide(records: Records) -> View {
         ("Flippers", flip_tip.as_str(), CYAN),
         (
             "Make the shot",
-            "From a catch, flip on blue after about a third of a second for the ramp. Wait just over half a second for the green tip on the right (Orbit) or the purple tip on the left (Hyperspace).",
+            "From a catch, flip on blue after about a third of a second for the ramp. Flip a little earlier or later on the right to reach the gold targets. Wait just over half a second for Orbit at the green tip or Hyperspace at the purple tip.",
             CYAN,
         ),
         (
@@ -177,6 +177,11 @@ fn guide(records: Records) -> View {
         ),
     ].into_iter().chain(TABLE_TIPS).chain([
         ("Nudges", nudge_tip.as_str(), CYAN),
+        (
+            "Sound",
+            "Sound starts with your first input. Use the speaker button to mute or unmute. A short chime confirms that sound is on.",
+            CYAN,
+        ),
         (
             "Three balls",
             "The first five seconds protect your launch once per ball. A clean drain pays a crash bonus. Finish the game to save your score in this browser.",

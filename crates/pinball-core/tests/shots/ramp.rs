@@ -11,7 +11,7 @@ fn advance(table: &mut Table, ticks: usize) {
     assert!(table.is_live());
 }
 
-fn ride(roll: usize) -> Table {
+fn flip_from_catch(roll: usize) -> Table {
     let mut table = Table::default();
     table.launch(0.);
     table.set_flipper(Right, true);
@@ -19,10 +19,61 @@ fn ride(roll: usize) -> Table {
     table.set_flipper(Right, false);
     advance(&mut table, roll);
     table.set_flipper(Right, true);
+    table
+}
+
+fn ride(roll: usize) -> Table {
+    let mut table = flip_from_catch(roll);
     advance(&mut table, 54);
     assert_eq!(table.active_shot(), Some(Shot::LaunchRamp));
     assert!(!table.upcoming_gate().unwrap().open);
     table
+}
+
+#[test]
+fn shots_either_side_of_blue_reach_the_medal_bank_without_a_ramp_ride() {
+    for (roll, expected) in [(38, Spot::Middle), (50, Spot::Bottom)] {
+        let mut table = flip_from_catch(roll);
+        let hit = (0..40).find_map(|_| {
+            let event = table.tick();
+            assert!(table.active_shot().is_none());
+            assert!(table.upcoming_gate().is_none());
+            event
+        });
+        let Some(TableEvent::Target(target)) = hit else {
+            panic!("Expected a switch above the ramp, got {hit:?}");
+        };
+        assert_eq!(target.bank, TargetBank::Medal);
+        assert_eq!(target.spot, expected);
+    }
+}
+
+#[test]
+fn blue_on_the_left_arm_can_also_make_the_ramp() {
+    let mut caught = ride(44);
+    divert(&mut caught, GateTarget::RightHazard);
+    bank_and_catch(&mut caught, TargetBank::RightHazard);
+    caught.set_flipper(Left, false);
+    caught.set_flipper(Right, false);
+    for roll in [44, 46, 48] {
+        let mut table = caught;
+        advance(&mut table, roll);
+        table.set_flipper(Left, true);
+        advance(&mut table, 28);
+        assert_eq!(table.active_shot(), Some(Shot::LaunchRamp), "roll {roll}");
+    }
+}
+
+#[test]
+fn the_raised_return_passes_outside_the_shooter_then_feeds_the_right_arm() {
+    let mut table = ride(44);
+    assert!((0..100).any(|_| {
+        table.tick();
+        table.position().0 > pinball_core::LAUNCH_RAIL[0].0 + pinball_core::RADIUS
+    }));
+    assert_eq!(table.active_shot(), Some(Shot::LaunchRamp));
+    advance(&mut table, 300);
+    assert!((table.position().0 - 216.).abs() < 1.);
 }
 
 fn divert(table: &mut Table, target: GateTarget) {
@@ -58,11 +109,17 @@ fn bank_and_catch(table: &mut Table, bank: TargetBank) -> Vec<Spot> {
     hits
 }
 
+fn aimed_returns(target: GateTarget) -> [Table; 3] {
+    [42, 44, 46].map(|roll| {
+        let mut table = ride(roll);
+        divert(&mut table, target);
+        table
+    })
+}
+
 #[test]
 fn both_hands_send_the_ramp_through_real_hazards_and_the_bonus_lane() {
-    for roll in [38, 44, 50] {
-        let mut table = ride(roll);
-        divert(&mut table, GateTarget::RightHazard);
+    for mut table in aimed_returns(GateTarget::RightHazard) {
         assert_eq!(
             bank_and_catch(&mut table, TargetBank::RightHazard),
             [Spot::Bottom, Spot::Middle, Spot::Top]
@@ -78,9 +135,7 @@ fn both_hands_send_the_ramp_through_real_hazards_and_the_bonus_lane() {
 
 #[test]
 fn lifting_right_before_the_gate_selects_science_and_catches_on_left() {
-    for roll in [38, 44, 50] {
-        let mut table = ride(roll);
-        divert(&mut table, GateTarget::Mission);
+    for mut table in aimed_returns(GateTarget::Mission) {
         assert_eq!(table.status().mission, MissionStatus::Choose);
         let hits = bank_and_catch(&mut table, TargetBank::Mission);
         for slot in [Spot::Top, Spot::Middle, Spot::Bottom] {

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
+import { checkLaunch } from './check_launch.mjs';
 import {
-    buttons, charging, checkCatchAndFlip, expectBats, fresh, key, liveCanvas, nudgePixels, offlineGame, point, scored, tap, touch,
+    buttons, charging, checkCatchAndFlip, expectBats, fresh, key, liveCanvas, nudgePixels, offlineGame, point, scored, tableScale, tap, touch,
 } from './play.mjs';
 
 function overlap(a, b) {
@@ -25,7 +26,8 @@ async function fits(page, width, height) {
     const targets = await page.evaluate(buttons);
     assert.equal(targets.length, 6);
     assert.ok(targets.every(pad => !/nudge/i.test(pad.label)));
-    assert.ok(Math.min(frame.field.width, frame.field.height * 332 / 524) / 3 >= 44);
+    frame.field.playWidth = 376 * tableScale(frame.field.width, frame.field.height);
+    assert.ok(frame.field.playWidth / 3 >= 44);
     for (const [i, pad] of targets.entries()) {
         assert.ok(pad.width >= 44 && pad.height >= 44, JSON.stringify(pad));
         for (const box of [frame.field, ...targets.slice(0, i)]) {
@@ -244,7 +246,7 @@ async function menu(page) {
 }
 
 function tapSpots(field) {
-    const width = Math.min(field.width, field.height * 332 / 524);
+    const width = field.playWidth;
     return [-1, 0, 1].map((offset, i) => ({
         x: field.x + offset * width / 3, y: field.y, id: 10 + i,
     }));
@@ -254,7 +256,7 @@ async function discardedTaps(page, field, hands) {
     const [left, middle, right] = tapSpots(field);
     // This point is in the side margin of the canvas, outside the cabinet.
     const margin = { ...left, x: field.x - field.width / 2 + 2 };
-    assert.ok(margin.x < field.x - field.height * 332 / 524 / 2);
+    assert.ok(margin.x < field.x - field.playWidth / 2);
     await touch(page, 'touchStart', ...hands, margin);
     await touch(page, 'touchEnd', margin);
     // A drag into or across the playfield, even if it returns to the
@@ -304,7 +306,7 @@ async function livePlay(page, field, portrait) {
     const last = spots[directions[2]];
     await touch(page, 'touchStart', ...hands, last);
     await touch(page, 'touchEnd', last);
-    await page.shows(/Flippers and scoring/);
+    await page.shows(/Flippers\s+and\s+scoring/);
     await touch(page, 'touchEnd');
     await expectBats(page, 'dd');
     await tap(page, 'Pause');
@@ -317,7 +319,9 @@ async function livePlay(page, field, portrait) {
 }
 
 export async function checkTouch() {
-    const page = await newPage({ mobile: true, width: 360, height: 600 });
+    const page = await newPage({ mobile: true, width: 390, height: 844 });
+    await checkLaunch(page);
+    await page.size(360, 600);
     await page.load();
     await expectBats(page, 'dd');
     const portrait = await fits(page, 360, 600);

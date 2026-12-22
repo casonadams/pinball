@@ -8,6 +8,8 @@ mod play;
 mod records;
 mod sound;
 mod theme;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 use nsh_core::{element::desktop::window, platform::Idiom, prelude::*};
 use pinball_core::Status;

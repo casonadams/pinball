@@ -4,12 +4,12 @@ use pinball_core::{Combo, Run, Shot, Side, TICKS_PER_SECOND, Table, TargetBank};
 #[test]
 fn real_cross_table_returns_link_three_distinct_routes() {
     let mut table = Table::default();
-    table.launch(0.020 / 0.85);
+    table.launch(0.307 / 0.85);
     let mut entries = Vec::new();
     for tick in 0..1230 {
         match tick {
-            222 | 1166 => table.set_flipper(Side::Right, true),
-            230 => table.set_flipper(Side::Left, true),
+            251 | 1166 => table.set_flipper(Side::Right, true),
+            259 => table.set_flipper(Side::Left, true),
             758 => {
                 table.set_flipper(Side::Left, true);
                 table.set_flipper(Side::Right, true);

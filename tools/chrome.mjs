@@ -17,7 +17,9 @@ const flags = pipe ? [
 ] : [];
 const child = spawn(chrome, [
     '--headless', '--no-first-run', '--no-default-browser-check', ...flags,
-    '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2',
+    ...(process.argv.at(-1).endsWith('touch') ? [] : [
+        '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2',
+    ]),
     '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 

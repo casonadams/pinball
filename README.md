@@ -6,7 +6,9 @@ A single-player space pinball table for the browser. Link three elevated shots, 
 
 ## First launch
 
-Hold **Space** or the bright launch pad, then release to shoot. A short pull lights up to six skill switches. Aim for the third switch for 75,000 points. You can collect one skill award per ball.
+Hold **Space**, the bright **Hold to launch** pad or the ball in the right-hand launch lane. Watch the charge climb and the lights fill along both sides of the table. Release to shoot. A quick tap works too.
+
+A short pull lights up to six skill switches. Aim for the third switch for 75,000 points. You can collect one skill award per ball.
 
 At **100% charge**, hold a flipper while releasing the launcher to aim for a particular orange mission target. The plunger shows the expected opening. A nudge can change which target you hit.
 
@@ -25,6 +27,10 @@ At **100% charge**, hold a flipper while releasing the launcher to aim for a par
 5. From the left catch, release and flip at the **purple tip** for Hyperspace. Hold right during the ride to refuel, collect the lit bonus lane and catch on the right. Use the blue mark to start the next mission.
 
 Only the rising flipper drives a shot. A resting flipper lets the ball roll toward the drain. A raised one can catch it. Gold arrows and rings show mission targets. Fill the gold arc above the ship to earn a promotion. Hitting all three orange targets before starting a mission selects the special mission for your rank.
+
+### Aim past the ramp
+
+From a right catch, flip just **before or after the blue mark** to hit different targets in the gold Medal bank. Flip on blue from either side for the ramp. Each raised track needs a fast shot up its entrance. A ball crossing sideways stays on the playfield and can reach the targets behind it. Look for the open bank along the outside of Orbit on the left.
 
 ### Choose a return
 
@@ -86,7 +92,7 @@ At full charge, the flippers aim for different orange targets. To select the spe
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Charge and launch | Hold and release `Space` | Hold and release the launch pad |
+| Charge and launch | Hold and release `Space` | Hold and release the launch pad or the ball in the launch lane |
 | Left and right flippers | Hold `Z` and `/` independently | Hold either or both flipper pads |
 | Nudge left, up or right | `X`, `↑`, `.` | Tap the left, middle or right third of the playfield |
 | Pause or resume | `Esc` | Tap **Pause** or **Resume** |
@@ -106,6 +112,8 @@ Leaving the page, rotating a phone or opening a menu pauses play and clears held
 Keep both thumbs below the playfield in portrait. Rotate to landscape to move the flippers to the lower corners. You can tap the table with a spare finger while holding either or both flippers. Drags, canceled touches and sliding a thumb off a pad won't nudge the ball.
 
 Lift either thumb first or both at once. A flipper stays raised while a finger on that pad or its key is still held. The game fits a usable area of 360 × 600 or 600 × 360 CSS pixels.
+
+Sound starts with a player gesture. If the game is quiet, check the speaker button. **Unmute** plays a short chime. Check media volume, silent mode and site sound permissions if the chime is silent.
 
 <img src="docs/landscape.webp" alt="Landscape play with the right flipper held, the table centered and the score and mission to either side" width="600">
 </details>
@@ -145,6 +153,7 @@ For a portable copy, run `mise run zip` with Node.js installed. Extract `dist/Io
 | `mise run test-missions` | Four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
 | `mise run test-timing` | One minute of frame intervals and painted flipper response |
 | `cargo run --release -p pinball-core --example openings` | Compare 9,361 scripted openings without nudges |
+| `cargo run --release -p pinball-core --example openings -- --routes` | Measure ramp, Orbit, Hyperspace and target hits per minute, repeat shots and time spent on rails or in pockets |
 
 Run `mise run web` before the package and browser checks. The trace, package and browser checks use Node.js. The browser checks use Chrome, with `CHROME_BIN` available to select its executable. The test tooling never ships to players.
 

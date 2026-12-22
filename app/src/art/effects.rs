@@ -75,9 +75,9 @@ pub fn highlights(ink: &mut Ink, table: Table, motion: Motion) {
 // Run a pair of chevrons toward the rail without shifting the playfield.
 fn nudge(ink: &mut Ink, (direction, ticks): (Nudge, u32), color: u32) {
     let (origin, angle) = match direction {
-        Nudge::Left => ((8., 255.), TAU / 2.),
+        Nudge::Left => ((8. - pinball_core::WING, 255.), TAU / 2.),
         Nudge::Up => ((150., 12.), -TAU / 4.),
-        Nudge::Right => ((292., 255.), 0.),
+        Nudge::Right => ((292. + pinball_core::WING, 255.), 0.),
     };
     let left = ticks as f32 / Motion::NUDGE_TICKS as f32;
     ink.local(origin, angle);
@@ -180,8 +180,8 @@ fn diverter(ink: &mut Ink, gate: Gate) {
 pub fn inserts(ink: &mut Ink, length: f32, right: bool) {
     let tip = if right { Shot::Orbit } else { Shot::Hyperspace };
     for (start, end, shot) in [
-        (21., 32., Shot::LaunchRamp),
-        (if right { 53. } else { 48. }, length - 1., tip),
+        (23.5, 29., Shot::LaunchRamp),
+        (if right { 52. } else { 50.5 }, length - 1., tip),
     ] {
         let a: Pos = (start, 0.);
         let b = (end, 0.);

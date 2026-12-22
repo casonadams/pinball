@@ -1,4 +1,4 @@
-use pinball_core::{FLIPPER_RADIUS, LAUNCH_X, Nudge, RADIUS, Side, Table, WIDTH};
+use pinball_core::{CENTER_X, FLIPPER_RADIUS, LAUNCH_X, Nudge, RADIUS, Side, Table};
 
 #[test]
 fn stronger_launch_travels_farther() {
@@ -74,7 +74,7 @@ fn fast_returns_roll_down_idle_flippers_and_drain_without_a_rebound() {
             table.tick();
             let (next_x, next_y) = table.position();
             assert!(next_y > y);
-            assert!((next_x - WIDTH / 2.0).abs() < (x - WIDTH / 2.0).abs());
+            assert!((next_x - CENTER_X).abs() < (x - CENTER_X).abs());
         }
         tick(&mut table, 100);
         assert!(!table.is_live());
@@ -261,15 +261,10 @@ fn a_cradled_ball_waits_for_a_release_even_after_the_rescue_interval() {
 #[test]
 fn both_outlanes_kick_a_real_ball_back_up_once() {
     use pinball_core::{Lane, TableEvent};
-    for (side, ms, gate_tick) in [(Side::Left, 529, 276), (Side::Right, 751, 132)] {
+    for (side, ms, gate_tick) in [(Side::Left, 459, 438), (Side::Right, 751, 132)] {
         let mut table = Table::default();
         table.launch(ms as f32 / 1000. / 0.85);
-        for elapsed in 0..gate_tick - 1 {
-            if side == Side::Left && matches!(elapsed, 162 | 178) {
-                table.set_flipper(Side::Right, elapsed == 162);
-            }
-            table.tick();
-        }
+        tick(&mut table, gate_tick - 1);
         let before = table.status();
         let lamp = TableEvent::Lane(Lane::Out(side));
         assert!(before.lane_lit(lamp));
@@ -282,7 +277,7 @@ fn both_outlanes_kick_a_real_ball_back_up_once() {
         assert!(table.position().1 < y - 35.);
         if side == Side::Left {
             // The very same ball comes back through the spent kickback.
-            tick(&mut table, 131);
+            tick(&mut table, 162);
             let score = table.status().score;
             table.tick();
             assert_eq!(table.status().score, score + 20_000);
@@ -291,6 +286,26 @@ fn both_outlanes_kick_a_real_ball_back_up_once() {
             assert!(!table.is_live());
         }
     }
+}
+
+#[test]
+fn free_ball_can_bank_wide_of_orbit_and_return_to_the_fuel_strip() {
+    let mut table = Table::default();
+    table.launch(0.499 / 0.85);
+    let mut banked = false;
+    for _ in 0..350 {
+        let hit = table.tick();
+        let (x, y) = table.position();
+        if x < -RADIUS {
+            assert!(table.active_shot().is_none());
+            banked = true;
+        }
+        if let Some(pinball_core::TableEvent::Refuel(_)) = hit {
+            assert!(banked && x > 50. && y > 260.);
+            return;
+        }
+    }
+    panic!("No return from the outer bank");
 }
 
 #[test]
@@ -320,37 +335,12 @@ fn a_free_ball_cannot_reenter_the_plunger_channel() {
 fn a_wedged_ball_is_lifted_without_points_and_the_return_is_catchable() {
     // A played rally wedges the ball in the multiplier bank. This replay
     // also catches a change from a quiet lift to repeated scoring kicks.
-    use Side::{Left as L, Right as R};
     let mut table = Table::default();
-    table.launch(0.455 / 0.85);
-    let mut elapsed = 0;
-    for (at, side) in [
-        (390, R),
-        (568, L),
-        (756, R),
-        (932, R),
-        (988, R),
-        (1058, R),
-        (1342, R),
-        (1372, R),
-        (1538, L),
-        (1568, L),
-        (1668, R),
-        (1940, R),
-        (2132, R),
-        (2302, R),
-        (2332, R),
-        (2390, R),
-        (2432, R),
-        (2628, L),
-        (2846, L),
-    ] {
-        tick(&mut table, at - elapsed);
-        table.set_flipper(side, true);
-        tick(&mut table, 14);
-        table.set_flipper(side, false);
-        elapsed = at + 14;
-    }
+    table.launch(0.742 / 0.85);
+    tick(&mut table, 189);
+    table.set_flipper(Side::Right, true);
+    tick(&mut table, 14);
+    table.set_flipper(Side::Right, false);
     tick(&mut table, 340);
     let score = table.status().score;
     assert!((0..390).any(|_| {
@@ -358,7 +348,7 @@ fn a_wedged_ball_is_lifted_without_points_and_the_return_is_catchable() {
         table.recovering()
     }));
     let mut catch = table;
-    catch.set_flipper(R, true);
+    catch.set_flipper(Side::Right, true);
     for _ in 0..100 {
         if !table.recovering() {
             break;
@@ -372,5 +362,5 @@ fn a_wedged_ball_is_lifted_without_points_and_the_return_is_catchable() {
     tick(&mut catch, 300);
     assert!(!table.is_live());
     assert!(catch.is_live());
-    assert_on_face(&catch, R);
+    assert_on_face(&catch, Side::Right);
 }

@@ -15,11 +15,20 @@ pub(super) enum Action {
     Pause,
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(super) enum Source {
     Key(SharedString),
     Touch(u32),
+    #[cfg(target_arch = "wasm32")]
+    Finger(i32),
+    Activation,
 }
+
+pub(super) const PAD_ACTIONS: [(&str, Action); 3] = [
+    ("left-flipper", Action::Flip(Side::Left)),
+    ("right-flipper", Action::Flip(Side::Right)),
+    ("launcher", Action::Launch),
+];
 
 #[derive(Clone, Copy)]
 pub(super) struct Release<'a> {
@@ -28,30 +37,21 @@ pub(super) struct Release<'a> {
 }
 
 #[derive(Clone, Default, PartialEq)]
-struct Hold {
-    key: Option<SharedString>,
-    touches: Vec<u32>,
-}
+struct Hold(Vec<Source>);
 
 impl Hold {
     fn active(&self) -> bool {
-        self.key.is_some() || !self.touches.is_empty()
+        !self.0.is_empty()
     }
 
     fn press(&mut self, source: Source) {
-        match source {
-            Source::Key(key) if self.key.is_none() => self.key = Some(key),
-            Source::Touch(id) if !self.touches.contains(&id) => self.touches.push(id),
-            _ => {}
+        if !self.0.contains(&source) {
+            self.0.push(source);
         }
     }
 
     fn release(&mut self, source: &Source) {
-        match source {
-            Source::Key(key) if self.key.as_ref() == Some(key) => self.key = None,
-            Source::Touch(id) => self.touches.retain(|other| other != id),
-            _ => {}
-        }
+        self.0.retain(|owner| owner != source);
     }
 }
 
@@ -156,6 +156,14 @@ impl Play {
                 Action::Launch | Action::Pause => {}
             }
         }
+    }
+
+    pub(super) fn activate_launcher(self) {
+        self.press(Action::Launch, Source::Activation);
+        self.release(Release {
+            source: &Source::Activation,
+            canceled: false,
+        });
     }
 
     // A source owns its press even if the pad has moved, been replaced

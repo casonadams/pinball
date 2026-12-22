@@ -10,7 +10,14 @@ nsh-core = "=0.10.1"
 pinball-core = { path = "../crates/pinball-core" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "=0.3.106", features = ["EventTarget", "PointerEvent", "Storage", "TouchEvent", "TouchList", "Window"] }
+tokio = { version = "1", default-features = false, features = ["sync"] }
+wasm-bindgen-futures = "=0.4.79"
+web-sys = { version = "=0.3.106", features = [
+    "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioContextState",
+    "AudioDestinationNode", "AudioNode", "AudioParam", "GainNode",
+    "Element", "EventTarget", "PointerEvent", "Storage", "Touch", "TouchEvent",
+    "TouchList", "Window",
+] }
 
 [lints]
 workspace = true

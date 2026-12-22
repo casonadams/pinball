@@ -391,8 +391,12 @@ pub(super) fn side_stats(status: Memo<Status>) -> View {
 }
 
 fn nudge_hint(portrait: bool) -> View {
-    let hint =
-        typeface("Tap table to nudge   ←  ↑  →", 12., CYAN).font_weight(FontWeight::SEMIBOLD);
+    let text = if portrait {
+        "Tap table to nudge   ←  ↑  →"
+    } else {
+        "Tap table to nudge"
+    };
+    let hint = typeface(text, 12., CYAN).font_weight(FontWeight::SEMIBOLD);
     if portrait {
         row()
             .gap_2()
@@ -441,7 +445,7 @@ pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
                 move || {
                     let s = status.get();
                     if session.play.pull().is_some() {
-                        return "At 100%, hold a flipper to aim.".to_owned();
+                        return "Release to launch. At 100%, hold a flipper to aim.".to_owned();
                     }
                     if let Some(message) = guide::message(session, true) {
                         return message;

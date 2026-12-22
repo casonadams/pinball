@@ -45,6 +45,30 @@ pub struct ShotPath {
     hold: f32,
 }
 
+impl ShotPath {
+    fn accepts(&self, (x, y): (f32, f32), (dx, dy): (f32, f32)) -> bool {
+        let offset = (x - self.mouth.0, y - self.mouth.1);
+        if offset.0.powi(2) + offset.1.powi(2) > self.radius.powi(2) {
+            return false;
+        }
+        if self.deck.is_empty() {
+            return true;
+        }
+        // A scoop takes a slow roll. To climb a track the ball must still
+        // be approaching the lip from below with enough forward speed.
+        // Orbit and Hyperspace take cross-table shots. The ramp faces down.
+        let slope = if self.shot == Shot::LaunchRamp {
+            0.35
+        } else {
+            1.0
+        };
+        dy < -350.0
+            && offset.1 >= 0.0
+            && offset.0 * dx + offset.1 * dy < 0.0
+            && dx.abs() <= -dy * slope
+    }
+}
+
 pub(crate) const GRAVITY_WELL_MOUTH: (f32, f32) = (154.0, 340.0);
 
 pub(crate) const RETURN: (f32, f32) = (237.0, 345.0);
@@ -113,8 +137,8 @@ impl Shot {
 
 const LAUNCH_RAMP: ShotPath = ShotPath {
     shot: Shot::LaunchRamp,
-    mouth: (152.0, 291.0),
-    radius: 19.0,
+    mouth: (crate::CENTER_X, 291.0),
+    radius: 15.25,
     deck: &[
         (147.0, 265.0),
         (141.0, 242.0),
@@ -130,11 +154,16 @@ const LAUNCH_RAMP: ShotPath = ShotPath {
         (231.0, 123.0),
         (244.0, 135.0),
         RAMP_GATE,
-        (262.0, 168.0),
-        (265.0, 189.0),
-        (265.0, 246.0),
-        (263.0, 269.0),
-        (256.0, 298.0),
+        (265.0, 156.0),
+        (286.0, 157.0),
+        (297.0, 162.0),
+        (305.0, 171.0),
+        (310.0, 187.0),
+        (310.0, 233.0),
+        (308.0, 251.0),
+        (302.0, 265.0),
+        (290.0, 281.0),
+        (262.0, 309.0),
         RETURN,
     ],
     exit: RETURN,
@@ -144,8 +173,8 @@ const LAUNCH_RAMP: ShotPath = ShotPath {
 
 const HYPERSPACE: ShotPath = ShotPath {
     shot: Shot::Hyperspace,
-    mouth: (202.0, 312.0),
-    radius: 15.0,
+    mouth: (205.0, 312.0),
+    radius: 9.0,
     deck: &[
         (202.0, 258.0),
         (199.0, 233.0),
@@ -177,15 +206,16 @@ const HYPERSPACE: ShotPath = ShotPath {
 const ORBIT: ShotPath = ShotPath {
     shot: Shot::Orbit,
     mouth: (24.0, 220.0),
-    radius: 14.0,
+    radius: 12.0,
     deck: &[
-        (15.0, 165.0),
-        (14.0, 94.0),
-        (15.0, 75.0),
-        (18.0, 63.0),
-        (24.0, 53.0),
-        (32.0, 45.0),
-        (43.0, 38.0),
+        (2.0, 191.0),
+        (-7.0, 171.0),
+        (-9.0, 148.0),
+        (-9.0, 97.0),
+        (-6.0, 77.0),
+        (1.0, 62.0),
+        (14.0, 48.0),
+        (32.0, 39.0),
         ORBIT_GATE,
         (79.0, 32.0),
         (104.0, 33.0),
@@ -258,14 +288,15 @@ pub(crate) struct Transit {
 }
 
 impl Transit {
-    pub(crate) fn enter(position: (f32, f32), dy: f32, gravity_well: bool) -> Option<Self> {
+    pub(crate) fn enter(
+        position: (f32, f32),
+        velocity: (f32, f32),
+        gravity_well: bool,
+    ) -> Option<Self> {
         SHOT_PATHS
             .iter()
             .position(|path| {
-                (path.shot != Shot::GravityWell || gravity_well)
-                    && (path.deck.is_empty() || dy < -70.0)
-                    && (position.0 - path.mouth.0).powi(2) + (position.1 - path.mouth.1).powi(2)
-                        <= path.radius.powi(2)
+                (path.shot != Shot::GravityWell || gravity_well) && path.accepts(position, velocity)
             })
             .map(|index| Self {
                 index,
@@ -327,7 +358,8 @@ impl Transit {
         if let Some((x, y)) = target {
             let (dx, dy) = (x - position.0, y - position.1);
             let distance = crate::distance(dx, dy);
-            let travel = 480.0 * crate::STEP;
+            let speed = if path.deck.is_empty() { 480.0 } else { 520.0 };
+            let travel = speed * crate::STEP;
             if distance <= travel {
                 *position = (x, y);
                 self.waypoint += 1;

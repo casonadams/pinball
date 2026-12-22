@@ -1,13 +1,14 @@
 use crate::{
-    BASE_Y, Ball, HEIGHT, Route, Search, Side, SkillLevel, TICKS_PER_SECOND, TableEvent, WIDTH,
+    BASE_Y, Ball, HEIGHT, Route, SHOOTER_WALL, Search, Side, SkillLevel, TICKS_PER_SECOND,
+    TableEvent,
 };
 
-pub const LAUNCH_X: f32 = WIDTH - 15.0;
+pub const LAUNCH_X: f32 = SHOOTER_WALL - 15.0;
 pub const LANE_EXIT_Y: f32 = 156.0;
 pub const SKILL_EXIT_Y: f32 = 250.0;
 pub const SKILL_SWITCHES: [f32; 6] = [225.0, 211.0, 198.0, 185.0, 173.0, 161.0];
 pub const LAUNCH_RAIL: [(f32, f32); 3] = [
-    (WIDTH, LANE_EXIT_Y - 20.0),
+    (SHOOTER_WALL, LANE_EXIT_Y - 20.0),
     (LAUNCH_X - 11.0, LANE_EXIT_Y),
     (LAUNCH_X - 11.0, HEIGHT),
 ];

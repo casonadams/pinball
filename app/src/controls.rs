@@ -11,7 +11,7 @@ use pinball_core::{Nudge, Side};
 
 use crate::{
     art::{self, Icon, icon},
-    play::{Action, Play, Release, Source},
+    play::{Action, PAD_ACTIONS, Play, Release, Source},
     records::{Records, key_name, valid_key},
     sound::Audio,
     theme::*,
@@ -213,7 +213,7 @@ pub(super) fn flipper(play: Play, side: Side) -> View {
     } else {
         "Right flipper"
     };
-    hold_pad(play, Action::Flip(side))
+    hold_pad(play, PAD_ACTIONS[side as usize])
         .flex_1()
         .label(name)
         .bg(move || {
@@ -289,7 +289,7 @@ pub(super) fn playfield(play: Play) -> View {
     art::table(play, area)
         .element_ref(&field)
         .on_touch(move |event: &TouchEvent| {
-            if !live.get() {
+            if play.paused() || play.game_over() {
                 return;
             }
             // Only a completed tap that started on the table can nudge.
@@ -299,6 +299,13 @@ pub(super) fn playfield(play: Play) -> View {
                 .iter()
                 .filter(|p| p.changed && Some(p.target) == field.node())
             {
+                if !live.get() {
+                    if event.phase == TouchPhase::Start && art::on_launcher(area.get(), p.location)
+                    {
+                        play.press(Action::Launch, Source::Touch(p.id));
+                    }
+                    continue;
+                }
                 let tap = taps.with(|pending| finish_tap(pending, event.phase, p));
                 if let Some(direction) = tap.and_then(|at| nudge_zone(area.get(), at)) {
                     play.press(Action::Nudge(direction), Source::Touch(p.id));
@@ -330,7 +337,14 @@ fn launch_label(play: Play, records: Records, compact: bool) -> String {
 pub(super) fn launch(play: Play, records: Records, compact: bool) -> View {
     let label = move || launch_label(play, records, compact);
     let ready = move || !play.table.get().is_live() && !play.game_over() && !play.paused();
-    let pad = hold_pad(play, Action::Launch)
+    let pad = hold_pad(play, PAD_ACTIONS[2])
+        .on_press(move |event: &PressEvent| {
+            // A keyboard or accessibility click can arrive without any
+            // pointer events. A physical press already owns its release.
+            if event.clicks == 0 {
+                play.activate_launcher();
+            }
+        })
         .flex_1()
         .label(label)
         .border_color(move || rgb(if ready() { CYAN } else { BORDER }))
@@ -372,12 +386,11 @@ pub(super) fn launch(play: Play, records: Records, compact: bool) -> View {
     }
 }
 
-fn hold_pad(play: Play, action: Action) -> View {
-    let pad = element_ref();
+fn hold_pad(play: Play, (id, action): (&'static str, Action)) -> View {
     // A generic pressed style can outlive a lost pointer release. Both
     // the pad and the painted arm take their pressed state from Play.
     pad_button()
-        .element_ref(&pad)
+        .test_id(id)
         .disabled(move || {
             play.paused()
                 || play.game_over()
@@ -387,9 +400,7 @@ fn hold_pad(play: Play, action: Action) -> View {
         .on_touch(move |event: &TouchEvent| {
             if event.phase == TouchPhase::Start {
                 for point in event.points.iter().filter(|point| point.changed) {
-                    if Some(point.target) == pad.node() {
-                        play.press(action, Source::Touch(point.id));
-                    }
+                    play.press(action, Source::Touch(point.id));
                 }
             }
         })

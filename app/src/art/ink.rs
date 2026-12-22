@@ -11,7 +11,8 @@ pub type Pos = (f32, f32);
 pub fn screen((x, y): Pos) -> Pos {
     // The playfield narrows at the far rail. Use the same perspective for
     // the moving ball, the raised tracks and the bed underneath them.
-    (150.0 + (x - 150.0) * (0.9 + y * 0.0002), y)
+    let center = pinball_core::CENTER_X;
+    (center + (x - center) * (0.9 + y * 0.0002), y)
 }
 
 pub fn at((x, y): Pos) -> Point<Points> {

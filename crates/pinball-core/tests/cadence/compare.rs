@@ -37,6 +37,7 @@ fn main() {
     for (charge, flip) in [
         (0.0, Some((216, Right))),
         (0.020 / 0.85, Some((222, Right))),
+        (0.307 / 0.85, Some((251, Right))),
         (0.831 / 0.85, None),
         (0.700 / 0.85, Some((314, Right))),
         (0.071, Some((0, Right))),

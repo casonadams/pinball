@@ -6,8 +6,8 @@ use pinball_core::{
     SKILL_SWITCHES, SkillLevel, Table,
 };
 
-use super::effects;
 use super::ink::{Ink, Pos, linear, screen, sphere};
+use super::{cabinet, effects};
 use crate::feedback::Motion;
 
 pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)) {
@@ -39,20 +39,18 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)
         );
     }
     if let Some(strength) = charge {
-        let height = 178. * strength;
-        let meter = [screen((LAUNCH_X, 461.)), screen((LAUNCH_X, 461. - height))];
-        ink.line(&meter, (9., rgb(0x084763)));
-        ink.line(
-            &meter,
-            (
-                5.,
-                rgb(if preview.is_some() {
-                    0xffd164
-                } else {
-                    0x62fbe6
-                }),
-            ),
-        );
+        let tint = if preview.is_some() {
+            0xffd164
+        } else {
+            0x62fbe6
+        };
+        cabinet::power(ink, strength, tint);
+        let meter = [
+            screen((LAUNCH_X, 463.)),
+            screen((LAUNCH_X, 463. - 55. * strength)),
+        ];
+        ink.line(&meter, (8., rgb(0x084763)));
+        ink.line(&meter, (4.5, rgb(tint)));
     }
     if status.ball == BallStatus::GameOver {
         return;

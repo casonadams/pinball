@@ -2,7 +2,7 @@
 //! and a mechanical transient. Notes overlap into the next beat.
 use std::f32::consts::TAU;
 
-const RATE: u32 = 24_000;
+pub(super) const RATE: u32 = 24_000;
 const PER_MS: usize = RATE as usize / 1000;
 
 #[derive(Clone, Copy)]
@@ -46,6 +46,7 @@ pub(super) enum Cue {
 }
 
 impl Cue {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) const ALL: [Self; 26] = [
         Self::Flip,
         Self::Nudge,
@@ -118,7 +119,7 @@ impl Cue {
         }
     }
 
-    pub(super) fn wave(self) -> Vec<u8> {
+    pub(super) fn samples(self) -> Vec<f32> {
         let (voice, millis, notes) = self.phrase();
         let step = millis * PER_MS;
         let count = match voice {
@@ -137,7 +138,16 @@ impl Cue {
                 *value += voice.sample((pitch * i as f32, t), grain) * envelope;
             }
         }
-        encode(&mix)
+        let peak = mix.iter().fold(1.0f32, |loud, s| loud.max(s.abs()));
+        for sample in &mut mix {
+            *sample *= (27_000. / 32_768.) / peak;
+        }
+        mix
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn wave(self) -> Vec<u8> {
+        encode(&self.samples())
     }
 }
 
@@ -174,6 +184,7 @@ impl Voice {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn encode(samples: &[f32]) -> Vec<u8> {
     let bytes = samples.len() as u32 * 2;
     let mut wav = Vec::with_capacity((44 + bytes) as usize);
@@ -184,9 +195,8 @@ fn encode(samples: &[f32]) -> Vec<u8> {
     wav.extend_from_slice(&(RATE * 2).to_le_bytes());
     wav.extend_from_slice(b"\x02\0\x10\0data");
     wav.extend_from_slice(&bytes.to_le_bytes());
-    let peak = samples.iter().fold(1.0f32, |loud, s| loud.max(s.abs()));
     for sample in samples {
-        wav.extend_from_slice(&((sample * (27_000. / peak)) as i16).to_le_bytes());
+        wav.extend_from_slice(&((sample * 32_768.) as i16).to_le_bytes());
     }
     wav
 }

@@ -26,9 +26,15 @@ pub use sensors::{SENSORS, Sensor};
 use shots::Transit;
 pub use shots::{Gate, GateTarget, HYPER_GATE, ORBIT_GATE, RAMP_GATE, SHOT_PATHS, Shot, ShotPath};
 
-pub const WIDTH: f32 = 300.0;
+// Keep the flipper centerline fixed. Orbit now has a bankable wing to
+// the left, and the raised return has its own lane beyond the shooter.
+const SHOOTER_WALL: f32 = 300.0;
+pub const CENTER_X: f32 = SHOOTER_WALL / 2.0;
+pub const WING: f32 = 22.0;
+pub const WIDTH: f32 = SHOOTER_WALL + 2.0 * WING;
+pub const LEFT_RAIL: [(f32, f32); 2] = [(-WING, 178.0), (0.0, 293.0)];
 pub const HEIGHT: f32 = 500.0;
-pub const CENTER_POST: (f32, f32) = (WIDTH / 2.0, 447.0);
+pub const CENTER_POST: (f32, f32) = (CENTER_X, 447.0);
 pub const CENTER_POST_RADIUS: f32 = 8.0;
 pub const RADIUS: f32 = 6.0;
 const BASE_Y: f32 = HEIGHT - 24.0;
@@ -347,7 +353,9 @@ impl Ball {
     }
 
     fn free_contacts(&mut self, sweep: Sweep, run: &mut Run) -> Option<TableEvent> {
-        if let Some(mut transit) = Transit::enter((self.x, self.y), self.dy, run.gravity_well()) {
+        if let Some(mut transit) =
+            Transit::enter((self.x, self.y), (self.dx, self.dy), run.gravity_well())
+        {
             let path = transit.path();
             if let Some(destination) = run.wormhole_exit(path.shot) {
                 transit.redirect_to(destination);
@@ -407,11 +415,23 @@ impl Ball {
     }
 
     fn bounce_side_rails(&mut self) {
-        if self.x < RADIUS {
-            self.x = RADIUS;
+        let [start, end] = LEFT_RAIL;
+        if self.x < RADIUS && self.y > start.1 - RADIUS && self.y < end.1 + RADIUS {
+            self.contact(
+                Capsule {
+                    start,
+                    end,
+                    radius: 0.0,
+                },
+                Surface::Rebound { kick: 0.0 },
+            );
+        }
+        let left = if self.y >= end.1 { end.0 } else { start.0 };
+        if self.x < left + RADIUS {
+            self.x = left + RADIUS;
             self.dx = self.dx.abs() * 0.75;
-        } else if self.x > WIDTH - RADIUS {
-            self.x = WIDTH - RADIUS;
+        } else if self.x > SHOOTER_WALL - RADIUS {
+            self.x = SHOOTER_WALL - RADIUS;
             self.dx = -self.dx.abs() * 0.75;
         }
     }

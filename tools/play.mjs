@@ -50,13 +50,18 @@ export async function tap(page, label) {
 export const liveCanvas = `[...document.querySelectorAll('canvas')]
     .filter(c => c.getBoundingClientRect().height > 200).at(-1)`;
 
+// CSS pixels per table unit, including the cabinet bevel.
+export function tableScale(width, height) {
+    return Math.min(width / 376, height / 524);
+}
+
 // The moving layer is transparent outside the ball, arms and effects.
 // Probe the visible table in game coordinates, independent of pixel density.
 const painted = check => `(() => {
     const canvas = ${liveCanvas};
     if (!canvas) return '';
     const { width, height } = canvas.getBoundingClientRect();
-    const scale = Math.min(width / 332, height / 524);
+    const scale = (${tableScale})(width, height);
     const ctx = canvas.getContext('2d');
     const sx = scale * canvas.width / width, sy = scale * canvas.height / height;
     const ink = (x, y, w = 0, h = 0) => {
@@ -70,6 +75,8 @@ const painted = check => `(() => {
     return ${check};
 })()`;
 
+export const plunger = painted('ink(284, 476)');
+
 export const flipperPixels = painted(`[112, 188].map(x => {
     const up = ink(x, 416.6), down = ink(x, 443.4);
     return up === down ? '?' : up ? 'u' : 'd';
@@ -77,12 +84,12 @@ export const flipperPixels = painted(`[112, 188].map(x => {
 
 // The brief chevrons moving across the left, top and right rails.
 export const nudgePixels = painted(`[
-    ink(-5, 247, 19, 16), ink(142, 0, 16, 19), ink(286, 247, 19, 16)
+    ink(-27, 247, 19, 16), ink(142, 0, 16, 19), ink(308, 247, 19, 16)
 ].map(Number).join('')`);
 
 // The leading edge of the ball as it crosses each mark on a lowered arm.
 export const shotMarks = {
-    ramp: painted('ink(186, 427)'),
+    ramp: painted('ink(187.5, 427)'),
     orbit: painted('ink(162, 437)'),
     hyper: painted('ink(135, 436)'),
 };

@@ -15,8 +15,10 @@ On Windows, use py -m http.server 4173 --bind 127.0.0.1
 Open http://127.0.0.1:4173/pinball/ in a browser.
 Keep the terminal running while loading the table. Press Ctrl+C to stop it.
 
-Hold and release Space or the launch pad to start. Flip with Z and / or
-the two flipper pads. Use the pads together or lift either thumb first.
+Hold Space, the launch pad or the ball in the right-hand launch lane.
+Watch the side lights fill and release to shoot. A quick tap works too.
+Flip with Z and / or the two flipper pads. Use the pads together or
+lift either thumb first. Unmute plays a short confirmation chime.
 Tap the left or right third of the playfield to nudge in that direction.
 Tap the middle to nudge up. The keys are X, Up and . for left, up and right.
 Three quick nudges tilt the table. Esc pauses and resumes play.
@@ -29,6 +31,9 @@ Try Target Practice
    Hold right through the ramp return.
 4. Release right, wait for the green tip, then flip and hold.
    Leave left released so Orbit feeds the bumpers. Repeat for eight hits.
+
+For the gold Medal targets, flip just before or after the blue mark on
+the right. For the ramp, flip on blue from either side.
 
 Try the ramp gate after a mission. Once the ball enters the blue ramp,
 press left. Hold left alone for orange targets or both for red hazards.

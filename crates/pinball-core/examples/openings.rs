@@ -1,6 +1,10 @@
 //! Reproducible balance diagnostic. Use the same varied-height controller
 //! across revisions. These outcomes describe the script, not human players.
 //! Run with cargo run --release -p pinball-core --example openings
+//! Add -- --routes for first-ball shot frequency and time on tracks.
+#[path = "openings/routes.rs"]
+mod routes;
+
 use pinball_core::{Mission, MissionStatus, Side, TICKS_PER_SECOND, Table};
 
 struct Player {
@@ -106,6 +110,9 @@ impl Results {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--routes") {
+        return routes::report();
+    }
     let mut openings = 0;
     let mut results = Results::default();
     for height in (390..=440).step_by(5) {

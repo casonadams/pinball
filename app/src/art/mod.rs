@@ -18,7 +18,7 @@ use pinball_core::{
 use crate::play::Play;
 use ink::{Ink, Pos};
 
-const FRAME: Pos = (332., 524.);
+const FRAME: Pos = (pinball_core::WIDTH + 32., pinball_core::HEIGHT + 24.);
 pub const ASPECT: f32 = FRAME.0 / FRAME.1;
 
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -98,12 +98,29 @@ pub(super) fn table_size(area: Pos) -> Pos {
     (FRAME.0 * scale, FRAME.1 * scale)
 }
 
+// The ball and the full length of the shooter lane are also a launch
+// control until the ball is in play. Keep the target usable on small phones.
+pub(super) fn on_launcher((w, h): Pos, at: Point<Points>) -> bool {
+    let scale = table_scale((w, h));
+    let right = w / 2. + FRAME.0 * scale / 2.;
+    let top = h / 2. + (pinball_core::LANE_EXIT_Y - 255.) * scale;
+    let bottom = h / 2. + FRAME.1 * scale / 2.;
+    let left =
+        w / 2. + (ink::screen(pinball_core::LAUNCH_RAIL[1]).0 - pinball_core::CENTER_X) * scale;
+    scale > 0.
+        && (left.min(right - 44.)..=right).contains(&at.x.0)
+        && (top..=bottom).contains(&at.y.0)
+}
+
 fn stage((w, h): Pos) -> Ink {
     let scale = table_scale((w, h)).max(0.001);
     let mut ink = Ink::new();
     ink.add(|p| {
-        p.translate(w / 2. - 150. * scale, h / 2. - 255. * scale)
-            .scale(scale, scale)
+        p.translate(
+            w / 2. - pinball_core::CENTER_X * scale,
+            h / 2. - 255. * scale,
+        )
+        .scale(scale, scale)
     });
     ink
 }
@@ -129,7 +146,7 @@ pub fn table(play: Play, area: Signal<Pos>) -> View {
         .relative()
         .min_h(px(0.))
         .min_w(px(0.))
-        .label("Ion Harbor pinball table. Tap the left, middle or right third to nudge left, up or right.")
+        .label("Ion Harbor pinball table. Hold the ball to launch. During play, tap the left, middle or right third to nudge left, up or right.")
         .on_layout(move |frame: &Bounds<Points>| {
             area.set((frame.size.width.0, frame.size.height.0))
         })

@@ -4,6 +4,29 @@ mod ramp;
 use pinball_core::{FIXTURES, FixtureKind, Nudge, SHOT_PATHS, Shot, Side, Table};
 
 #[test]
+fn sideways_deflection_past_hyperspace_can_reach_the_boosters() {
+    use pinball_core::{TableEvent, TargetBank};
+    let path = SHOT_PATHS
+        .iter()
+        .find(|p| p.shot == Shot::Hyperspace)
+        .unwrap();
+    let mut table = launch(0.020 / 0.85, Some((222, Side::Right)));
+    let mut passed = false;
+    for _ in 0..42 {
+        let hit = table.tick();
+        assert_ne!(table.active_shot(), Some(Shot::Hyperspace));
+        let (x, y) = table.position();
+        passed |= (path.mouth.0 - x).hypot(path.mouth.1 - y) < path.radius;
+        if let Some(TableEvent::Target(target)) = hit {
+            assert!(passed);
+            assert_eq!(target.bank, TargetBank::Booster);
+            return;
+        }
+    }
+    panic!("Missed the booster bank");
+}
+
+#[test]
 fn playable_shots_capture_once_and_release_to_their_exit() {
     for (shot, charge, flipper, points) in [
         (
@@ -14,16 +37,11 @@ fn playable_shots_capture_once_and_release_to_their_exit() {
         ),
         (
             Shot::Hyperspace,
-            0.020 / 0.85,
-            Some((222, Side::Right)),
+            0.307 / 0.85,
+            Some((251, Side::Right)),
             35_000,
         ),
-        (
-            Shot::BlackHole,
-            0.010 / 0.85,
-            Some((202, Side::Right)),
-            20_000,
-        ),
+        (Shot::BlackHole, 0.508 / 0.85, None, 20_000),
         (Shot::YellowWormhole, 0.0, Some((214, Side::Right)), 2_500),
         (Shot::RedWormhole, 0.818 / 0.85, None, 2_500),
         (Shot::GreenWormhole, 0.0, Some((218, Side::Right)), 2_500),
@@ -157,9 +175,9 @@ fn all_six_fuel_switches_are_reachable_and_score_at_the_drawn_strip() {
     use pinball_core::{FuelRollover::*, SENSORS, TableEvent};
 
     for (level, ms) in [
-        (Full, 558),
-        (FiveSixths, 545),
-        (TwoThirds, 830),
+        (Full, 739),
+        (FiveSixths, 797),
+        (TwoThirds, 545),
         (Half, 499),
         (OneThird, 684),
         (OneSixth, 700),

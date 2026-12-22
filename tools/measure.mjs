@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
-import { click, expectBats, liveCanvas, point, press, tap, touch } from './play.mjs';
+import { click, expectBats, liveCanvas, point, press, tableScale, tap, touch } from './play.mjs';
 
 const observe = `(() => {
     const times = [], presses = [], waiting = new Map();
@@ -14,7 +14,7 @@ const observe = `(() => {
     const edge = x => {
         const canvas = ${liveCanvas};
         const { width, height } = canvas.getBoundingClientRect();
-        const scale = Math.min(width / 332, height / 524);
+        const scale = (${tableScale})(width, height);
         const ctx = canvas.getContext('2d');
         const sx = (width / 2 + (x - 150) * scale) * canvas.width / width;
         const sy = (height / 2 + (435 - 255) * scale) * canvas.height / height;

@@ -148,6 +148,22 @@ New tables, multiplayer, imported game resources, a new renderer, remote service
 
 **Tests and verification** — Check the ball's path for each direction. In portrait and landscape, hold both flippers and tap with a third finger. Check tilt, drag, cancellation, blank margins and a finger held through pause and resume.
 
+#### Task 3.5 · Launch and hear the first ball on mobile
+
+**Do** — Let the player hold the pad or the ball in the launch lane. Show the charge on both rails. Accept touch when the browser fails to deliver a pointer press. Start audio on a player gesture and let the next interaction wake suspended sound.
+
+**Covers** — REQ-003, REQ-004, REQ-007 and AC-002.
+
+**Tests and verification** — On the packaged page, check taps, holds, lost capture, cancellation, two-thumb aiming, the moving ball, mute and the unmute chime. Record physical Brave, Safari and Chrome observations separately.
+
+#### Task 3.6 · Give the ball more room around the tracks
+
+**Do** — Widen the field around the existing flippers. Give Orbit an outside bank and move the ramp return past the shooter. Let a glancing ball reach the target banks. Keep each track reachable at its painted mark.
+
+**Covers** — REQ-001, REQ-004 and REQ-008.
+
+**Tests and verification** — Compare shot rates, repeat entries, mission progress and time on rails with `e5059fc` using the same inputs. Replay all 17 missions. Check the cabinet, controls and nudge boundaries at the smallest supported sizes.
+
 ## 4. Playtest and package
 
 **Goal** — Verify the release players can open.

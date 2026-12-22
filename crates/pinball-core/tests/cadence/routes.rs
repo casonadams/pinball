@@ -16,7 +16,6 @@ enum Stroke {
     Flip(u32),
     Push(u32, Nudge, u32),
     Orange,
-    Hazards,
     Transfer,
 }
 
@@ -26,7 +25,7 @@ impl Stroke {
     fn roll(self) -> u32 {
         match self {
             Flip(n) | Push(n, ..) => n,
-            Orange | Hazards => 44,
+            Orange => 44,
             Transfer => 66,
         }
     }
@@ -42,7 +41,7 @@ impl Stroke {
         let roll = self.roll();
         // Raise the other arm early to operate a gate, late to catch
         // a cross-table return without changing the gate.
-        let gate = matches!(self, Transfer | Hazards | Orange);
+        let gate = matches!(self, Transfer | Orange);
         let other_press = roll + if gate { 54 } else { 168 };
         let mut catch = super::Catch::default();
         for tick in 0..1_440 {
@@ -138,14 +137,13 @@ pub fn check(table: Table, trace: &mut String) {
         assert!(points > 0);
     };
     let orbit = Flip(66);
-    let outlane = Push(68, Nudge::Up, 302);
     match table.status().rank {
         Rank::Cadet => win(Science, &[Transfer, orbit, Orange, Transfer, Orange]),
         Rank::Ensign => {
             win(
                 AlienMenace,
                 &[
-                    Push(68, Nudge::Left, 250),
+                    Push(69, Nudge::Left, 247),
                     Transfer,
                     Push(66, Nudge::Up, 248),
                     Transfer,
@@ -153,38 +151,39 @@ pub fn check(table: Table, trace: &mut String) {
                     orbit,
                 ],
             );
-            win(Rescue, &[outlane, Transfer]);
+            win(Rescue, &[Push(50, Nudge::Right, 104), Transfer]);
             win(Secret, &[Flip(60), Transfer, Flip(20), Flip(72)]);
         }
         Rank::Captain => {
             win(
                 BlackHoleThreat,
-                &[
-                    Push(66, Nudge::Left, 274),
-                    Hazards,
-                    Transfer,
-                    Orange,
-                    Transfer,
-                    Flip(52),
-                ],
+                &[Push(66, Nudge::Left, 275), Push(38, Nudge::Up, 61)],
             );
             win(
                 SpaceRadiation,
-                &[Transfer, Transfer, Push(66, Nudge::Left, 170)],
+                &[Transfer, Transfer, Push(67, Nudge::Left, 170)],
             );
             let mut spins = vec![Transfer; 10];
             spins.push(Push(52, Nudge::Right, 78));
             win(CosmicPlague, &spins);
         }
         Rank::Commander => {
-            // Relight the right kickback between each pair of crossings.
-            let mut crossings = [outlane, Transfer, Hazards, Transfer].repeat(2);
-            crossings.push(outlane);
-            win(DoomsdayMachine, &crossings);
+            win(
+                DoomsdayMachine,
+                &[Push(59, Nudge::Right, 82), Push(59, Nudge::Right, 127)],
+            );
             win(Recon, &[orbit; 7]);
-            let mut rebounds = vec![Flip(36); 6];
-            rebounds.extend([Flip(16), Flip(44)]);
-            win(TimeWarp, &rebounds);
+            let sling = Push(50, Nudge::Left, 118);
+            win(
+                TimeWarp,
+                &[
+                    Push(36, Nudge::Right, 236),
+                    sling,
+                    sling,
+                    Flip(16),
+                    Push(50, Nudge::Right, 118),
+                ],
+            );
         }
         _ => {}
     }

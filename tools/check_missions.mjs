@@ -54,7 +54,7 @@ async function input(page, pending) {
     await delay(25);
     const delivered = pending.then(() => true);
     for (let frame = 0; frame < 6; frame++) {
-        await advance(page);
+        await advance(page, 120);
         if (await Promise.race([delivered, delay(10, false)])) return;
     }
     assert.fail('No input acknowledgement in six frames');
