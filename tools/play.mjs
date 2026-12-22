@@ -47,8 +47,9 @@ export async function tap(page, label) {
     await touch(page, 'touchEnd');
 }
 
-export const liveCanvas = `[...document.querySelectorAll('canvas')]
-    .filter(c => c.getBoundingClientRect().height > 200).at(-1)`;
+const tableCanvases = `[...document.querySelectorAll('canvas')]
+    .filter(c => c.getBoundingClientRect().height > 200)`;
+export const liveCanvas = `${tableCanvases}.at(-1)`;
 
 // CSS pixels per table unit, including the cabinet bevel.
 export function tableScale(width, height) {
@@ -57,18 +58,19 @@ export function tableScale(width, height) {
 
 // The moving layer is transparent outside the ball, arms and effects.
 // Probe the visible table in game coordinates, independent of pixel density.
-const painted = check => `(() => {
-    const canvas = ${liveCanvas};
+const painted = (check, layer = liveCanvas) => `(() => {
+    const canvas = ${layer};
     if (!canvas) return '';
     const { width, height } = canvas.getBoundingClientRect();
     const scale = (${tableScale})(width, height);
     const ctx = canvas.getContext('2d');
     const sx = scale * canvas.width / width, sy = scale * canvas.height / height;
-    const ink = (x, y, w = 0, h = 0) => {
-        const { data } = ctx.getImageData(
-            canvas.width / 2 + (x - 205) * sx, canvas.height / 2 + (y - 300) * sy,
-            Math.max(1, w * sx), Math.max(1, h * sy)
-        );
+    const pixels = (x, y, w = 0, h = 0) => ctx.getImageData(
+        canvas.width / 2 + (x - 205) * sx, canvas.height / 2 + (y - 300) * sy,
+        Math.max(1, w * sx), Math.max(1, h * sy)
+    ).data;
+    const ink = (...box) => {
+        const data = pixels(...box);
         for (let i = 3; i < data.length; i += 4) if (data[i] > 160) return true;
         return false;
     };
@@ -80,6 +82,31 @@ export const aboveFlippers = painted('ink(125, 359, 157, 87)');
 // The moving ring at the top of the green exit, above the static rim.
 export const greenExit = painted('ink(59, 190, 10, 6)');
 
+const goldOn = (layer, test) => painted(`(() => {
+    const gold = (...box) => {
+        const data = pixels(...box);
+        for (let i = 0; i < data.length; i += 4) {
+            if (data[i] > 220 && data[i + 1] > 174 && data[i + 2] < 160 && data[i + 3] > 140) return true;
+        }
+        return false;
+    };
+    return ${test};
+})()`, layer);
+
+// Look for the two different paths across the open field, the flipper
+// label and each third of the progress bar below the flippers.
+export const missionLights = goldOn(`${tableCanvases}.at(-2)`, `({
+    ramp: gold(188, 353, 41, 78),
+    orbit: gold(107, 350, 61, 74),
+    label: gold(240, 460, 82, 22),
+    progress: [110, 164, 214].filter(x => gold(x, 578, 12, 4)).length,
+})`);
+
+// After release the ring should move with the tip of the lowered right arm.
+export const orbitRing = goldOn(liveCanvas, 'gold(204, 534, 16, 14)');
+export const catchLights = goldOn(liveCanvas,
+    "[114, 256].map(x => Number(gold(x, 534, 16, 13))).join('')");
+
 export const flipperPixels = painted(`[155, 229].map(x => {
     const up = ink(x, 506.6), down = ink(x, 533.4);
     return up === down ? '?' : up ? 'u' : 'd';
@@ -90,13 +117,18 @@ export const nudgePixels = painted(`[
     ink(-19, 292, 20, 16), ink(197, 0, 16, 19), ink(410, 292, 20, 16)
 ].map(Number).join('')`);
 
-// Press as the leading edge reaches the start of the colored insert.
-// A touch can take another frame to reach the page after this paint.
+// The ball is above the lowered rubber at each mark. Check the visible
+// ball across a frame of travel, including on a 1x narrow display.
 export const shotMarks = {
-    ramp: painted('ink(223, 519)'),
-    orbit: painted('ink(204, 527)'),
-    hyper: painted('ink(180, 527)'),
+    ramp: painted('ink(221, 515, 12, 8)'),
+    leftRamp: painted('ink(151, 515, 12, 8)'),
+    orbit: painted('ink(202, 523, 12, 8)'),
+    hyper: painted('ink(170, 523, 12, 8)'),
 };
+
+// For a moving return from pocket 1, wait until the leading edge
+// reaches the tip. This ball hasn't settled into a timed roll.
+export const leftTip = painted('ink(180, 527)');
 
 export const expectBats = (page, state) => page.wait(`${flipperPixels} === '${state}'`);
 export const charging = /Charge [1-9]\d*%/;

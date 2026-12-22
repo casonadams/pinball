@@ -101,7 +101,13 @@ fn keyboard_guide(session: Session) -> View {
         panel = panel.child(group);
     }
     panel.child(rule()).child(typeface(
-        "At full charge, hold a flipper to aim.",
+        move || {
+            if session.status.get().pending_mission().is_some() {
+                "Launch again to continue your mission."
+            } else {
+                "At full charge, hold a flipper to aim."
+            }
+        },
         13.,
         MUTED,
     ))
@@ -136,10 +142,14 @@ fn portrait(session: Session, (w, h): (f32, f32)) -> View {
             .gap(px(6.))
             .child(head)
             .child(hud::compact_stats(status))
-            .child(hud::compact_mission(session, true).min_h(px(54.)))
+            .child(room_for_key.then(|| hud::shot_key(session)))
             .child(hud::warning(session.records))
             .child(table(session).flex_1())
-            .child(room_for_key.then(|| hud::shot_key(session)))
+            .child(
+                hud::compact_mission(session, true)
+                    .min_h(px(54.))
+                    .justify_center(),
+            )
             .child(pads),
     )
 }

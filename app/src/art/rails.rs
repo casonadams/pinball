@@ -77,7 +77,7 @@ fn occupied(ink: &mut Ink, path: &ShotPath) {
     let tint = legend(path.shot).1 << 8;
     ink.line(&track, (16., rgba(tint | 0x35)));
     for side in [-1., 1.] {
-        let edge = offset(&track, side * 8.4);
+        let edge = offset(&track, side * ShotPath::RAIL_HALF_WIDTH);
         ink.line(&edge, (4., rgba(0x031127bb)));
         ink.line(&edge, (2.25, rgba(tint | 0xf0)));
         ink.line(&edge, (0.8, rgba(0xecffffc9)));
@@ -104,14 +104,10 @@ fn guide_marker(ink: &mut Ink, path: &ShotPath, lights: Lights) {
     ink.glow((center, r * 1.7), 0xffcb4c35);
     shot_ring(ink, (path.shot, center, r), (1.85, 0xffdc74));
     let (x, y) = (center.0, center.1 + r + 3.);
-    if let Some(remaining) = lights.remaining {
-        ink.disc(((x, y), 6.9), rgb(0x081630));
-        ink.disc(((x, y), 5.9), rgb(0xffdc74));
-        ink.word((&remaining.to_string(), (x, y + 2.75)), (8, 0x0a1832));
-    } else {
-        arrow(ink, (x, y + 1.), 0xffdc74);
-        arrow(ink, (x, y + 5.), 0xffdc74);
-    }
+    // Keep numbers exclusive to the three pockets. Progress lives below
+    // the flippers so a remaining count can't be mistaken for an entrance.
+    arrow(ink, (x, y + 1.), 0xffdc74);
+    arrow(ink, (x, y + 5.), 0xffdc74);
 }
 
 fn shot_ring(ink: &mut Ink, (shot, center, r): (Shot, Pos, f32), (width, color): (f32, u32)) {
@@ -214,14 +210,12 @@ fn bridge(ink: &mut Ink, path: &ShotPath, (name, color): (&str, u32)) {
     ink.line(&points, (7.5, rgba((color << 8) | 0x18)));
 
     for sign in [-1., 1.] {
-        let edge = offset(&points, 8.4 * sign);
+        let width = ShotPath::RAIL_HALF_WIDTH * sign;
+        let edge = offset(&points, width);
         ink.line(&edge, (4.25, rgb(0x081126)));
         ink.line(&edge, (2.9, rgb(0x385a7a)));
         ink.line(&edge, (1.85, rgb(color)));
-        ink.line(
-            &offset(&points, (8.4 * sign) - 0.65),
-            (0.65, rgba(0xebfbffdc)),
-        );
+        ink.line(&offset(&points, width - 0.65), (0.65, rgba(0xebfbffdc)));
         let inside = offset(&points, 5.8 * sign);
         ink.line(&inside, (0.5, rgba((color << 8) | 0x80)));
         fittings(ink, &edge, color);
@@ -239,7 +233,7 @@ fn supports(ink: &mut Ink, path: &ShotPath, deck: &[Pos]) {
         .collect();
     ink.line(&shadow, (27., rgba(0x02062045)));
     ink.line(&shadow, (21., rgba(0x01061496)));
-    let edge = offset(deck, 8.4);
+    let edge = offset(deck, ShotPath::RAIL_HALF_WIDTH);
     let mut last = deck[0];
     for (i, &(x, y)) in edge.iter().enumerate() {
         let height = path.height(i);

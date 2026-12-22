@@ -12,6 +12,35 @@ fn stronger_launch_travels_farther() {
 }
 
 #[test]
+fn skill_switches_feed_the_near_or_far_arm_without_a_second_flip() {
+    use pinball_core::{Side::*, SkillLevel::*};
+    for (ms, level, arm) in [
+        (0, One, Right),
+        (120, Two, Right),
+        (160, Three, Left),
+        (230, Three, Left),
+        (290, Four, Left),
+        (350, Five, Left),
+        (420, Six, Left),
+    ] {
+        let mut table = Table::default();
+        table.launch(ms as f32 / 850.);
+        table.set_flipper(arm, true);
+        tick(&mut table, 450);
+        let held = table.position();
+        assert_eq!(table.status().skill_shot, Some(level));
+        assert_eq!(level.return_side(), arm);
+        let pivot = table.flippers()[arm as usize].pivot;
+        assert!(
+            (held.0 - pivot.0).abs() < 6. && (held.1 - pivot.1).abs() < 20.,
+            "{ms} {held:?}"
+        );
+        tick(&mut table, 40);
+        assert_eq!(table.position(), held);
+    }
+}
+
+#[test]
 fn launching_again_does_not_change_a_live_balls_trajectory() {
     let mut original = Table::default();
     original.launch(0.9);

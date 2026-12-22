@@ -1,10 +1,11 @@
 //! Run the same flipper controller through the first drain or 60 seconds,
 //! even if a mission finishes. Normalize contacts by actual time in play.
-use super::Player;
+use super::{Player, balance};
 use pinball_core::{HEIGHT, Shot, TICKS_PER_SECOND, Table, TableEvent};
 
 #[derive(Default)]
 struct Totals {
+    balance: balance::Balance,
     ticks: u32,
     riding: u32,
     ramp: u32,
@@ -89,6 +90,7 @@ impl Ascent {
 
 impl Totals {
     fn play(&mut self, ms: u32, mut player: Player) {
+        let mut ball = balance::Ball::default();
         self.pockets.push(Pockets::default());
         let mut table = Table::default();
         table.launch(ms as f32 / 1000. / 0.85);
@@ -99,6 +101,7 @@ impl Totals {
             let free = table.active_shot().is_none() && !table.recovering();
             if tick % 2 == 0 && player.react(&mut table, tick) && free {
                 ascent.pressed = Some(tick);
+                self.balance.press(&mut ball, table.position().0);
             }
             let event = table.tick();
             if !table.is_live() {
@@ -110,6 +113,9 @@ impl Totals {
                 ascent.cross(tick, height);
             }
             let current = table.active_shot();
+            if free {
+                self.balance.observe(&mut ball, (before, &table));
+            }
             self.track(current, free);
             let contact = self.contact(event, &mut previous);
             if let Some(distance) = ascent.sample(height, contact || current.is_some()) {
@@ -168,11 +174,12 @@ impl Totals {
     }
 }
 
-pub(super) fn report() {
+pub(super) fn varied(full: bool) {
     let mut total = Totals::default();
     for height in (390..=440).step_by(5) {
-        for ms in 0..=850 {
-            total.play(ms, Player::new(ms, height));
+        for seed in (0..=850).step_by(if full { 8 } else { 1 }) {
+            let pull = if full { 850 } else { seed };
+            total.play(pull, Player::new(seed, height));
         }
     }
     print_results(total);
@@ -225,4 +232,5 @@ fn print_results(mut total: Totals) {
         );
     }
     report_pockets(&mut total.pockets);
+    total.balance.print();
 }

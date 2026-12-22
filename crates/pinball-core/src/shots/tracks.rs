@@ -12,11 +12,14 @@ const FREE_FALL: f32 = 8_820.0;
 const VERTICAL: f32 = FREE_FALL * 5.0 / 7.0;
 
 impl ShotPath {
+    const SIDE_PLAY: f32 = 2.4;
+    pub const RAIL_HALF_WIDTH: f32 = crate::RADIUS + Self::SIDE_PLAY;
+
     // Number of segments from the mouth to the highest point and its
     // height above the bed. Index zero is the mouth throughout this file.
     fn crest(&self) -> (usize, f32) {
         match self.shot {
-            Shot::LaunchRamp => (9, 30.0),
+            Shot::LaunchRamp => (10, 30.0),
             Shot::Hyperspace => (8, 19.0),
             Shot::Orbit => (11, 13.0),
             _ => (0, 0.0),
@@ -25,6 +28,25 @@ impl ShotPath {
 
     pub fn point(&self, i: usize) -> Point {
         if i == 0 { self.mouth } else { self.deck[i - 1] }
+    }
+
+    // A 12-unit ball has 2.4 units of travel either side of center
+    // between the ramp rails. Follow the near rail for the first bend,
+    // then merge onto the centerline. Retrace that bend on a rollback.
+    fn guide(&self, x: f32) -> f32 {
+        if self.shot != Shot::LaunchRamp {
+            return 0.;
+        }
+        if x < self.mouth.0 {
+            -Self::SIDE_PLAY
+        } else {
+            Self::SIDE_PLAY
+        }
+    }
+
+    fn guided_point(&self, i: usize, guide: f32) -> Point {
+        let (x, y) = self.point(i);
+        if i == 1 { (x + guide, y) } else { (x, y) }
     }
 
     /// The artwork and the rolling ball use the same height profile.
@@ -80,9 +102,10 @@ impl ShotPath {
         if ox * ox + oy * oy > self.radius * self.radius {
             return None;
         }
-        let Some(&(ax, ay)) = self.deck.first() else {
+        if self.deck.is_empty() {
             return self.can_drop((ox, oy), (dx, dy)).then_some(480.);
-        };
+        }
+        let (ax, ay) = self.guided_point(1, self.guide(x));
         let (u, v) = (ax - self.mouth.0, ay - self.mouth.1);
         let len = distance(u, v);
         let forward = (u * dx + v * dy) / len;
@@ -110,7 +133,9 @@ pub(crate) struct Transit {
     fraction: f32,
     speed: f32,
     wait: f32,
+    guide: f32,
     ramp_armed: bool,
+    cross_return: bool,
     drop: Option<GateDrop>,
 }
 
@@ -153,7 +178,12 @@ impl Transit {
                 fraction: 0.,
                 speed: path.entry_speed(position, velocity)?,
                 wait: path.hold,
+                guide: path.guide(position.0),
                 ramp_armed: false,
+                // The ramp's left guide trips the return diverter for
+                // shots moving left at least one unit per eight upfield.
+                // Save the approach before constraining motion to the rail.
+                cross_return: path.shot == Shot::LaunchRamp && velocity.0 < velocity.1 / 8.,
                 drop: None,
             })
         })
@@ -169,6 +199,18 @@ impl Transit {
 
     pub(crate) fn descending(self) -> bool {
         self.speed < 0.
+    }
+
+    pub(crate) fn rollback_side(self) -> Option<Side> {
+        if !self.descending() {
+            return None;
+        }
+        match self.path().shot {
+            Shot::LaunchRamp if self.guide > 0. => Some(Side::Left),
+            Shot::Orbit => Some(Side::Left),
+            Shot::LaunchRamp | Shot::Hyperspace => Some(Side::Right),
+            _ => None,
+        }
     }
 
     pub(crate) fn height(self) -> f32 {
@@ -198,7 +240,7 @@ impl Transit {
         if self.descending() || (path.shot == Shot::LaunchRamp && !self.ramp_armed) {
             return None;
         }
-        let gate = path.shot.gate(raised)?;
+        let gate = path.shot.gate(raised, self.cross_return)?;
         let reached = self.segment.saturating_sub(1);
         let first = reached.saturating_sub(usize::from(self.fraction == 0.));
         path.deck[first..].contains(&gate.position).then_some(gate)
@@ -254,8 +296,8 @@ impl Transit {
 
     fn roll(&mut self, position: &mut Point) -> Travel {
         let path = self.path();
-        let a = path.point(self.segment - 1);
-        let b = path.point(self.segment);
+        let a = path.guided_point(self.segment - 1, self.guide);
+        let b = path.guided_point(self.segment, self.guide);
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let dz = path.height(self.segment) - path.height(self.segment - 1);
         let length = distance(distance(dx, dy), dz);

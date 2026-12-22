@@ -29,7 +29,6 @@ pub fn accent(contact: Option<TableEvent>) -> u32 {
 pub fn highlights(ink: &mut Ink, table: Table, motion: Motion) {
     let s = table.status();
     if s.tilted {
-        readout(ink, "TILT", 0xff7388);
         return;
     }
     if table.recovering() {
@@ -51,29 +50,34 @@ pub fn highlights(ink: &mut Ink, table: Table, motion: Motion) {
     }
     if table.rolling_back() {
         readout(ink, "ROLLBACK", PEACH);
-    } else if let Some(award) = motion.notice {
-        let (message, color) = announcement(award);
-        let left = motion.notice_ticks as f32 / Motion::DURATION as f32;
-        ink.add(|p| p.save().global_alpha((left * 6.).min(1.)));
-        readout(ink, &message, color);
-        ink.restore();
-        if matches!(
-            award,
-            Notice::Promoted(_) | Notice::Complete(_) | Notice::Combo | Notice::Jackpot(_)
-        ) {
-            celebrate(ink, (1. - left, color));
-        }
-    } else if s.combo.count() > 0 {
-        readout(
-            ink,
-            &format!("{} / 3    ·    {}s", s.combo.count(), s.combo.seconds),
-            CYAN,
-        );
+    } else if let Some(award) = motion.notice
+        && motion.aiming.is_none()
+        && !matches!(award, Notice::Selected)
+    {
+        show_award(ink, screen(table.position()), (award, motion.notice_ticks));
     }
     if motion.cradle(table).is_some() {
         let c = screen(table.position());
         ink.glow((c, 16.), 0x4affdf88);
         ink.ring((c, 8.8), (1.2, rgb(CYAN)));
+    }
+}
+
+const READOUT_Y: f32 = 401.;
+
+fn show_award(ink: &mut Ink, (x, y): Pos, (award, ticks): (Notice, u32)) {
+    let (message, color) = announcement(award);
+    let left = ticks as f32 / Motion::DURATION as f32;
+    if (x - pinball_core::CENTER_X).abs() > 70. || (y - READOUT_Y).abs() > 22. {
+        ink.add(|p| p.save().global_alpha((left * 6.).min(1.)));
+        readout(ink, &message, color);
+        ink.restore();
+    }
+    if matches!(
+        award,
+        Notice::Promoted(_) | Notice::Complete(_) | Notice::Combo | Notice::Jackpot(_)
+    ) {
+        celebrate(ink, (1. - left, color));
     }
 }
 
@@ -145,7 +149,7 @@ fn announcement(notice: Notice) -> (String, u32) {
 }
 
 fn readout(ink: &mut Ink, title: &str, color: u32) {
-    ink.local((pinball_core::CENTER_X, 573.), 0.);
+    ink.local((pinball_core::CENTER_X, READOUT_Y), 0.);
     let slit = [
         (-47., -9.),
         (47., -9.),
@@ -192,6 +196,7 @@ fn diverter(ink: &mut Ink, gate: Gate) {
         (GateTarget::Refuel, true) => (0x77f6b3, (x + 8., y + 7.)),
         (GateTarget::Mission, true) => (0xffb25c, (x - 11., y)),
         (GateTarget::RightHazard, true) => (0xff637d, (x + 7., y - 8.)),
+        (GateTarget::LeftReturn, true) => (CYAN, (x - 10., y + 3.)),
         (_, false) => (0x72dcff, (x + 4., y + 10.)),
     };
     ink.glow(((x, y), 18.), (color << 8) | 0xad);

@@ -1,6 +1,7 @@
 mod art;
 mod controls;
 mod feedback;
+mod guidance;
 mod hud;
 mod layout;
 mod menu;

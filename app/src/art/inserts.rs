@@ -38,11 +38,31 @@ pub fn instruments(ink: &mut Ink, lights: Lights) {
             ink.arc(segment, (1.6, rgb(0xfff8a5)));
         }
     }
-    ink.word(("R A N K", (76., 560.)), (7, 0x86b4d2));
-    ink.word((&format!("{cells} / {count}"), (76., 576.)), (11, 0xf9d687));
-    ink.word(("C O M B O", (309., 560.)), (7, 0x86b4d2));
+    let (rank_x, combo_x) = if let Some(goal) = lights.mission {
+        goal.draw(ink);
+        (39., 345.)
+    } else {
+        (76., 309.)
+    };
+    ink.word(("R A N K", (rank_x, 560.)), (7, 0x86b4d2));
+    ink.word(
+        (&format!("{cells} / {count}"), (rank_x, 576.)),
+        (11, 0xf9d687),
+    );
+    combo(ink, combo_x, lights);
+}
+
+fn combo(ink: &mut Ink, combo_x: f32, lights: Lights) {
+    if lights.combo_seconds > 0 {
+        ink.word(
+            (&format!("{}s", lights.combo_seconds), (combo_x, 560.)),
+            (9, 0x5df4de),
+        );
+    } else {
+        ink.word(("C O M B O", (combo_x, 560.)), (7, 0x86b4d2));
+    }
     for (i, shot) in Combo::ROUTES.into_iter().enumerate() {
-        let c = (292. + i as f32 * 17., 572.);
+        let c = (combo_x + (i as f32 - 1.) * 16., 572.);
         let active = lights.combo & (1 << shot as u8) != 0;
         let tint = if active { 0x5df4de } else { 0x829abc };
         ink.disc((c, 7.), rgb(0x06102a));

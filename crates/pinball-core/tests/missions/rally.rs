@@ -74,10 +74,11 @@ fn complete_practice() -> Table {
     let mut table = Table::default();
     table.set_flipper(Left, true);
     table.launch(1.);
+    ticks(&mut table, 460);
+    shoot(&mut table, Left, Shot::LaunchRamp);
     table.set_flipper(Left, false);
     table.set_flipper(Right, true);
-    ticks(&mut table, 460);
-    ramp(&mut table);
+    ticks(&mut table, 326);
     for _ in 0..2 {
         shoot(&mut table, Right, Shot::Orbit);
         ticks(&mut table, 520);

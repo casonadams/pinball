@@ -113,11 +113,36 @@ fn heading(name: &'static str) -> Text {
         .role(AccessibilityRole::Header)
 }
 
-const SHOT_TIPS: [(&str, &str, u32); 5] = [
+const SHOT_TIPS: [(&str, &str, u32); 10] = [
+    (
+        "Read the table",
+        "Look below the flippers for the next shot and your progress. Catch the ball to see a dotted gold path. Release, then flip as the ball reaches the gold ring on the flipper. Earlier or later flips change the shot.",
+        PEACH,
+    ),
+    (
+        "Make the shot",
+        "From a catch, release and flip on blue just under half a second later for the ramp. For the upper bumpers, flip before blue on the right or just past it on the left. Wait for the green tip for Orbit or purple for Hyperspace.",
+        CYAN,
+    ),
+    (
+        "Missions",
+        "Hit an orange target on the left to select a mission. Hit all three for a special mission. Shoot the blue ramp to start. Follow the gold arrows and fill the gold rank meter to earn a promotion.",
+        PEACH,
+    ),
+    (
+        "After a drain",
+        "Launch again with fresh fuel. Your mission, stage and hits carry over to the next ball. The clocks pause at the launcher. Running out of fuel or tilting ends an active mission.",
+        CYAN,
+    ),
     (
         "Short shots",
-        "Score a ramp, Orbit or Hyperspace by clearing the crest. A weak shot can roll back. Hold right to catch a short ramp or Hyper shot, left for a short Orbit.",
+        "The ball has to clear the crest to score. If it rolls back, watch the gold chevrons. An early blue shot from a catch rolls toward the opposite flipper. Short Orbit returns left and short Hyper returns right.",
         0x72dcff,
+    ),
+    (
+        "Switch sides",
+        "Tap right on blue. On an angled shot, keep both flippers down until the ball exits the ramp toward the left. Catch left and shoot blue again to come back right. Straighter shots follow the outside rail to the right.",
+        CYAN,
     ),
     (
         "Ramp gate",
@@ -232,7 +257,7 @@ fn instructions(records: Records) -> View {
     let mut list = view().gap_3();
     let [left, right, launch, nudge_left, nudge_right, up] = records.keys().map(key_name);
     let launch_tip = format!(
-        "Hold {launch}, the launch pad or the ball in the shooter lane. Release to launch. Tap for a quick shot. The side lights show your pull. Try the third skill switch for 75,000 once per ball."
+        "Hold {launch}, the launch pad or the ball in the shooter lane. Release to launch. A tap or switches 1–2 return right. Switches 3–6 return left. Try the third skill switch for 75,000 once per ball."
     );
     let flip_tip = format!(
         "Use {left} and {right} or the flipper pads. Only the upstroke drives a shot. Hold to catch a return. Release to let it roll, then flip as the ball crosses a colored mark."
@@ -244,20 +269,10 @@ fn instructions(records: Records) -> View {
         ("Launch", launch_tip.as_str(), CYAN),
         (
             "Choose your opening",
-            "Pull to 100%. As a Cadet, hold left for Target Practice, right for Launch Training or neither for Re-entry Training. Release the launcher, then hold right to catch.",
+            "Pull to 100%. Hold left for Target Practice and keep holding left to catch. Hold right for Launch Training or neither for Re-entry Training. Both return right. Gold chevrons show where to catch.",
             PEACH,
         ),
         ("Flippers", flip_tip.as_str(), CYAN),
-        (
-            "Make the shot",
-            "From a catch, release and flip on blue just under half a second later for the ramp. For the upper bumpers, flip before blue on the right or just past it on the left. Wait for the green tip for Orbit or purple for Hyperspace.",
-            CYAN,
-        ),
-        (
-            "Missions",
-            "Hit an orange target on the left to select a mission. Hit all three for a special mission. Shoot the blue ramp to start and follow the gold markers. Fill the gold rank meter to earn a promotion.",
-            PEACH,
-        ),
     ].into_iter().chain(SHOT_TIPS).chain(TABLE_TIPS).chain([
         ("Nudges", nudge_tip.as_str(), CYAN),
         (

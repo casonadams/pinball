@@ -1,11 +1,13 @@
 mod aim;
 mod cabinet;
+mod coach;
 mod cosmos;
 mod effects;
 mod fixtures;
 mod ink;
 mod inserts;
 mod live;
+mod mission;
 mod rails;
 mod symbols;
 pub(super) use aim::shot_map;
@@ -13,8 +15,7 @@ pub use symbols::{Icon, balls, icon, logo};
 
 use nsh_core::prelude::*;
 use pinball_core::{
-    Combo, FIXTURES, HyperspaceAward, MissionStatus, Rank, SENSORS, SHOT_PATHS, Shot, Table,
-    TableEvent,
+    Combo, FIXTURES, HyperspaceAward, Rank, SENSORS, SHOT_PATHS, Shot, Table, TableEvent,
 };
 
 use crate::play::Play;
@@ -26,18 +27,19 @@ pub const ASPECT: f32 = FRAME.0 / FRAME.1;
 
 #[derive(Default, Clone, Copy, PartialEq)]
 struct Lights {
+    mission: Option<mission::Display>,
     lit: u64,
     down: u64,
     fixtures: u64,
     sensors: u32,
     paths: u8,
-    remaining: Option<u8>,
     attack: u8,
     launch: u8,
     lanes: u32,
     rank: Rank,
     cells: u8,
     combo: u8,
+    combo_seconds: u32,
     ladder: HyperspaceAward,
     hyper_value: u64,
     multiplier: u64,
@@ -52,14 +54,12 @@ impl Lights {
     fn from_table(table: Table) -> Self {
         let s = table.status();
         let mut result = Self {
-            remaining: match s.mission {
-                MissionStatus::Active { remaining, .. } => Some(remaining),
-                _ => None,
-            },
+            mission: Some(mission::Display::new(s)),
             attack: s.attack_level,
             launch: s.launch_level,
             rank: s.rank,
             cells: s.rank_cells,
+            combo_seconds: s.combo.seconds,
             ladder: s.next_hyperspace,
             hyper_value: s.hyperspace_points(),
             multiplier: s.multiplier,
@@ -142,6 +142,11 @@ pub fn background(area: Signal<Pos>) -> impl IntoElement {
 
 pub fn table(play: Play, area: Signal<Pos>) -> View {
     let lights = computed(move || Lights::from_table(play.table.get()));
+    let preview = coach::preview(play);
+    let aiming = computed(move || {
+        let side = play.motion.get().cradle(play.table.get())?;
+        play.flipper_held(side).then_some(side)
+    });
     view()
         .flex_1()
         .relative()
@@ -163,11 +168,15 @@ pub fn table(play: Play, area: Signal<Pos>) -> View {
             fixtures::draw(&mut ink, state);
             rails::draw(&mut ink, state);
             inserts::instruments(&mut ink, state);
+            if aiming.get().is_some() && let Some(plan) = preview.get() {
+                plan.draw(&mut ink);
+            }
             ink.0
         }))
         .child(layer(move || {
             let mut ink = stage(area.get());
-            live::draw(&mut ink, play.table.get(), (play.pull(), play.motion.get()));
+            let plan = preview.get();
+            live::draw(&mut ink, play.table.get(), (play.pull(), play.motion.get(), plan.as_deref()));
             ink.0
         }))
 }

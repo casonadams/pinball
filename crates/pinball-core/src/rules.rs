@@ -1,6 +1,6 @@
 use crate::{
-    GateTarget, MissionStatus, Rank, Shot, Side, Spot, TICKS_PER_SECOND, Target, TargetBank,
-    mission_catalog::Goal, missions::Missions,
+    GateTarget, Mission, MissionStatus, Rank, Shot, Side, Spot, TICKS_PER_SECOND, Target,
+    TargetBank, mission_catalog::Goal, missions::Missions,
 };
 
 use crate::bonuses::Bonuses;
@@ -121,6 +121,7 @@ pub struct Status {
     pub rank_cells: u8,
     pub rank: Rank,
     pub mission_stage: u8,
+    mission_hits: u16,
     pub fuel_seconds: u32,
     pub multiplier: u64,
     pub extra_balls: u8,
@@ -147,6 +148,27 @@ pub struct Status {
 }
 
 impl Status {
+    /// A mission or choice that the next launch will keep.
+    pub fn pending_mission(self) -> Option<Mission> {
+        match (self.ball, self.mission) {
+            (
+                BallStatus::Ready(_),
+                MissionStatus::Ready(mission) | MissionStatus::Active { mission, .. },
+            ) => Some(mission),
+            _ => None,
+        }
+    }
+
+    pub fn out_of_fuel(self) -> bool {
+        matches!(self.ball, BallStatus::Live(_)) && self.fuel_seconds == 0
+    }
+
+    /// A tilt still explains a lost crash bonus after the drain.
+    /// The next ball can already aim and use the flippers.
+    pub fn tilt_active(self) -> bool {
+        self.tilted && matches!(self.ball, BallStatus::Live(_))
+    }
+
     /// A lowered plate leaves a clear path. A lit standing target still rebounds.
     pub fn target_down(self, target: Target) -> bool {
         target.is_down(self.dropped)
@@ -172,7 +194,9 @@ impl Status {
         }
     }
 
-    fn goal(self) -> Option<Goal> {
+    /// What advances the active stage. For example, Orbit can feed the
+    /// bumpers but only a bumper hit counts toward Target Practice.
+    pub fn goal(self) -> Option<Goal> {
         let MissionStatus::Active { mission, .. } = self.mission else {
             return None;
         };
@@ -180,6 +204,17 @@ impl Status {
             .steps()
             .get(usize::from(self.mission_stage))
             .map(|step| step.0)
+    }
+
+    /// The first missing crossing in a three-lane mission. Lane lamps can
+    /// move with the flippers, but a mission keeps the actual crossings.
+    pub fn next_lane(self) -> Option<Spot> {
+        if !matches!(self.goal(), Some(Goal::ReentryBank | Goal::LaunchBank)) {
+            return None;
+        }
+        [Spot::Top, Spot::Middle, Spot::Bottom]
+            .into_iter()
+            .find(|spot| self.mission_hits & spot.bit() == 0)
     }
 
     fn drop_gate(self) -> Option<GateTarget> {
@@ -204,15 +239,36 @@ impl Status {
     /// A route into the current objective. The physical contacts still
     /// determine progress, even if a nudge changes the return.
     pub fn suggested_gate(self) -> Option<GateTarget> {
-        if self.tilted || !matches!(self.ball, BallStatus::Live(_)) {
+        if self.tilt_active() || self.ball == BallStatus::GameOver {
             return None;
+        }
+        // Launch Training is a chance to alternate arms on consecutive
+        // ramp shots. Holding right still makes the regular return.
+        if matches!(
+            self.mission,
+            MissionStatus::Ready(Mission::LaunchTraining)
+                | MissionStatus::Active {
+                    mission: Mission::LaunchTraining,
+                    remaining: 2..
+                }
+        ) {
+            return Some(GateTarget::LeftReturn);
         }
         match self.goal() {
             Some(Goal::Drop) => self.drop_gate(),
             Some(Goal::Target) => Some(GateTarget::Multiplier),
-            Some(Goal::Spot) => Some(GateTarget::Mission),
             Some(Goal::Refuel) => Some(GateTarget::Refuel),
-            Some(Goal::Bank(TargetBank::RightHazard)) => Some(GateTarget::RightHazard),
+            // The red exit crosses a launch lane and the bonus lane.
+            // It also gives a long series of rebounds a chance to refuel.
+            Some(Goal::Spot | Goal::AnyLane | Goal::Bank(TargetBank::RightHazard)) => {
+                Some(GateTarget::RightHazard)
+            }
+            Some(Goal::Rebound) if (1..14).contains(&self.fuel_seconds) => {
+                Some(GateTarget::RightHazard)
+            }
+            Some(Goal::LaunchBank) if self.next_lane() == Some(Spot::Top) => {
+                Some(GateTarget::RightHazard)
+            }
             _ => None,
         }
     }
@@ -221,7 +277,7 @@ impl Status {
         if shot == Shot::GravityWell {
             return self.gravity_well;
         }
-        if self.tilted || self.fuel_seconds == 0 {
+        if self.tilt_active() || self.out_of_fuel() {
             return false;
         }
         if let Some(gate) = self.suggested_gate() {
@@ -230,9 +286,12 @@ impl Status {
         match self.mission {
             MissionStatus::Ready(_) => shot == Shot::LaunchRamp,
             MissionStatus::Active { .. } => match self.goal() {
-                Some(
-                    Goal::Drop | Goal::Reentry | Goal::ReentryBank | Goal::Bump | Goal::Satellite,
-                ) => shot == Shot::Orbit,
+                Some(Goal::ReentryBank) => {
+                    shot == Shot::Orbit && self.next_lane() != Some(Spot::Middle)
+                }
+                Some(Goal::Drop | Goal::Reentry | Goal::Bump | Goal::Satellite) => {
+                    shot == Shot::Orbit
+                }
                 Some(Goal::Shot(expected)) => shot == expected,
                 Some(Goal::Wormhole) => matches!(
                     shot,
@@ -297,6 +356,7 @@ impl Run {
             rank_cells: self.missions.rank_cells,
             rank: self.missions.rank,
             mission_stage: self.missions.stage,
+            mission_hits: self.missions.hits,
             dropped: self.missions.dropped,
             fuel_seconds: self.fuel.div_ceil(TICKS_PER_SECOND),
             multiplier: self.bonuses.multiplier(),
@@ -342,6 +402,7 @@ impl Run {
         let BallStatus::Live(left) = self.ball else {
             return;
         };
+        let previous = self.bonuses;
         let (saved, bonus) = self.bonuses.drain(self.tilted);
         self.ball_return = saved;
         self.nudges = 0;
@@ -356,7 +417,12 @@ impl Run {
         };
         self.fuel = 0;
         self.fuel_targets = 0;
-        self.missions.clear_ball();
+        self.missions
+            .finish_ball(self.ball != BallStatus::GameOver && !self.tilted);
+        if let MissionStatus::Active { mission, .. } = self.missions.status {
+            self.bonuses
+                .resume_setup(previous, (mission, self.missions.stage));
+        }
     }
 
     pub(crate) fn arm_ramp_reflex(&mut self) {
@@ -480,15 +546,19 @@ impl Run {
         }
         match self.missions.status {
             MissionStatus::Active { .. } => self.missions.advances(event),
-            MissionStatus::Ready(_) | MissionStatus::Expired if self.fuel == 0 => matches!(
-                event,
-                TableEvent::Refuel(_)
-                    | TableEvent::Lane(Lane::Bonus)
-                    | TableEvent::Target(Target {
-                        bank: TargetBank::Fuel,
-                        ..
-                    })
-            ),
+            MissionStatus::Ready(_) | MissionStatus::Expired
+                if self.fuel == 0 && matches!(self.ball, BallStatus::Live(_)) =>
+            {
+                matches!(
+                    event,
+                    TableEvent::Refuel(_)
+                        | TableEvent::Lane(Lane::Bonus)
+                        | TableEvent::Target(Target {
+                            bank: TargetBank::Fuel,
+                            ..
+                        })
+                )
+            }
             MissionStatus::Ready(_) => false,
             _ => matches!(
                 event,
@@ -514,6 +584,13 @@ impl Run {
 
     pub(crate) fn arm_deployment(&mut self) {
         self.bonuses.arm_deployment();
+        // A re-launch crosses the selector bank before the player can make
+        // a shot. The contact still scores, but keep the lit choice.
+        self.missions.protect_selection = matches!(self.missions.status, MissionStatus::Ready(_));
+    }
+
+    pub(crate) fn enter_lower_field(&mut self) {
+        self.missions.protect_selection = false;
     }
 
     pub(crate) fn wormhole_exit(self, shot: Shot) -> Option<Shot> {

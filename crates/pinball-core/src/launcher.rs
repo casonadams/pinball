@@ -20,7 +20,7 @@ pub(super) fn stroke(charge: f32, aim: Option<Side>) -> f32 {
         return charge;
     }
     match aim {
-        Some(Side::Left) => 0.729 / 0.850,
+        Some(Side::Left) => 0.5915 / 0.850,
         Some(Side::Right) => 0.789 / 0.850,
         None => 1.0,
     }
@@ -34,6 +34,16 @@ fn speed(charge: f32) -> f32 {
 }
 
 impl SkillLevel {
+    /// The upper four switches select the cross-table chute. A short
+    /// plunge uses the near chute along the right rail.
+    pub fn return_side(self) -> Side {
+        if matches!(self, Self::One | Self::Two) {
+            Side::Right
+        } else {
+            Side::Left
+        }
+    }
+
     /// Preview a release using the actual plunger motion, including substep
     /// rounding at the switch thresholds. No playfield events are fired.
     pub fn for_charge(charge: f32) -> Option<Self> {
@@ -91,9 +101,17 @@ impl Ball {
             return None;
         }
         self.route = Route::Free;
-        if level.is_some() {
-            self.dx = -126.0;
+        let level = level?;
+        match level.return_side() {
+            Side::Right => self.dx = -126.0,
+            Side::Left => {
+                // A shallow deflector redirects the existing speed across
+                // the lower field. Gravity takes over as soon as it clears the lip.
+                let speed = self.dx.hypot(self.dy);
+                self.dx = -0.99 * speed;
+                self.dy = -0.10 * speed;
+            }
         }
-        level.map(TableEvent::SkillShot)
+        Some(TableEvent::SkillShot(level))
     }
 }

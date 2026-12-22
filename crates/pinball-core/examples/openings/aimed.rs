@@ -9,8 +9,8 @@ use pinball_core::{
 const RAMP: u32 = 56;
 const ORBIT: u32 = 72;
 
-fn catch(mut table: Table) -> Option<Table> {
-    let (x, y) = table.flippers()[1].pivot;
+fn catch(mut table: Table, side: pinball_core::Side) -> Option<Table> {
+    let (x, y) = table.flippers()[side as usize].pivot;
     let mut settled = 0;
     for _ in 0..6 * TICKS_PER_SECOND {
         let last = table.position();
@@ -32,12 +32,24 @@ fn catch(mut table: Table) -> Option<Table> {
 }
 
 fn shoot(mut table: Table, roll: u32) -> Option<Table> {
-    table.set_flipper(Right, false);
+    let side = if table.position().0 < pinball_core::CENTER_X {
+        Left
+    } else {
+        Right
+    };
+    table.set_flipper(side, false);
     for _ in 0..roll {
         table.tick();
     }
-    table.set_flipper(Right, true);
-    catch(table)
+    table.set_flipper(side, true);
+    if side == Left {
+        for _ in 0..54 {
+            table.tick();
+        }
+        table.set_flipper(Left, false);
+        table.set_flipper(Right, true);
+    }
+    catch(table, Right)
 }
 
 fn completions(table: Table, shots: &[u32], goal: (Mission, u32)) -> u32 {
@@ -71,9 +83,9 @@ pub(super) fn report() {
             table.set_flipper(side, true);
         }
         table.launch(1.);
-        table.set_flipper(Left, false);
-        table.set_flipper(Right, true);
-        let first = catch(table).expect("right catch after a full plunge");
+        let side = aim.unwrap_or(Right);
+        table.set_flipper(side, true);
+        let first = catch(table, side).expect("catch after a full plunge");
         assert_eq!(first.status().mission, MissionStatus::Ready(mission));
         for offset in [2, 3, 4, 6] {
             let made = completions(first, shots, (mission, offset));

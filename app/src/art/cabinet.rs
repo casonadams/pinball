@@ -267,8 +267,8 @@ fn apron(ink: &mut Ink) {
         let bevel = [(-194., 434.), (-78., 462.), (-43., 470.)];
         ink.line(&bevel, (1.5, rgb(0x132844)));
         ink.line(&bevel, (0.65, rgb(0x5e8bad)));
-        for x in [-171., -166., -161.] {
-            ink.line(&[(x, 491.), (x + 3., 487.)], (1.6, rgb(0x47c4ce)));
+        for x in [-160., -155., -150.] {
+            ink.line(&[(x, 495.), (x + 3., 492.)], (1.45, rgb(0x47c4ce)));
         }
         ink.restore();
     }

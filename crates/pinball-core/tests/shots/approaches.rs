@@ -200,12 +200,16 @@ fn short_shot(side: Side, roll: usize, shot: Shot) -> f32 {
     let before = table.status();
     let mut high = 0.0_f32;
     let mut reversed = false;
-    let catch = if shot == Orbit { Left } else { Right };
+    let catch = match (shot, side) {
+        (Orbit, _) | (LaunchRamp, Right) => Left,
+        _ => Right,
+    };
     for _ in 0..180 {
         let last = table.elevation();
         assert_eq!(table.tick(), None);
         high = high.max(table.elevation());
         if table.rolling_back() {
+            assert_eq!(table.rollback_side(), Some(catch));
             assert!(table.upcoming_gate().is_none());
             reversed = true;
             table.set_flipper(catch, true);
@@ -235,5 +239,8 @@ fn short_shot(side: Side, roll: usize, shot: Shot) -> f32 {
 fn a_short_climb_reverses_at_a_speed_dependent_height_and_can_be_caught() {
     assert!(short_shot(Right, 32, Hyperspace) < short_shot(Right, 34, Hyperspace));
     assert!(short_shot(Left, 32, Orbit) < 5.);
-    assert!((25.0..30.0).contains(&short_shot(Left, 53, LaunchRamp)));
+    let left = short_shot(Left, 53, LaunchRamp);
+    let right = short_shot(Right, 53, LaunchRamp);
+    assert!((25.0..30.0).contains(&left));
+    assert!((left - right).abs() < 0.01);
 }

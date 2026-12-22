@@ -466,4 +466,18 @@ impl Bonuses {
         };
         (outcome, points)
     }
+
+    // Keep only the feature the mission depends on. Its remaining time
+    // freezes at the plunger and resumes without a fresh 60-second window.
+    pub(crate) fn resume_setup(&mut self, previous: Self, setup: (Mission, u8)) {
+        match setup {
+            (Mission::AlienMenace, 1) => self.attack = previous.attack,
+            (Mission::BlackHoleThreat, 1) => self.launch = previous.launch,
+            (Mission::Rescue, _) => {
+                self.booster_bank = previous.booster_bank;
+                self.flags_clock = previous.flags_clock;
+            }
+            _ => {}
+        }
+    }
 }

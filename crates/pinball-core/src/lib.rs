@@ -18,7 +18,7 @@ pub use fixtures::{FIXTURES, Fixture, FixtureKind, SLING_BACKS, Spot, Target, Ta
 use flippers::{Bats, FLIPPER_PIVOTS, Sweep};
 pub use flippers::{FLIPPER_Y, Flipper};
 pub use launcher::{LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y, SKILL_SWITCHES};
-pub use mission_catalog::{Mission, Rank};
+pub use mission_catalog::{Goal as MissionGoal, Mission, Rank};
 pub use missions::MissionStatus;
 pub use rules::{BallReturn, BallStatus, FuelRollover, Lane, Run, SkillLevel, Status, TableEvent};
 use search::Search;
@@ -158,7 +158,15 @@ impl Table {
     }
 
     pub fn rolling_back(&self) -> bool {
-        matches!(self.ball.map(|ball| ball.route),Some(Route::Shot(t)) if t.descending())
+        self.rollback_side().is_some()
+    }
+
+    /// The flipper a short shot approaches as it retraces the entry guide.
+    pub fn rollback_side(&self) -> Option<Side> {
+        match self.ball?.route {
+            Route::Shot(track) => track.rollback_side(),
+            _ => None,
+        }
     }
 
     /// The next gate, held at its selected exit during the drop to the bed.
@@ -300,6 +308,9 @@ impl Ball {
         let event = self.advance();
         if launching && self.route == Route::Free {
             rules.arm_deployment();
+        }
+        if self.route == Route::Free && self.y >= SKILL_EXIT_Y {
+            rules.enter_lower_field();
         }
         if let Some(event) = event {
             rules.hit(event);

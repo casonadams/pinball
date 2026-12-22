@@ -92,13 +92,10 @@ fn accept(mut t: Table, mission: Mission) -> Table {
     }
     assert!(!t.is_live());
     let special = matches!(mission, Science | Secret | CosmicPlague | TimeWarp);
-    t.set_flipper(
-        Left,
-        matches!(mission, AlienMenace | BlackHoleThreat | DoomsdayMachine),
-    );
+    let from_left = matches!(mission, AlienMenace | BlackHoleThreat | DoomsdayMachine);
+    t.set_flipper(Left, from_left);
     t.launch(if special { 0. } else { 1. });
-    t.set_flipper(Left, false);
-    t.set_flipper(Right, true);
+    t.set_flipper(Right, !from_left);
     for _ in 0..480 {
         t.tick();
     }

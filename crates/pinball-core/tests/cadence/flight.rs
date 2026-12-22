@@ -110,7 +110,11 @@ impl Flight<'_> {
                 self.table.set_flipper(Right, false);
                 self.table.set_flipper(Left, true);
             }
-            Orbit | Ramp | Pocket | Well => {}
+            Ramp => {
+                self.table.set_flipper(Left, false);
+                self.table.set_flipper(Right, true);
+            }
+            Orbit | Pocket | Well => {}
         }
         self.catch();
         let status = self.table.status();
@@ -159,8 +163,6 @@ pub fn play(trace: &mut String) {
     };
     flight.table.set_flipper(Left, true);
     flight.table.launch(1.);
-    flight.table.set_flipper(Left, false);
-    flight.table.set_flipper(Right, true);
     flight.catch();
     flight.play(&[Ramp, Orbit, Orbit]);
     super::routes::check(flight.table, flight.trace);

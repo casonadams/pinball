@@ -108,8 +108,9 @@ impl Rank {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) enum Goal {
+/// The contact a mission stage counts, independent of the route into it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Goal {
     Bump,
     Reentry,
     ReentryBank,

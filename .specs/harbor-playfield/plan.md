@@ -172,6 +172,22 @@ New tables, multiplayer, imported game resources, a new renderer, remote service
 
 **Tests and verification** — Compare the same openings against `ac5ba66`. Measure pocket and ramp rates, uninterrupted shot height, upper-field access and mission progress. Check the catch on a rollback, a near-stall at the Orbit gate and the twelve guide examples. Verify the same controls and mission awards in the packaged game. Check Apple audio session selection, interrupted output, fallback playback, mute and retry separately from listening on a phone.
 
+#### Task 3.8 · Keep the next shot in view and the mission in play
+
+**Do** — Keep the goal and count below the flippers. Show a path and timing ring from a settled catch. Keep the ring during the roll and the shot instructions above the portrait controls. Use a copy of the table for the preview. Carry a selection or active mission into the next ball with the same stage, distinct hits, dropped plates and any required timed setup.
+
+**Covers** — REQ-002, REQ-004, REQ-007 and REQ-008.
+
+**Tests and verification** — Check a selection on relaunch, the eighth hit after a drain, the nine Science targets, the lane banks and the three timed setups. Play through a drain and award on the packaged page with keys and touch. Check the two different paths, the ring during the roll, the progress bar and the table position when the score grows.
+
+#### Task 3.9 · Share the returns between flippers
+
+**Do** — Keep the open lower field and the flipper geometry. Let a skill launch and the left plunger stop set up a left catch. Allow the approach to the blue ramp and the player's choice at the gate to change the receiving side. Show the player where to catch without steering a free ball.
+
+**Covers** — REQ-001, REQ-003, REQ-004 and REQ-008.
+
+**Tests and verification** — Compare first approaches, returns by route, repeated presses and long runs on one side with `7ba2855`. Check a straight approach, a released angled shot and a held right return. Play left to right and back on the packaged page. Repeat the mission, rollback and bank shot checks.
+
 ## 4. Playtest and package
 
 **Goal** — Verify the release players can open.

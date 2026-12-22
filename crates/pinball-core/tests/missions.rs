@@ -1,8 +1,11 @@
 #[path = "missions/rally.rs"]
 mod rally;
+#[path = "missions/resume.rs"]
+mod resume;
 
 use pinball_core::{
-    Mission, MissionStatus, Run, Shot, Spot, TICKS_PER_SECOND, TableEvent, Target, TargetBank,
+    Mission, MissionGoal, MissionStatus, Run, Shot, Spot, TICKS_PER_SECOND, TableEvent, Target,
+    TargetBank,
 };
 
 #[test]
@@ -135,7 +138,7 @@ fn science_requires_nine_distinct_targets_and_two_awards_promote() {
 }
 
 #[test]
-fn fuel_expires_refills_and_drain_clears_the_mission() {
+fn after_expiry_a_fresh_selection_needs_fuel_to_start() {
     let mut run = Run::default();
     run.start_ball();
     run.hit(target(TargetBank::Mission, Spot::Bottom));
@@ -156,8 +159,6 @@ fn fuel_expires_refills_and_drain_clears_the_mission() {
     run.hit(TableEvent::Shot(Shot::LaunchRamp));
     assert_eq!(run.status().fuel_seconds, 33);
     assert!(matches!(run.status().mission, MissionStatus::Active { .. }));
-    run.drain();
-    assert_eq!(run.status().mission, MissionStatus::Choose);
 }
 
 #[test]
@@ -172,6 +173,7 @@ fn an_expired_mission_points_to_fuel_then_back_to_the_selector() {
         run.tick();
     }
     assert_eq!(run.status().mission, MissionStatus::Expired);
+    assert_eq!(run.status().goal(), None);
     assert!(!run.guides(selector));
     assert!(run.guides(refuel));
     run.hit(refuel);
@@ -194,13 +196,18 @@ fn ball_selects_a_mission_at_the_target_bank_then_accepts_it_on_the_ramp() {
         }
         table.tick();
         match table.status().mission {
-            MissionStatus::Ready(Mission::TargetPractice) => selected = true,
+            MissionStatus::Ready(Mission::TargetPractice) => {
+                selected = true;
+                assert_eq!(table.status().goal(), None);
+            }
             MissionStatus::Active {
                 mission: Mission::TargetPractice,
                 remaining,
             } => {
                 assert!(selected);
                 assert_eq!(remaining, 8);
+                assert_eq!(table.status().goal(), Some(MissionGoal::Bump));
+                assert!(table.status().guides_shot(Shot::Orbit));
                 assert_eq!(table.active_shot(), Some(Shot::LaunchRamp));
                 return;
             }
@@ -269,9 +276,9 @@ fn three_played_cadet_missions_promote_to_ensign_without_nudging() {
         assert_eq!(table.status().rank.opening(table.launch_aim()), mission);
         table.launch(1.0);
         assert_eq!(table.status().mission, MissionStatus::Choose);
-        table.set_flipper(Side::Left, false);
-        table.set_flipper(Side::Right, true);
-        catch_at_right_pivot(&mut table);
+        let side = aim.unwrap_or(Side::Right);
+        table.set_flipper(side, true);
+        catch_at_pivot(&mut table, side);
         assert_eq!(table.status().mission, MissionStatus::Ready(mission));
 
         // Roll down the middle of the arm to start, then catch the return.
@@ -306,13 +313,14 @@ fn three_played_cadet_missions_promote_to_ensign_without_nudging() {
     assert!(table.status().score > 1_500_000);
 }
 
-fn catch_at_right_pivot(table: &mut pinball_core::Table) {
+fn catch_at_pivot(table: &mut pinball_core::Table, side: pinball_core::Side) {
     for _ in 0..560 {
         table.tick();
     }
     let (x, y) = table.position();
+    let pivot = table.flippers()[side as usize].pivot;
     assert!(
-        table.is_live() && (258.0..261.0).contains(&x) && (503.0..506.0).contains(&y),
+        table.is_live() && (pivot.0 - x).abs() < 6. && (503.0..506.0).contains(&y),
         "missed catch at ({x}, {y})"
     );
 }
@@ -320,12 +328,17 @@ fn catch_at_right_pivot(table: &mut pinball_core::Table) {
 fn shoot_from_catch(table: &mut pinball_core::Table, shot: Shot) {
     use pinball_core::Side;
 
-    table.set_flipper(Side::Right, false);
+    let side = if table.position().0 < pinball_core::CENTER_X {
+        Side::Left
+    } else {
+        Side::Right
+    };
+    table.set_flipper(side, false);
     let roll = if shot == Shot::LaunchRamp { 56 } else { 72 };
     for _ in 0..roll {
         table.tick();
     }
-    table.set_flipper(Side::Right, true);
+    table.set_flipper(side, true);
     assert!(
         (0..60).any(|_| {
             table.tick();
@@ -333,5 +346,7 @@ fn shoot_from_catch(table: &mut pinball_core::Table, shot: Shot) {
         }),
         "missed {shot:?}"
     );
-    catch_at_right_pivot(table);
+    table.set_flipper(Side::Right, true);
+    table.set_flipper(Side::Left, false);
+    catch_at_pivot(table, Side::Right);
 }

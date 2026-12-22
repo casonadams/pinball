@@ -11,7 +11,11 @@ use super::{
     ink::{Ink, Pos, elevated, screen},
     inserts, layer, live, rails, stage,
 };
-use crate::{feedback::Motion, theme::*};
+use crate::{
+    feedback::Motion,
+    guidance::{BLUE, HINGE, TIP},
+    theme::*,
+};
 
 #[derive(Clone, Copy)]
 struct Example {
@@ -25,13 +29,13 @@ const fn shot(roll: u32, name: &'static str, cue: &'static str) -> Example {
 }
 
 const RAMP: Example = shot(
-    56,
+    BLUE,
     "Launch ramp",
     "Flip on blue. Clear the crest and hold right to catch.",
 );
 const RIGHT: [Example; 6] = [
     shot(
-        30,
+        HINGE,
         "Pocket 2",
         "Flip at the red mark near the hinge for a short backhand.",
     ),
@@ -52,14 +56,14 @@ const RIGHT: [Example; 6] = [
         "A fraction later, the ball enters the green pocket.",
     ),
     shot(
-        72,
+        TIP,
         "Orbit",
         "Flip on the green tip. Hold right for the upper lanes.",
     ),
 ];
 const LEFT: [Example; 6] = [
     shot(
-        30,
+        HINGE,
         "Pocket 1",
         "Flip at the yellow mark near the hinge for a short backhand.",
     ),
@@ -80,7 +84,7 @@ const LEFT: [Example; 6] = [
         "Flip just past blue to reach the bumpers across the table.",
     ),
     shot(
-        72,
+        TIP,
         "Hyperspace",
         "Flip on the purple tip. Hold right on the ride to refuel.",
     ),
@@ -139,7 +143,10 @@ impl Selection {
 
 fn draw(ink: &mut Ink, example: Selection, ball: Table) {
     let path = example.trace(ball);
-    let lights = Lights::from_table(Table::default());
+    let lights = Lights {
+        mission: None,
+        ..Lights::from_table(Table::default())
+    };
     cabinet::draw(ink);
     rails::tracks(ink);
     fixtures::draw(ink, lights);
@@ -153,7 +160,7 @@ fn draw(ink: &mut Ink, example: Selection, ball: Table) {
     ink.ring((end, 12.), (3., rgb(0xffc461)));
     ink.disc((end, 4.5), rgb(ICE));
     ink.ring((path[0], 11.), (2., rgb(CYAN)));
-    live::draw(ink, ball, (None, Motion::default()));
+    live::draw(ink, ball, (None, Motion::default(), None));
 }
 
 fn step(current: Signal<Selection>, earlier: bool) -> View {

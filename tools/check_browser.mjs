@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkRequests, closeBrowser, newPage } from './chrome.mjs';
 import {
-    charging, checkCatchAndFlip, click, expectBats, fresh, key, liveCanvas, offlineGame, point, press, scored,
+    catchLights, charging, checkCatchAndFlip, click, expectBats, fresh, key, liveCanvas, offlineGame,
+    point, press, scored,
 } from './play.mjs';
 
 async function checkKeyboard(page) {
@@ -85,10 +86,25 @@ async function checkGuideAndNudges(page) {
     const paused = await page.text();
     await delay(250);
     assert.equal(await page.text(), paused);
+    await aimAfterTilt(page);
     await page.load();
     assert.match(await page.text(), fresh);
     assert.doesNotMatch(await page.text(), /Resume/);
     console.log('Keyboard, simultaneous flippers, charge, focus, guide, scoring, sound, nudge repeat and tilt passed');
+}
+
+async function aimAfterTilt(page) {
+    await click(page, 'Resume');
+    await page.shows(/Tilt · No crash bonus/);
+    await page.shows(/Hold Space to launch/);
+    await key(page, 'KeyZ', 'rawKeyDown');
+    await key(page, 'Space', 'rawKeyDown');
+    await page.shows(/Aim · Target Practice/);
+    await expectBats(page, 'ud');
+    await page.wait(`${catchLights} === '10'`);
+    await key(page, 'Space', 'keyUp');
+    await page.shows(/LEFT CATCH/);
+    await key(page, 'KeyZ', 'keyUp');
 }
 
 async function checkResize(page) {

@@ -205,11 +205,14 @@ fn tilt_suppresses_score_until_next_ball_and_spaced_nudges_do_not_tilt() {
     assert!(run.nudge());
     assert!(run.nudge());
     assert!(!run.nudge());
-    assert!(run.status().tilted);
+    assert!(run.status().tilt_active());
     run.hit(TableEvent::AttackBumper);
     assert_eq!(run.status().score, 0);
     run.drain();
-    assert_eq!(run.status().crash_bonus, 0);
+    let next = run.status();
+    assert_eq!(next.ball, BallStatus::Ready(2));
+    assert!(next.tilted && !next.tilt_active());
+    assert_eq!(next.crash_bonus, 0);
     run.start_ball();
     assert!(!run.status().tilted);
     run.hit(TableEvent::AttackBumper);
@@ -297,7 +300,7 @@ fn a_saved_ball_cannot_collect_a_second_skill_award() {
         assert!(!table.is_live());
         assert_eq!(
             after.score - before,
-            1_000 + bonus + if available { 75_000 } else { 0 }
+            bonus + if available { 75_000 } else { 0 }
         );
         assert_eq!(after.redeployed, available);
     }

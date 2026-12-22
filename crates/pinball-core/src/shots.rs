@@ -53,8 +53,8 @@ pub(crate) const GRAVITY_WELL_MOUTH: (f32, f32) = (192.0, 359.0);
 pub(crate) const RETURN: (f32, f32) = (343.0, 420.0);
 pub(crate) const RETURN_VELOCITY: (f32, f32) = (-15.0, 155.0);
 
-/// Flipper-operated gates. A raised left arm opens the ramp exit and the
-/// right arm sets the direction of its diverter at the instant of release.
+/// Flipper-operated gates. A raised left arm selects a bank shot on
+/// the ramp. With both arms down the incoming angle chooses the return.
 pub const ORBIT_GATE: (f32, f32) = (99.0, 31.0);
 pub const HYPER_GATE: (f32, f32) = (40.0, 239.0);
 pub const RAMP_GATE: (f32, f32) = (310.0, 142.0);
@@ -65,6 +65,7 @@ pub enum GateTarget {
     Refuel,
     Mission,
     RightHazard,
+    LeftReturn,
 }
 
 impl GateTarget {
@@ -72,7 +73,7 @@ impl GateTarget {
         match self {
             Self::Multiplier => Shot::Orbit,
             Self::Refuel => Shot::Hyperspace,
-            Self::Mission | Self::RightHazard => Shot::LaunchRamp,
+            Self::Mission | Self::RightHazard | Self::LeftReturn => Shot::LaunchRamp,
         }
     }
 
@@ -84,6 +85,8 @@ impl GateTarget {
             // them for Science opens a path through the rest of the bank.
             Self::Mission => (-409.0, 5.0),
             Self::RightHazard => (345.0, -409.0),
+            // Send the ball below the selectors and into the left inlane.
+            Self::LeftReturn => (-364.0, 41.0),
         }
     }
 }
@@ -97,10 +100,13 @@ pub struct Gate {
 }
 
 impl Shot {
-    fn gate(self, raised: [bool; 2]) -> Option<Gate> {
+    fn gate(self, raised: [bool; 2], cross_return: bool) -> Option<Gate> {
         let (position, control, target) = match self {
             Self::Orbit => (ORBIT_GATE, Side::Left, GateTarget::Multiplier),
             Self::Hyperspace => (HYPER_GATE, Side::Right, GateTarget::Refuel),
+            Self::LaunchRamp if cross_return && !raised[0] => {
+                (RAMP_GATE, Side::Right, GateTarget::LeftReturn)
+            }
             Self::LaunchRamp if raised[1] => (RAMP_GATE, Side::Left, GateTarget::RightHazard),
             Self::LaunchRamp => (RAMP_GATE, Side::Left, GateTarget::Mission),
             _ => return None,
@@ -109,7 +115,12 @@ impl Shot {
             position,
             control,
             target,
-            open: raised[control.index()],
+            // Holding right closes the passive cross-table outlet.
+            open: if target == GateTarget::LeftReturn {
+                !raised[control.index()]
+            } else {
+                raised[control.index()]
+            },
         })
     }
 }
@@ -119,9 +130,10 @@ const LAUNCH_RAMP: ShotPath = ShotPath {
     mouth: (crate::CENTER_X, 292.0),
     radius: 15.0,
     deck: &[
-        (186., 262.),
-        (184., 240.),
-        (185., 219.),
+        (192., 280.),
+        (192., 262.),
+        (190., 240.),
+        (188., 219.),
         (189., 199.),
         (196., 178.),
         (205., 155.),

@@ -3,9 +3,12 @@
 //! Run with cargo run --release -p pinball-core --example openings
 //! Add -- --routes for first-ball shot frequency and time on tracks.
 //! Add -- --steady to look for loops when flipping at the same height.
+//! Add -- --full for the same hands starting with a full, unaimed plunge.
 //! Add -- --aimed to vary the timing of every shot in the starter missions.
 #[path = "openings/aimed.rs"]
 mod aimed;
+#[path = "openings/balance.rs"]
+mod balance;
 #[path = "openings/routes.rs"]
 mod routes;
 
@@ -125,8 +128,9 @@ impl Results {
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
-        Some("--routes") => return routes::report(),
+        Some("--routes") => return routes::varied(false),
         Some("--steady") => return routes::steady(),
+        Some("--full") => return routes::varied(true),
         Some("--aimed") => return aimed::report(),
         _ => {}
     }

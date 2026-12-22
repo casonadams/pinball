@@ -3,14 +3,18 @@ use std::f32::consts::TAU;
 use nsh_core::{canvas::CanvasTextAlign, prelude::*};
 use pinball_core::{
     BallStatus, CENTER_POST, CENTER_POST_RADIUS, FLIPPER_RADIUS, Flipper, LAUNCH_X, RADIUS,
-    SKILL_SWITCHES, SkillLevel, Table,
+    SKILL_SWITCHES, Shot, Side, SkillLevel, Table,
 };
 
 use super::ink::{Ink, Pos, elevated, linear, screen, sphere};
-use super::{cabinet, effects};
-use crate::feedback::Motion;
+use super::{cabinet, coach::Preview, effects};
+use crate::feedback::{Motion, ReturnCue};
 
-pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)) {
+pub(super) fn draw(
+    ink: &mut Ink,
+    table: Table,
+    (charge, motion, preview): (Option<f32>, Motion, Option<&Preview>),
+) {
     let status = table.status();
     if table.is_live() {
         effects::highlights(ink, table, motion);
@@ -24,12 +28,46 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)
         );
     }
     for bat in table.flippers() {
-        flipper(ink, bat, table.is_live() && status.tilted);
+        flipper(ink, bat, status.tilt_active());
     }
+    if let Some(plan) = preview
+        && !status.tilted
+    {
+        plan.insert(ink, table.flippers());
+    }
+    indicators(ink, table, (charge, motion));
+    if status.ball == BallStatus::GameOver {
+        return;
+    }
+    let position = screen(table.position());
+    if table.is_live() {
+        trail(ink, motion);
+    } else {
+        ink.glow((position, 19.), 0x24f9ebc4);
+        let (x, y) = position;
+        ink.line(&[(x - 7., y + 7.), (x + 7., y + 7.)], (4., rgb(0xffb759)));
+    }
+    ball(ink, table.position(), table.elevation());
+}
+
+fn indicators(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)) {
     let preview = charge.and_then(SkillLevel::for_charge);
+    let catch = match motion.return_cue {
+        Some((ReturnCue::Opening(arm) | ReturnCue::Rollback(arm), _)) => Some(arm),
+        Some((ReturnCue::Ramp(_), _)) if table.active_shot().is_none() => Some(Side::Left),
+        Some((ReturnCue::Pocket(Shot::YellowWormhole | Shot::GreenWormhole), _)) => {
+            Some(Side::Left)
+        }
+        Some((ReturnCue::Pocket(Shot::RedWormhole), _)) => Some(Side::Right),
+        _ if charge == Some(1.) => Some(table.launch_aim().unwrap_or(Side::Right)),
+        _ => preview.map(SkillLevel::return_side),
+    };
+    if let Some(side) = catch.filter(|_| !table.status().tilt_active()) {
+        catch_light(ink, table.flippers()[side as usize]);
+    }
     let lit = preview
         .or_else(|| table.skill_level())
-        .filter(|_| status.skill_available)
+        .filter(|_| table.status().skill_available)
         .map_or(0, |s| s as usize + 1);
     for (i, y) in SKILL_SWITCHES.into_iter().enumerate() {
         let (x, y) = screen((LAUNCH_X, y));
@@ -52,18 +90,22 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)
         ink.line(&meter, (8., rgb(0x084763)));
         ink.line(&meter, (4.5, rgb(tint)));
     }
-    if status.ball == BallStatus::GameOver {
-        return;
+}
+
+// Keep the cue below the pivot, clear of both the incoming ball and
+// the colored timing marks. It gives way to the aim line on a catch.
+fn catch_light(ink: &mut Ink, bat: Flipper) {
+    let (x, y) = screen(bat.pivot);
+    ink.glow(((x, y + 20.), 15.), 0xffcc564f);
+    for offset in [14., 21.] {
+        let arrow = [
+            (x - 7., y + offset + 4.),
+            (x, y + offset),
+            (x + 7., y + offset + 4.),
+        ];
+        ink.line(&arrow, (5., rgb(0x071729)));
+        ink.line(&arrow, (2.6, rgb(0xffda72)));
     }
-    let position = screen(table.position());
-    if table.is_live() {
-        trail(ink, motion);
-    } else {
-        ink.glow((position, 19.), 0x24f9ebc4);
-        let (x, y) = position;
-        ink.line(&[(x - 7., y + 7.), (x + 7., y + 7.)], (4., rgb(0xffb759)));
-    }
-    ball(ink, table.position(), table.elevation());
 }
 
 fn trail(ink: &mut Ink, motion: Motion) {

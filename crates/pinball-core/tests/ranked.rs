@@ -1,6 +1,6 @@
 use pinball_core::{
-    Lane, Mission, MissionStatus, Rank, Run, Shot, Side, Spot, TableEvent as E, Target,
-    TargetBank as B,
+    Lane, Mission, MissionGoal, MissionStatus, Rank, Run, Shot, Side, Spot, TableEvent as E,
+    Target, TargetBank as B,
 };
 
 const SLOTS: [Spot; 3] = [Spot::Top, Spot::Middle, Spot::Bottom];
@@ -12,6 +12,19 @@ fn bank(run: &mut Run, bank: B) {
         run.hit(target(bank, spot));
     }
 }
+fn clear_launch_lanes(run: &mut Run) {
+    for spot in SLOTS {
+        assert_eq!(run.status().next_lane(), Some(spot));
+        assert_eq!(
+            run.status().guides_shot(Shot::LaunchRamp),
+            spot == Spot::Top
+        );
+        run.hit(E::Lane(Lane::Launch(spot)));
+    }
+    assert_eq!(run.status().mission_stage, 1);
+    assert_eq!(run.status().next_lane(), None);
+}
+
 fn times(run: &mut Run, event: E, count: u8) {
     for _ in 0..count {
         run.hit(event);
@@ -51,12 +64,14 @@ fn secret(run: &mut Run, spot: Option<Spot>) {
         let step = run.status().mission_stage;
         let instruction = mission.stage_objective(step);
         assert_eq!(instruction, shot.name());
+        assert_eq!(run.status().goal(), Some(MissionGoal::Shot(shot)));
         for pocket in wormholes {
             assert_eq!(run.status().guides_shot(pocket), pocket == shot);
         }
         run.hit(E::Shot(shot));
     }
     completed(run, Mission::Secret, 1_500_000);
+    assert_eq!(run.status().goal(), None);
     assert!(
         !wormholes
             .into_iter()
@@ -157,10 +172,7 @@ fn remaining_missions_count_their_own_contacts_and_award_once() {
 
     select(&mut run, Some(Spot::Bottom), Mission::BlackHoleThreat);
     run.hit(E::Shot(Shot::BlackHole));
-    for spot in SLOTS {
-        run.hit(E::Lane(Lane::Launch(spot)));
-    }
-    assert_eq!(run.status().mission_stage, 1);
+    clear_launch_lanes(&mut run);
     run.hit(E::Shot(Shot::BlackHole));
     completed(&run, Mission::BlackHoleThreat, 1_000_000);
     let before = run.status().score;
@@ -195,6 +207,27 @@ fn remaining_missions_count_their_own_contacts_and_award_once() {
     completed(&run, Mission::Recon, 1_250_000);
 }
 
+// Spend half the minute on each ball. The launcher must pause the feature
+// while the ball waits there, even when the wait exceeds a full minute.
+fn resume_one_tick_before_expiry(run: &mut Run) {
+    let second = pinball_core::TICKS_PER_SECOND;
+    for _ in 0..30 * second {
+        run.tick();
+    }
+    let progress = run.status().mission;
+    run.drain();
+    for _ in 0..65 * second {
+        run.tick();
+    }
+    assert_eq!(run.status().mission, progress);
+    assert_eq!(run.status().mission_stage, 1);
+    assert!(run.start_ball());
+    run.hit(E::Refuel(pinball_core::FuelRollover::Full));
+    for _ in 0..30 * second - 1 {
+        run.tick();
+    }
+}
+
 #[test]
 fn timed_mission_setups_reset_if_their_feature_expires_before_fuel() {
     let mut ensign = Run::default();
@@ -204,7 +237,6 @@ fn timed_mission_setups_reset_if_their_feature_expires_before_fuel() {
     for _ in 0..4 {
         secret(&mut captain, None);
     }
-    let second = pinball_core::TICKS_PER_SECOND;
     for (mut run, spot, mission, finish) in [
         (ensign, Spot::Bottom, Mission::AlienMenace, E::AttackBumper),
         (
@@ -233,13 +265,7 @@ fn timed_mission_setups_reset_if_their_feature_expires_before_fuel() {
         if mission == Mission::AlienMenace {
             times(&mut run, finish, 7);
         }
-        for _ in 0..30 * second {
-            run.tick();
-        }
-        run.hit(E::Refuel(pinball_core::FuelRollover::Full));
-        for _ in 0..30 * second - 1 {
-            run.tick();
-        }
+        resume_one_tick_before_expiry(&mut run);
         let mut before_expiry = run;
         before_expiry.hit(finish);
         let points = if mission == Mission::BlackHoleThreat {
@@ -261,6 +287,29 @@ fn timed_mission_setups_reset_if_their_feature_expires_before_fuel() {
             }
         );
     }
+}
+
+#[test]
+fn rescue_keeps_the_partly_lowered_boosters_across_a_drain() {
+    let mut run = Run::default();
+    run.start_ball();
+    cadet(&mut run);
+    select(&mut run, Some(Spot::Middle), Mission::Rescue);
+    let first = Target {
+        bank: B::Booster,
+        spot: Spot::Top,
+    };
+    run.hit(E::Target(first));
+    run.drain();
+    assert!(run.status().target_down(first));
+    assert!(run.start_ball());
+    run.hit(target(B::Booster, Spot::Middle));
+    run.hit(target(B::Booster, Spot::Bottom));
+    run.tick();
+    assert_eq!(run.status().mission_stage, 1);
+    assert!(run.status().guides_shot(Shot::Hyperspace));
+    run.hit(E::Shot(Shot::Hyperspace));
+    completed(&run, Mission::Rescue, 750_000);
 }
 
 #[test]
@@ -293,6 +342,7 @@ fn steering_the_lamps_cannot_undo_three_distinct_mission_crossings() {
     for lane in SLOTS {
         // Move the same lamp under the next crossing every time.
         run.shift_lanes(Side::Right);
+        assert_eq!(run.status().next_lane(), Some(lane));
         run.hit(E::Reentry(lane));
         run.tick();
     }
@@ -300,4 +350,29 @@ fn steering_the_lamps_cannot_undo_three_distinct_mission_crossings() {
     assert_eq!(run.status().attack_level, 1);
     times(&mut run, E::AttackBumper, 8);
     completed(&run, Mission::AlienMenace, 750_000);
+}
+
+#[test]
+fn a_missing_lane_stays_lit_across_balls_even_with_scrambled_lane_lamps() {
+    let mut run = Run::default();
+    run.start_ball();
+    cadet(&mut run);
+    select(&mut run, Some(Spot::Bottom), Mission::AlienMenace);
+    run.hit(E::Reentry(Spot::Bottom));
+    run.hit(E::Reentry(Spot::Top));
+    run.shift_lanes(Side::Left);
+    run.drain();
+    assert_eq!(run.status().next_lane(), Some(Spot::Middle));
+    assert!(!run.status().guides_shot(Shot::Orbit));
+    for lane in SLOTS {
+        assert_eq!(run.guides(E::Reentry(lane)), lane == Spot::Middle);
+    }
+    run.start_ball();
+    run.hit(E::Reentry(Spot::Top));
+    assert_eq!(run.status().next_lane(), Some(Spot::Middle));
+    run.hit(E::Reentry(Spot::Middle));
+    run.tick();
+    assert_eq!(run.status().next_lane(), None);
+    assert_eq!(run.status().goal(), Some(MissionGoal::Bump));
+    assert!(run.status().guides_shot(Shot::Orbit));
 }

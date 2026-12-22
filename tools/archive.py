@@ -23,13 +23,18 @@ Tap the left or right third of the playfield to nudge in that direction.
 Tap the middle to nudge up. The keys are X, Up and . for left, up and right.
 Three quick nudges tilt the table. Esc pauses and resumes play.
 
+The next shot and progress appear below the flippers. Catch to see a
+gold path. Release, then flip at the gold ring. Gold chevrons show where
+to catch. Switches 1 and 2 return right. Switches 3 through 6 return left.
+
+Launch after a drain to resume with fresh fuel and the same progress.
+An empty tank, a tilt or a new game ends your mission.
+
 Try Target Practice
 
-1. Charge to 100%, hold left, then release the launcher.
-2. Let go of left and hold right to catch the return.
-3. Release right. Flip again as the ball rolls across the blue mark.
-   Hold right through the ramp return.
-4. Release right, wait for the green tip, then flip and hold.
+1. Charge fully. Hold left through launch and the first catch.
+2. Release left and flip left on blue. Hold right once on the ramp.
+3. Release right, wait for the green tip, then flip and hold.
    Leave left released so Orbit feeds the bumpers. Repeat for eight hits.
 
 For the gold Medal targets, flip just before or after the blue mark on
@@ -37,7 +42,9 @@ the right. For the ramp, flip on blue from either side.
 
 Try the ramp gate after a mission. Once the ball enters the blue ramp,
 press left. Hold left alone for orange targets or both for red hazards.
-Catch either return on the left. Leave left released for a right catch.
+Catch either return on the left. Hold right alone for a right catch.
+To switch sides, tap right on blue. For an angled shot, leave both arms
+down until the ball exits left, then hold left. A straight shot stays right.
 
 Open How to play (Menu on a phone) and choose Shot map. Pick a flipper
 and compare earlier and later shots. From a right catch, flip before the
@@ -45,8 +52,8 @@ blue mark to reach the upper bumpers. Flip at red for pocket 2. Aim
 through the opening from below. A fast shot across the rim can skip by.
 Watch the exit arrows and catch on the left for 1 or 3, right for 2.
 
-Ramps score when the ball clears the crest. A short shot rolls back.
-Hold right for a short blue ramp or Hyperspace, left for a short Orbit.
+Ramps score at the crest. Watch the gold chevrons for a short shot.
+A short Orbit feeds left and a short Hyperspace feeds right.
 
 If Unmute stays silent on an iPhone or iPad, try Use audio clips in
 the Guide when available. Listen for the test chime.

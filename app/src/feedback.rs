@@ -1,5 +1,6 @@
 //! Keep presentation time in simulation ticks so pausing freezes the
 //! playfield, including the trail, score burst and illuminated apron.
+use crate::guidance::{self, Aim};
 use pinball_core::{
     GateTarget, HyperspaceAward, Lane, MissionStatus, Nudge, Rank, Shot, Side, Status,
     TICKS_PER_SECOND, Table, TableEvent,
@@ -92,13 +93,15 @@ impl Notice {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum ReturnCue {
-    Bank(GateTarget),
+    Opening(Side),
+    Rollback(Side),
+    Ramp(GateTarget),
     Pocket(Shot),
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct Motion {
-    pub aiming: Option<Side>,
+    pub aiming: Option<(Side, Aim)>,
     pub tail: [(f32, f32); 6],
     pub heights: [f32; 6],
     pub contact_height: f32,
@@ -119,19 +122,34 @@ impl Motion {
     const AIM_DISTANCE: f32 = 40.;
     const AIM_LINE: f32 = pinball_core::FLIPPER_Y - Self::AIM_DISTANCE;
 
+    pub fn plunge(table: Table, strength: f32) -> Self {
+        // Read the plunger stop once, before either hand moves to catch.
+        // A partial stroke won't have a known return until the skill exit.
+        let return_cue = (strength >= 1.).then(|| {
+            let arm = table.launch_aim().unwrap_or(Side::Right);
+            (ReturnCue::Opening(arm), 5 * TICKS_PER_SECOND)
+        });
+        Self {
+            return_cue,
+            ..Self::default()
+        }
+    }
+
     pub fn sample(&mut self, state: &Table, (previous, contact): (Status, Option<TableEvent>)) {
         self.heights.rotate_left(1);
         self.heights[5] = state.elevation();
         self.tail.rotate_left(1);
         self.tail[5] = state.position();
-        // Keep the aiming key steady while the player releases a catch
-        // and the ball rolls along the lowered arm.
+        let current = state.status();
+        // Choose while stationary. A timer changing during the roll must
+        // never move the mark the player is already aiming for.
         if !state.is_live()
+            || current.tilted
             || (state.position().1 - pinball_core::FLIPPER_Y).abs() > Self::AIM_DISTANCE
         {
             self.aiming = None;
         } else if let Some(side) = self.cradle(*state) {
-            self.aiming = Some(side);
+            self.aiming = Some((side, guidance::from_catch(side, current)));
         }
         self.follow_return(*state);
         self.nudge = self
@@ -144,7 +162,9 @@ impl Motion {
             self.notice = None;
         }
         let Some(hit) = contact else { return };
-        let current = state.status();
+        if let TableEvent::SkillShot(level) = hit {
+            self.return_cue = Some((ReturnCue::Opening(level.return_side()), Self::DURATION));
+        }
         if current.score <= previous.score || !state.is_live() {
             return;
         }
@@ -170,17 +190,27 @@ impl Motion {
     // a fraction of a second and can send it to the opposite flipper.
     fn follow_return(&mut self, table: Table) {
         let [.., (_, from), (_, to)] = self.tail;
+        if let Some(side) = table.rollback_side() {
+            self.return_cue = Some((ReturnCue::Rollback(side), Self::DURATION));
+            return;
+        }
         self.return_cue = match table.active_shot() {
             Some(Shot::LaunchRamp) => table
                 .upcoming_gate()
                 .filter(|gate| gate.open)
-                .map(|gate| (ReturnCue::Bank(gate.target), 5 * TICKS_PER_SECOND)),
+                .map(|gate| (ReturnCue::Ramp(gate.target), 5 * TICKS_PER_SECOND)),
             Some(_) => table
                 .pocket_exit()
                 .map(|pocket| (ReturnCue::Pocket(pocket), Self::DURATION)),
             // An on-the-fly shot skips the catch. Retire the old hint
             // when the ball actually leaves the flippers going upfield.
-            None if from >= Self::AIM_LINE && to < Self::AIM_LINE => None,
+            None if from >= Self::AIM_LINE
+                && to < Self::AIM_LINE
+                && table.position().0 < pinball_core::FIELD_WIDTH =>
+            {
+                None
+            }
+            None if self.nudge.is_some() => None,
             None => self.return_cue.and_then(|(cue, left)| {
                 (table.is_live() && !table.recovering() && self.cradle(table).is_none())
                     .then_some((cue, left.checked_sub(1)?))
@@ -192,6 +222,7 @@ impl Motion {
     pub fn cradle(self, table: Table) -> Option<Side> {
         let (x, y) = table.position();
         if !table.is_live()
+            || table.status().tilted
             || y < Self::AIM_LINE
             || self
                 .tail

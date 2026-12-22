@@ -223,9 +223,10 @@ impl Play {
         if let Some(started) = started {
             self.charge.set(None);
             if !release.canceled && !self.paused() {
-                self.motion.set(Motion::default());
-                self.table
-                    .update(|table| table.launch(charge_strength(started)));
+                let strength = charge_strength(started);
+                self.motion
+                    .set(Motion::plunge(self.table.get_untracked(), strength));
+                self.table.update(|table| table.launch(strength));
             }
         }
     }

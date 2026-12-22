@@ -38,12 +38,8 @@ fn ball_label(s: Status) -> String {
     }
 }
 
-fn live_tilt(s: Status) -> bool {
-    s.tilted && matches!(s.ball, BallStatus::Live(_))
-}
-
 fn mission_title(s: Status) -> String {
-    if live_tilt(s) {
+    if s.tilt_active() {
         return "Tilt".to_owned();
     }
     if s.ball == BallStatus::GameOver {
@@ -61,7 +57,7 @@ fn objective(s: Status, brief: bool) -> String {
     if s.ball == BallStatus::GameOver {
         return "Choose New game to play again.".to_owned();
     }
-    if live_tilt(s) {
+    if s.tilt_active() {
         return "Flippers and scoring disabled for this ball.".to_owned();
     }
     match s.mission {
@@ -71,7 +67,7 @@ fn objective(s: Status, brief: bool) -> String {
         MissionStatus::Choose => {
             "Hit an orange target, then shoot the blue ramp to start.".to_owned()
         }
-        MissionStatus::Ready(_) if s.fuel_seconds == 0 => "Refuel at the green targets.".to_owned(),
+        MissionStatus::Ready(_) if s.out_of_fuel() => "Refuel at the green targets.".to_owned(),
         MissionStatus::Ready(_) => "Shoot the blue ramp to start.".to_owned(),
         MissionStatus::Active { mission, remaining } => {
             let goal = mission.stage_objective(s.mission_stage);
@@ -110,14 +106,21 @@ fn rank_progress(s: Status) -> String {
 }
 
 fn settled(s: Status) -> String {
-    match s.ball_return {
-        Some(BallReturn::Save) => "Ball saved · Launch again".to_owned(),
-        Some(BallReturn::Replay) => "Replay · Launch again".to_owned(),
+    let result = match s.ball_return {
+        Some(BallReturn::Save) => "Ball saved".to_owned(),
+        Some(BallReturn::Replay) => "Replay".to_owned(),
         Some(BallReturn::Extra) if s.tilted => "Tilt · Extra ball ready".to_owned(),
         Some(BallReturn::Extra) => format!("Extra ball · Bonus +{}", number(s.crash_bonus)),
         None if s.tilted => "Tilt · No crash bonus".to_owned(),
         None if s.crash_bonus > 0 => format!("Crash bonus +{}", number(s.crash_bonus)),
         None => String::new(),
+    };
+    if s.pending_mission().is_some() {
+        format!("{result} · Mission continues")
+    } else if matches!(s.ball_return, Some(BallReturn::Save | BallReturn::Replay)) {
+        format!("{result} · Launch again")
+    } else {
+        result
     }
 }
 
@@ -352,13 +355,18 @@ pub(super) fn messages(session: Session) -> View {
 }
 
 pub(super) fn compact_score(status: Memo<Status>) -> View {
+    // The pause button takes a larger share of the header on small phones.
+    // Leave the table still when another digit or thousands separator appears.
+    let room = signal(96.);
+    let score = move || number(status.get().score);
     view()
         .flex_1()
         .min_w(px(0.))
+        .on_layout(move |bounds: &Bounds<Points>| room.set(bounds.size.width.0))
         .child(label("SCORE").text_color(rgb(CYAN)))
         .child(
-            digits(move || number(status.get().score), 24.).text_size(move || {
-                px((170. / number(status.get().score).len() as f32).clamp(12., 24.))
+            digits(score, 24.).text_size(move || {
+                px((room.get() / (score().len() as f32 * 0.68)).clamp(11., 24.))
             }),
         )
 }
@@ -410,7 +418,7 @@ fn nudge_hint(portrait: bool) -> View {
 
 // Show the controls for the held side in order from hinge to tip.
 pub(super) fn shot_key(session: Session) -> View {
-    let side = computed(move || session.play.motion.get().aiming);
+    let side = computed(move || session.play.motion.get().aiming.map(|(side, _)| side));
     let cue = |(name, mark, color)| {
         view()
             .flex_1()
@@ -455,6 +463,17 @@ pub(super) fn shot_key(session: Session) -> View {
         }))
 }
 
+fn compact_objective(session: Session) -> String {
+    let s = session.status.get();
+    if session.play.pull().is_some() {
+        guide::plunger(session.play)
+    } else if matches!(s.mission, MissionStatus::Choose) && !s.tilt_active() {
+        objective(s, true)
+    } else {
+        format!("{} · {}", mission_title(s), objective(s, true))
+    }
+}
+
 pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
     let status = session.status;
     let skill = computed(move || session.play.motion.get().skill_ticks > 0);
@@ -465,24 +484,17 @@ pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
             && s.score == 0
             && !s.redeployed
     });
-    view()
+    let panel = if portrait {
+        tile().rounded(px(12.)).px_2()
+    } else {
+        view()
+    };
+    panel
         .gap_1()
         .child(
-            typeface(
-                move || {
-                    let s = status.get();
-                    if session.play.pull().is_some() {
-                        guide::plunger(session.play)
-                    } else if matches!(s.mission, MissionStatus::Choose) && !live_tilt(s) {
-                        objective(s, true)
-                    } else {
-                        format!("{} · {}", mission_title(s), objective(s, true))
-                    }
-                },
-                13.,
-                ICE,
-            )
-            .font_weight(FontWeight::SEMIBOLD),
+            typeface(move || compact_objective(session), 13., ICE)
+                .font_weight(FontWeight::SEMIBOLD)
+                .role(AccessibilityRole::Status),
         )
         .child(dynamic(move || {
             if opening.get() {
@@ -492,6 +504,9 @@ pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
                 move || {
                     let s = status.get();
                     if session.play.pull().is_some() {
+                        if s.pending_mission().is_some() {
+                            return format!("Release to continue · {}", objective(s, true));
+                        }
                         return "Release to launch. At 100%, hold a flipper to aim.".to_owned();
                     }
                     if let Some(message) = guide::message(session, true) {

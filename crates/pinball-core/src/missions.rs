@@ -23,7 +23,8 @@ pub(crate) struct Missions {
     pub(crate) rank_cells: u8,
     pub(crate) stage: u8,
     selected: u8,
-    hits: u16,
+    pub(crate) protect_selection: bool,
+    pub(crate) hits: u16,
     pub(crate) dropped: u16,
 }
 
@@ -40,7 +41,7 @@ impl Missions {
             TableEvent::Target(Target {
                 bank: TargetBank::Mission,
                 spot,
-            }) => {
+            }) if !self.protect_selection => {
                 self.selected |= spot.bit() as u8;
                 let slot = if self.selected == 0b111 {
                     self.selected = 0;
@@ -53,6 +54,7 @@ impl Missions {
             TableEvent::Shot(Shot::LaunchRamp) if fueled => {
                 if let MissionStatus::Ready(mission) = self.status {
                     self.selected = 0;
+                    self.protect_selection = false;
                     self.dropped = 0;
                     self.begin_stage(mission, 0);
                     return (self.rank.acceptance_points(), true);
@@ -202,12 +204,22 @@ impl Missions {
         }
     }
 
-    pub(crate) fn clear_ball(&mut self) {
-        self.status = MissionStatus::Choose;
-        self.stage = 0;
-        self.selected = 0;
-        self.hits = 0;
-        self.dropped = 0;
+    pub(crate) fn finish_ball(&mut self, another_ball: bool) {
+        // A live objective owns its distinct hits and lowered plates. Clearing
+        // either here would let the next ball count the same target twice.
+        if another_ball
+            && matches!(
+                self.status,
+                MissionStatus::Ready(_) | MissionStatus::Active { .. }
+            )
+        {
+            return;
+        }
+        *self = Self {
+            rank: self.rank,
+            rank_cells: self.rank_cells,
+            ..Self::default()
+        };
     }
 }
 

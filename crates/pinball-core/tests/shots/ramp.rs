@@ -49,6 +49,90 @@ fn blue_on_the_left_arm_can_also_make_the_ramp() {
 }
 
 #[test]
+fn the_same_timing_on_either_arm_drives_an_equal_climb() {
+    for roll in 54..=58 {
+        let mut left = from_catch(Left, roll);
+        let mut right = from_catch(Right, roll);
+        let mut reached = false;
+        for _ in 0..100 {
+            let hit = left.tick();
+            assert_eq!(hit, right.tick(), "switch at roll {roll}");
+            assert!(
+                (left.elevation() - right.elevation()).abs() < 0.1,
+                "roll {roll}"
+            );
+            if hit == Some(TableEvent::Shot(Shot::LaunchRamp)) {
+                reached = true;
+                break;
+            }
+        }
+        assert!(reached, "missed crest at roll {roll}");
+    }
+}
+
+#[test]
+fn releasing_an_angled_shot_sends_the_ball_through_the_left_inlane() {
+    for roll in 55..=58 {
+        let mut table = ride(roll);
+        table.set_flipper(Right, false);
+        advance(&mut table, 12);
+        let gate = table.upcoming_gate().unwrap();
+        assert!(gate.open);
+        assert_eq!(gate.target, GateTarget::LeftReturn);
+        assert!((0..60).any(|_| {
+            table.tick();
+            table.active_shot().is_none()
+        }));
+        let (x, y) = table.position();
+        assert!((x - RAMP_GATE.0).hypot(y - RAMP_GATE.1) < 4.);
+        table.set_flipper(Left, true);
+        let events: Vec<_> = (0..355).filter_map(|_| table.tick()).collect();
+        assert_eq!(events, [TableEvent::Lane(Lane::Return(Left))]);
+        assert!((table.position().0 - 124.6).abs() < 1.);
+        let held = table.position();
+        advance(&mut table, 24);
+        assert_eq!(table.position(), held);
+    }
+}
+
+#[test]
+fn a_straighter_approach_or_a_right_hold_keeps_the_outer_return() {
+    for (arm, roll, hold) in [(Left, 56, false), (Right, 54, false), (Right, 56, true)] {
+        let mut table = from_catch(arm, roll);
+        assert!((0..40).any(|_| {
+            table.tick();
+            table.active_shot() == Some(Shot::LaunchRamp)
+        }));
+        table.set_flipper(arm, false);
+        advance(&mut table, 16);
+        if hold {
+            assert!(table.upcoming_gate().unwrap().open);
+            table.set_flipper(Right, true);
+            advance(&mut table, 12);
+        }
+        assert!(!table.upcoming_gate().unwrap().open);
+        let events: Vec<_> = (0..300)
+            .filter_map(|_| {
+                let event = table.tick();
+                if table.active_shot().is_none() {
+                    table.set_flipper(Right, true);
+                }
+                event
+            })
+            .collect();
+        assert_eq!(
+            events,
+            [
+                TableEvent::Shot(Shot::LaunchRamp),
+                TableEvent::Lane(Lane::Return(Right))
+            ]
+        );
+        advance(&mut table, 120);
+        assert!((table.position().0 - 259.4).abs() < 1.);
+    }
+}
+
+#[test]
 fn the_raised_return_passes_outside_the_shooter_then_feeds_the_right_arm() {
     let mut table = ride(56);
     assert!((0..100).any(|_| {
