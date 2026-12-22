@@ -71,7 +71,7 @@ pub fn App() -> impl IntoElement {
                 .child(dynamic(move || {
                     let (w, h) = area.get();
                     match records.section.get() {
-                        Some(page) => menu::panel(session, page, w < 650. || h < 550.),
+                        Some(page) => menu::panel(session, page, (w, h)),
                         None => layout::game(session, (w, h), handheld),
                     }
                 })),

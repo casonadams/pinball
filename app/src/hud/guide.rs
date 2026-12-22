@@ -7,7 +7,13 @@ use pinball_core::{
 };
 
 use super::{live_tilt, number};
-use crate::{Session, feedback::Notice, play::Play, records::key_name, theme::*};
+use crate::{
+    Session,
+    feedback::{Motion, Notice, ReturnCue},
+    play::Play,
+    records::key_name,
+    theme::*,
+};
 
 const VIOLET: u32 = 0xd9adff;
 const GOLD: u32 = 0xffd67b;
@@ -67,6 +73,9 @@ pub(crate) fn charging(session: Session) -> View {
 }
 
 fn catch_hint(side: Side, s: Status) -> &'static str {
+    if s.gravity_well {
+        return "Flip on blue for the well. Catch right.";
+    }
     if let Some(hint) = bank_hint(side, s) {
         return hint;
     }
@@ -74,20 +83,41 @@ fn catch_hint(side: Side, s: Status) -> &'static str {
         s.mission,
         MissionStatus::Choose | MissionStatus::Complete { .. }
     );
-    if side == Side::Left && (s.bonus_lane_lit || s.fuel_seconds < 12 || next_mission) {
+    match side {
+        Side::Left => left_shot(s, next_mission),
+        Side::Right => right_shot(s, next_mission),
+    }
+}
+
+fn left_shot(s: Status, next_mission: bool) -> &'static str {
+    if s.bonus_lane_lit || s.fuel_seconds < 12 || next_mission || s.guides_shot(Shot::Orbit) {
         "Purple tip, then hold right to refuel."
-    } else if side == Side::Right
-        && (next_mission || s.fuel_seconds == 0 || s.guides_shot(Shot::Hyperspace))
-    {
+    } else if s.guides_shot(Shot::LaunchRamp) {
+        "Release, then flip on blue for the ramp."
+    } else if s.guides_shot(Shot::YellowWormhole) {
+        "Flip on yellow near the hinge for pocket 1."
+    } else if s.guides_shot(Shot::GreenWormhole) {
+        "Flip just past yellow for pocket 3."
+    } else if s.guides_shot(Shot::RedWormhole) {
+        "Purple tip, then hold right for pocket 2."
+    } else {
+        "Release, then flip at the purple tip for Hyper."
+    }
+}
+
+fn right_shot(s: Status, next_mission: bool) -> &'static str {
+    if next_mission || s.fuel_seconds == 0 || s.guides_shot(Shot::Hyperspace) {
         "Green tip, then hold left on Orbit."
     } else if s.guides_shot(Shot::LaunchRamp) {
         "Release, then flip on blue for the ramp."
-    } else if side == Side::Right && s.guides_shot(Shot::Orbit) {
+    } else if s.guides_shot(Shot::Orbit) {
         "Release, then flip at the green tip for Orbit."
-    } else if side == Side::Left && s.guides_shot(Shot::YellowWormhole) {
-        "Flip just before blue for pocket 1."
-    } else if side == Side::Left {
-        "Release, then flip at the purple tip for Hyper."
+    } else if s.guides_shot(Shot::RedWormhole) {
+        "Flip on red near the hinge for pocket 2."
+    } else if s.guides_shot(Shot::GreenWormhole) {
+        "Flip just before the green tip for pocket 3."
+    } else if s.guides_shot(Shot::YellowWormhole) {
+        "Green tip, then hold left for pocket 1."
     } else if s.combo.includes(Shot::Orbit) && !s.combo.includes(Shot::LaunchRamp) {
         "Release, then flip on blue for the ramp."
     } else {
@@ -125,6 +155,21 @@ fn bank_return(target: GateTarget) -> &'static str {
     }
 }
 
+fn return_hint(cue: ReturnCue) -> (&'static str, &'static str) {
+    match cue {
+        ReturnCue::Bank(bank) => ("BANK SHOT", bank_return(bank)),
+        ReturnCue::Pocket(exit) => (
+            "WORMHOLE",
+            match exit {
+                Shot::YellowWormhole => "Pocket 1 exit · Hold left to catch.",
+                Shot::RedWormhole => "Pocket 2 exit · Hold right to catch.",
+                Shot::GreenWormhole => "Pocket 3 exit · Hold left to catch.",
+                _ => "Watch the lit exit for the return.",
+            },
+        ),
+    }
+}
+
 fn ramp_hint(table: Table) -> (&'static str, &'static str) {
     let gate = table.upcoming_gate();
     if let Some(gate) = gate.filter(|gate| gate.open) {
@@ -145,6 +190,13 @@ fn ramp_hint(table: Table) -> (&'static str, &'static str) {
 }
 
 fn track_hint(table: Table, shot: Shot) -> (&'static str, &'static str) {
+    if table.rolling_back() {
+        return if shot == Shot::Orbit {
+            ("ROLLBACK", "Short shot · Hold left to catch.")
+        } else {
+            ("ROLLBACK", "Short shot · Hold right to catch.")
+        };
+    }
     let s = table.status();
     match shot {
         Shot::Hyperspace if table.upcoming_gate().is_some() => {
@@ -183,8 +235,8 @@ fn guide_card(session: Session) -> (&'static str, &'static str) {
         };
         return (title, catch_hint(side, s));
     }
-    if let Some((bank, _)) = play.motion.get().bank_return {
-        return ("BANK SHOT", bank_return(bank));
+    if let Some((cue, _)) = play.motion.get().return_cue {
+        return return_hint(cue);
     }
     match table.active_shot() {
         Some(shot @ (Shot::LaunchRamp | Shot::Hyperspace | Shot::Orbit)) => track_hint(table, shot),
@@ -283,19 +335,10 @@ pub(crate) fn active(session: Session) -> View {
         )
 }
 
-pub(super) fn message(session: Session, compact: bool) -> Option<String> {
-    let s = session.status.get();
-    if !matches!(s.ball, BallStatus::Live(_)) || s.tilted || s.nudges >= 2 {
-        return None;
-    }
-    let motion = session.play.motion.get();
-    let table = session.play.table.get();
+fn live_return(table: Table, motion: Motion) -> Option<String> {
     // Gate decisions last less than a second. Keep them visible while
     // the award is also lit on the apron.
-    if compact
-        && let Some(shot @ (Shot::Orbit | Shot::LaunchRamp | Shot::Hyperspace)) =
-            table.active_shot()
-    {
+    if let Some(shot @ (Shot::Orbit | Shot::LaunchRamp | Shot::Hyperspace)) = table.active_shot() {
         return Some(match (shot, motion.notice) {
             (Shot::LaunchRamp, Some(Notice::Promoted(rank))) => {
                 format!("Promoted to {} · Hold right to catch.", rank.name())
@@ -305,6 +348,22 @@ pub(super) fn message(session: Session, compact: bool) -> Option<String> {
             }
             _ => track_hint(table, shot).1.into(),
         });
+    }
+    if let Some((cue @ ReturnCue::Pocket(_), _)) = motion.return_cue {
+        return Some(return_hint(cue).1.into());
+    }
+    None
+}
+
+pub(super) fn message(session: Session, compact: bool) -> Option<String> {
+    let s = session.status.get();
+    if !matches!(s.ball, BallStatus::Live(_)) || s.tilted || s.nudges >= 2 {
+        return None;
+    }
+    let motion = session.play.motion.get();
+    let table = session.play.table.get();
+    if compact && let Some(hint) = live_return(table, motion) {
+        return Some(hint);
     }
     match motion.notice {
         Some(Notice::Promoted(rank)) => return Some(format!("Promoted to {}", rank.name())),
@@ -320,8 +379,8 @@ pub(super) fn message(session: Session, compact: bool) -> Option<String> {
         return None;
     }
     if compact {
-        if let Some((bank, _)) = motion.bank_return {
-            return Some(bank_return(bank).into());
+        if let Some((cue, _)) = motion.return_cue {
+            return Some(return_hint(cue).1.into());
         }
         if let Some(side) = motion.cradle(table) {
             return Some(catch_hint(side, s).into());

@@ -1,14 +1,14 @@
 use std::f32::consts::TAU;
 
 use nsh_core::prelude::*;
-use pinball_core::{Combo, Gate, GateTarget, Nudge, Shot, Table, TableEvent};
+use pinball_core::{Combo, Gate, GateTarget, Nudge, SHOT_PATHS, Shot, Table, TableEvent};
 
 use super::{
     ink::{Ink, Pos, linear, screen},
     rails,
 };
 use crate::{
-    feedback::{Motion, Notice},
+    feedback::{Motion, Notice, ReturnCue},
     hud::number,
     theme::{CYAN, PEACH},
 };
@@ -46,7 +46,12 @@ pub fn highlights(ink: &mut Ink, table: Table, motion: Motion) {
     if let Some(gate) = table.upcoming_gate() {
         diverter(ink, gate);
     }
-    if let Some(award) = motion.notice {
+    if let Some((ReturnCue::Pocket(exit), ticks)) = motion.return_cue {
+        show_exit(ink, exit, Motion::DURATION - ticks);
+    }
+    if table.rolling_back() {
+        readout(ink, "ROLLBACK", PEACH);
+    } else if let Some(award) = motion.notice {
         let (message, color) = announcement(award);
         let left = motion.notice_ticks as f32 / Motion::DURATION as f32;
         ink.add(|p| p.save().global_alpha((left * 6.).min(1.)));
@@ -72,12 +77,37 @@ pub fn highlights(ink: &mut Ink, table: Table, motion: Motion) {
     }
 }
 
+// Highlight the actual exit until the ball is clear of the rim. Keep
+// the number readable even when the entrance is on the opposite side.
+fn show_exit(ink: &mut Ink, exit: Shot, elapsed: u32) {
+    let fade = elapsed as f32 / (Motion::DURATION / 3) as f32;
+    if fade >= 1. {
+        return;
+    }
+    let Some(pocket) = SHOT_PATHS.iter().find(|p| p.shot == exit) else {
+        return;
+    };
+    let (x, y) = screen(pocket.mouth);
+    let (u, v) = screen(pocket.exit);
+    let color = rails::legend(exit).1;
+    let r = pocket.radius + 4. + 9. * fade;
+    ink.add(|p| p.save().global_alpha(1. - fade));
+    ink.ring(((x, y), r), (3.8, rgb(0x05162b)));
+    ink.ring(((x, y), r), (1.9, rgb(color)));
+    ink.local((x, y), (v - y).atan2(u - x) + TAU / 4.);
+    for dy in [4., 9.] {
+        super::fixtures::arrow(ink, (0., -r - dy), color);
+    }
+    ink.restore();
+    ink.restore();
+}
+
 // Run a pair of chevrons toward the rail without shifting the playfield.
 fn nudge(ink: &mut Ink, (direction, ticks): (Nudge, u32), color: u32) {
     let (origin, angle) = match direction {
-        Nudge::Left => ((8. - pinball_core::WING, 255.), TAU / 2.),
-        Nudge::Up => ((150., 12.), -TAU / 4.),
-        Nudge::Right => ((292. + pinball_core::WING, 255.), 0.),
+        Nudge::Left => ((-4., 300.), TAU / 2.),
+        Nudge::Up => ((205., 12.), -TAU / 4.),
+        Nudge::Right => ((414., 300.), 0.),
     };
     let left = ticks as f32 / Motion::NUDGE_TICKS as f32;
     ink.local(origin, angle);
@@ -115,7 +145,7 @@ fn announcement(notice: Notice) -> (String, u32) {
 }
 
 fn readout(ink: &mut Ink, title: &str, color: u32) {
-    ink.local((149., 483.), 0.);
+    ink.local((pinball_core::CENTER_X, 573.), 0.);
     let slit = [
         (-47., -9.),
         (47., -9.),
@@ -144,7 +174,7 @@ fn celebrate(ink: &mut Ink, (age, color): (f32, u32)) {
         let f = (age * 1.5 - (j % 4) as f32 * 0.12).clamp(0., 1.);
         let a = TAU * (0.52 + 0.46 * j as f32 / 15.);
         let r = 25. + f * (42. + (j % 3) as f32 * 10.);
-        let c = (147. + a.cos() * r, 397. + a.sin() * r);
+        let c = (pinball_core::CENTER_X + a.cos() * r, 473. + a.sin() * r);
         let size = (1. - (2. * f - 1.).powi(2)) * 4.;
         if size > 0.1 {
             ink.glow((c, size * 2.6), (color << 8) | 0x88);
@@ -154,14 +184,14 @@ fn celebrate(ink: &mut Ink, (age, color): (f32, u32)) {
 }
 
 fn diverter(ink: &mut Ink, gate: Gate) {
-    let (x, y) = screen(gate.position);
+    let (x, y) = rails::gate_position(gate.position);
     let (color, end) = match (gate.target, gate.open) {
         (GateTarget::Multiplier, false) => (CYAN, (x + 11., y)),
-        (GateTarget::Multiplier, true) => (0x83dcff, (x + 3., y + 10.)),
+        (GateTarget::Multiplier, true) => (0x83dcff, (x + 7., y + 8.)),
         (GateTarget::Refuel, false) => (0xd9adff, (x + 4., y + 10.)),
-        (GateTarget::Refuel, true) => (0x77f6b3, (x - 2., y + 11.)),
-        (GateTarget::Mission, true) => (0xffb25c, (x - 6., y + 9.)),
-        (GateTarget::RightHazard, true) => (0xff637d, (x + 10., y - 5.)),
+        (GateTarget::Refuel, true) => (0x77f6b3, (x + 8., y + 7.)),
+        (GateTarget::Mission, true) => (0xffb25c, (x - 11., y)),
+        (GateTarget::RightHazard, true) => (0xff637d, (x + 7., y - 8.)),
         (_, false) => (0x72dcff, (x + 4., y + 10.)),
     };
     ink.glow(((x, y), 18.), (color << 8) | 0xad);
@@ -178,10 +208,16 @@ fn diverter(ink: &mut Ink, gate: Gate) {
 }
 
 pub fn inserts(ink: &mut Ink, length: f32, right: bool) {
+    let heel = if right {
+        Shot::RedWormhole
+    } else {
+        Shot::YellowWormhole
+    };
     let tip = if right { Shot::Orbit } else { Shot::Hyperspace };
     for (start, end, shot) in [
-        (23.5, 29., Shot::LaunchRamp),
-        (if right { 52. } else { 50.5 }, length - 1., tip),
+        (9., 11.5, heel),
+        (31., 36., Shot::LaunchRamp),
+        (52., length - 4., tip),
     ] {
         let a: Pos = (start, 0.);
         let b = (end, 0.);

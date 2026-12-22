@@ -1,131 +1,267 @@
-//! Start Web Audio in the browser gesture itself. The first shot can be
-//! scheduled while the device is waking up, without an async file decode.
-use std::{cell::RefCell, rc::Rc};
+//! Request playback and resume in the native gesture, before the browser
+//! hands the input off to the game. No sound callback advances the table.
+mod context;
+mod media;
 
-use nsh_core::prelude::{cleanup, effect};
-use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{
-    AudioBuffer, AudioBufferSourceNode, AudioContext, AudioContextState,
-    js_sys::{Promise, Reflect},
-    wasm_bindgen::JsValue,
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
 };
 
-use super::{Audio, Cue, synth::RATE};
-use crate::web;
+use nsh_core::prelude::{cleanup, effect, spawn};
+use tokio::sync::mpsc;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
+use web_sys::{
+    Element, Event,
+    js_sys::{Array, Promise, Reflect},
+    wasm_bindgen::{JsCast, JsValue},
+};
 
-struct Output {
-    context: AudioContext,
-    clips: Vec<(Cue, AudioBuffer)>,
-    pending: Option<AudioBufferSourceNode>,
+use super::{Audio, Cue};
+use crate::web;
+use context::Mixer;
+use media::{Media, Playback};
+
+pub(super) fn can_choose_clips() -> bool {
+    media::apple_mobile()
+        && web_sys::window()
+            .and_then(|w| Reflect::get(&w.navigator(), &"audioSession".into()).ok())
+            .is_some_and(|session| session.is_object())
 }
 
-fn settle(result: Result<Promise, JsValue>) {
-    if let Ok(promise) = result {
-        spawn_local(async move {
-            // A blocked resume can be retried on the next gesture.
-            let _ = JsFuture::from(promise).await;
-        });
-    }
+enum Output {
+    Mix(Mixer),
+    Media(Media),
 }
 
 impl Output {
-    fn wake(slot: &mut Option<Self>) {
-        if slot
-            .as_ref()
-            .is_none_or(|out| out.context.state() == AudioContextState::Closed)
-        {
-            *slot = AudioContext::new().ok().map(|context| Self {
-                context,
-                clips: Vec::new(),
-                pending: None,
-            });
+    fn open(fallback: bool) -> Result<Self, JsValue> {
+        if fallback {
+            return Media::new().map(Self::Media);
         }
-        if let Some(out) = slot
-            && out.context.state() != AudioContextState::Running
-        {
-            settle(out.context.resume());
+        let playback = Playback::request();
+        if playback.is_none() && media::apple_mobile() {
+            return Media::new().map(Self::Media);
         }
+        Mixer::new(playback).map(Self::Mix)
     }
 
-    fn buffer(&mut self, cue: Cue) -> Result<AudioBuffer, JsValue> {
-        if let Some((_, clip)) = self.clips.iter().find(|(kind, _)| *kind == cue) {
-            return Ok(clip.clone());
+    fn play(&mut self, cue: Cue, pitch: f32) -> Result<Option<Promise>, JsValue> {
+        match self {
+            Self::Mix(mixer) => mixer.play(cue, pitch).map(|()| None),
+            Self::Media(media) => media.play(Some(cue), pitch).map(Some),
         }
-        let samples = cue.samples();
-        let clip = self
-            .context
-            .create_buffer(1, samples.len() as u32, RATE as f32)?;
-        clip.copy_to_channel(&samples, 0)?;
-        self.clips.push((cue, clip.clone()));
-        Ok(clip)
-    }
-
-    fn play(&mut self, cue: Cue, pitch: f32) -> Result<(), JsValue> {
-        let source = self.context.create_buffer_source()?;
-        source.set_buffer(Some(&self.buffer(cue)?));
-        source.playback_rate().set_value(pitch);
-        let gain = self.context.create_gain()?;
-        gain.gain().set_value(cue.volume());
-        source.connect_with_audio_node(&gain)?;
-        gain.connect_with_audio_node(&self.context.destination())?;
-        // Keep at most one cue queued during a phone interruption.
-        if self.context.state() == AudioContextState::Running {
-            self.pending = None;
-        } else if let Some(previous) = self.pending.replace(source.clone()) {
-            let _ = web_sys::AudioScheduledSourceNode::stop(&previous);
-        }
-        source.start()
     }
 }
 
-impl Drop for Output {
-    fn drop(&mut self) {
-        settle(self.context.close());
+struct Player {
+    output: Option<Output>,
+    muted: bool,
+    clips: bool,
+    enabling: bool,
+    retry: Rc<Cell<bool>>,
+    blocked: Rc<Cell<bool>>,
+    report: mpsc::UnboundedSender<bool>,
+    // Retire outstanding play/resume notifications when an element is
+    // reused, or when the player mutes or leaves the page.
+    pending: Rc<()>,
+}
+
+impl Player {
+    fn close(&mut self) {
+        self.pending = Rc::new(());
+        if self.blocked.replace(false) {
+            let _ = self.report.send(false);
+        }
+        self.enabling = false;
+        self.output = None;
     }
+
+    fn wake(&mut self) -> Result<Option<Promise>, JsValue> {
+        let failed = self.blocked.get();
+        if !failed && let Some(output) = &self.output {
+            match output {
+                Output::Mix(mixer) if !mixer.closed() => return mixer.wake(),
+                Output::Media(_) => return Ok(None),
+                _ => {}
+            }
+        }
+        let fallback = self.clips
+            || (failed && matches!(self.output, Some(Output::Mix(_))) && media::apple_mobile());
+        self.output = None;
+        let output = self.output.insert(Output::open(fallback)?);
+        match output {
+            Output::Mix(mixer) => mixer.wake(),
+            Output::Media(media) => media.play(None, 1.).map(Some),
+        }
+    }
+
+    fn configure(&mut self, muted: bool, clips: bool) {
+        let enabling = std::mem::replace(&mut self.muted, muted) && !muted;
+        let switched = std::mem::replace(&mut self.clips, clips) != clips;
+        if switched || muted {
+            self.close();
+        }
+        if muted {
+            return;
+        }
+        if (switched || enabling) && self.output.is_none() {
+            let attempt = self.wake();
+            self.observe(attempt);
+        }
+        // A running context can still be inaudible on an iPhone. Let the
+        // player hear the selected output without having to resume play.
+        if switched && let Some(output) = self.output.as_mut() {
+            let attempt = output.play(Cue::Lane, 1.);
+            self.observe(attempt);
+        }
+    }
+
+    fn observe(&mut self, attempt: Result<Option<Promise>, JsValue>) {
+        if matches!(attempt, Ok(None)) && !self.blocked.get() {
+            return;
+        }
+        self.pending = Rc::new(());
+        let pending = Rc::downgrade(&self.pending);
+        let blocked = Rc::clone(&self.blocked);
+        let send = self.report.clone();
+        spawn_local(async move {
+            let failed = match attempt {
+                Ok(Some(promise)) => playback_failed(promise).await,
+                Err(_) => true,
+                Ok(None) => false,
+            };
+            if pending.upgrade().is_some() && (blocked.replace(failed) != failed || failed) {
+                let _ = send.send(failed);
+            }
+        });
+    }
+
+    fn gesture(&mut self, event: Event) {
+        let speaker = on_speaker(&event);
+        // A single tap delivers pointerup, touchend and a synthetic click.
+        // Remember which toggle the player actually pressed. By touchend
+        // the UI may already have changed from Mute to Unmute.
+        let kind = event.type_();
+        if matches!(kind.as_str(), "pointerdown" | "touchstart" | "keydown") {
+            self.enabling = speaker && (self.muted || self.blocked.get());
+            if speaker {
+                self.retry.set(!self.muted && self.blocked.get());
+            }
+        }
+        if speaker {
+            if !self.enabling || matches!(kind.as_str(), "pointerdown" | "touchstart") {
+                return;
+            }
+        } else if self.muted {
+            return;
+        }
+        let attempt = self.wake();
+        // Some devices only allow activation at the end of a touch.
+        // Give the release its chance before reporting a blocked attempt.
+        if attempt.is_err() && matches!(event.type_().as_str(), "pointerdown" | "touchstart") {
+            return;
+        }
+        self.observe(attempt);
+    }
+}
+
+// A denied AudioContext.resume() can stay pending forever. Allow another
+// gesture to retry through media without waiting on an abandoned promise.
+async fn playback_failed(attempt: Promise) -> bool {
+    let Some(window) = web_sys::window() else {
+        return true;
+    };
+    let mut timer = None;
+    let timeout = Promise::new(&mut |_, reject| {
+        timer = window
+            .set_timeout_with_callback_and_timeout_and_arguments_0(&reject, 1_500)
+            .ok();
+    });
+    let race = Promise::race(&Array::of2(&attempt, &timeout));
+    let failed = JsFuture::from(race).await.is_err();
+    if let Some(id) = timer {
+        window.clear_timeout_with_handle(id);
+    }
+    failed
+}
+
+fn on_speaker(event: &Event) -> bool {
+    event
+        .target()
+        .and_then(|t| t.dyn_into::<Element>().ok())
+        .is_some_and(|el| {
+            el.closest("[data-testid=sound-toggle]")
+                .ok()
+                .flatten()
+                .is_some()
+        })
+}
+
+fn listen(output: &Rc<RefCell<Player>>) {
+    let input = Rc::clone(output);
+    web::listen(
+        &[
+            "pointerdown",
+            "touchstart",
+            "pointerup",
+            "touchend",
+            "keydown",
+            "click",
+        ],
+        move |event| input.borrow_mut().gesture(event),
+    );
+    let visible = Rc::clone(output);
+    web::listen(&["pagehide", "visibilitychange"], move |event| {
+        if event.type_() == "pagehide"
+            || web_sys::window()
+                .and_then(|w| w.document())
+                .is_some_and(|doc| doc.hidden())
+        {
+            visible.borrow_mut().close();
+        }
+    });
+    let close = Rc::clone(output);
+    cleanup(move || close.borrow_mut().close());
 }
 
 pub(super) fn player(audio: Audio) -> impl Fn(Cue, f32) {
     let supported = web_sys::window()
         .and_then(|window| Reflect::get(&window, &"AudioContext".into()).ok())
-        .is_some_and(|ctor| ctor.is_function());
+        .is_some_and(|ctor| ctor.is_function())
+        || media::apple_mobile();
     audio.unavailable.set(!supported);
-    let output = Rc::new(RefCell::new(None::<Output>));
-    let active = Rc::clone(&output);
-    let muted = Rc::new(std::cell::Cell::new(audio.muted()));
-    let silent = Rc::clone(&muted);
-    effect(move || {
-        let was_muted = silent.replace(audio.muted());
-        if silent.get() {
-            active.borrow_mut().take();
-        } else if was_muted && supported {
-            Output::wake(&mut active.borrow_mut());
+
+    let (report, mut results) = mpsc::unbounded_channel();
+    let output = Rc::new(RefCell::new(Player {
+        output: None,
+        muted: audio.muted(),
+        clips: false,
+        enabling: false,
+        retry: audio.retry.with(|retry| Rc::clone(retry)),
+        blocked: Rc::new(Cell::new(false)),
+        report,
+        pending: Rc::new(()),
+    }));
+    spawn(async move {
+        while let Some(blocked) = results.recv().await {
+            audio.blocked.set(blocked);
         }
     });
     if supported {
-        let gesture = Rc::clone(&output);
-        web::listen(
-            &[
-                "pointerdown",
-                "touchstart",
-                "pointerup",
-                "touchend",
-                "keydown",
-                "click",
-            ],
-            move |_| {
-                if !muted.get() {
-                    Output::wake(&mut gesture.borrow_mut());
-                }
-            },
-        );
+        let active = Rc::clone(&output);
+        effect(move || {
+            active
+                .borrow_mut()
+                .configure(audio.muted(), audio.clips.get())
+        });
+        listen(&output);
     }
-    let close = Rc::clone(&output);
-    cleanup(move || {
-        close.borrow_mut().take();
-    });
     move |cue, pitch| {
-        if let Some(out) = output.borrow_mut().as_mut() {
-            let _ = out.play(cue, pitch);
+        let mut player = output.borrow_mut();
+        if let Some(out) = player.output.as_mut() {
+            let attempt = out.play(cue, pitch);
+            player.observe(attempt);
         }
     }
 }

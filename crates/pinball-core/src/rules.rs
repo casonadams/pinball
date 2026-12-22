@@ -193,13 +193,12 @@ impl Status {
         }) {
             return Some(GateTarget::Multiplier);
         }
-        // Send Orbit through the upper lanes for the last medal. Once
-        // the way is clear, the orange exit reaches the pink targets.
-        self.target_down(Target {
-            bank: Medal,
-            spot: Bottom,
-        })
-        .then_some(GateTarget::Mission)
+        // The orange exit banks across the medals. Once those slots
+        // are open, the ordinary upper Orbit feeds the boosters.
+        [Top, Middle, Bottom]
+            .into_iter()
+            .any(|spot| !self.target_down(Target { bank: Medal, spot }))
+            .then_some(GateTarget::Mission)
     }
 
     /// A route into the current objective. The physical contacts still

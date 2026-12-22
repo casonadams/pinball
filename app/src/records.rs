@@ -84,6 +84,7 @@ impl Saved {
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Section {
     Guide,
+    Shots,
     Scores,
     Keys,
 }

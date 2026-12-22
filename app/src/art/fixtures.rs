@@ -282,7 +282,11 @@ fn guide_rail(ink: &mut Ink, f: &Fixture) {
 fn sling(ink: &mut Ink, f: &Fixture, guide: bool) {
     let a = screen(f.start);
     let b = screen(f.end);
-    let sign = if a.0 < 150. { 1. } else { -1. };
+    let sign = if a.0 < pinball_core::CENTER_X {
+        1.
+    } else {
+        -1.
+    };
     let c = screen(SLING_BACKS[usize::from(sign < 0.)]);
     let color = if guide { 0xffde67 } else { 0xff6589 };
     ink.glow((b, 24.), 0xff3e6838);

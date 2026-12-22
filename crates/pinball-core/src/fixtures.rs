@@ -80,152 +80,164 @@ pub struct Fixture {
     pub radius: f32,
 }
 
-pub const SLING_BACKS: [(f32, f32); 2] = [(51.0, 369.0), (224.0, 369.0)];
+pub const SLING_BACKS: [(f32, f32); 2] = [(53.0, 438.0), (331.0, 438.0)];
+const DIVIDERS: [(f32, f32); 2] = [(26.0, 453.0), (358.0, 453.0)];
+const SLINGS: [[(f32, f32); 2]; 2] = [
+    [(58.0, 390.0), (88.0, 445.0)],
+    [(326.0, 390.0), (296.0, 445.0)],
+];
 
-const DIVIDERS: [(f32, f32); 2] = [(27., 379.), (248., 379.)];
+const BENDS: [(f32, f32); 2] = [(93., 483.), (291., 483.)];
 
 const fn inlane(side: usize) -> Fixture {
-    let ends = [DIVIDERS[side], FLIPPER_PIVOTS[side]];
+    let ends = [BENDS[side], FLIPPER_PIVOTS[side]];
     segment(FixtureKind::Guide, ends, FLIPPER_RADIUS)
 }
 
 pub const FIXTURES: &[Fixture] = &[
-    bumper((233.0, 90.0)),
-    bumper((172.0, 62.0)),
-    bumper((192.0, 111.0)),
-    segment(FixtureKind::Satellite, [(116.0, 103.0); 2], 13.0),
-    segment(FixtureKind::LaunchBumper, [(230.0, 222.0); 2], 10.0),
+    bumper((275.0, 90.0)),
+    bumper((214.0, 62.0)),
+    bumper((234.0, 111.0)),
+    segment(FixtureKind::Satellite, [(158.0, 103.0); 2], 13.0),
+    segment(FixtureKind::LaunchBumper, [(280.0, 169.0); 2], 11.0),
+    segment(FixtureKind::Slingshot, SLINGS[0], 6.0),
+    segment(FixtureKind::Slingshot, SLINGS[1], 6.0),
     target(
         TargetBank::LeftHazard,
         Spot::Top,
-        [(27.0, 76.0), (31.0, 83.0)],
+        [(32.0, 75.0), (37.0, 84.0)],
     ),
     target(
         TargetBank::LeftHazard,
         Spot::Middle,
-        [(32.0, 96.0), (36.0, 103.0)],
+        [(35.0, 97.0), (40.0, 106.0)],
     ),
     target(
         TargetBank::LeftHazard,
         Spot::Bottom,
-        [(37.0, 116.0), (41.0, 123.0)],
+        [(38.0, 119.0), (43.0, 128.0)],
     ),
     target(
         TargetBank::RightHazard,
         Spot::Top,
-        [(270.0, 67.0), (275.0, 74.0)],
+        [(346.0, 68.0), (351.0, 77.0)],
     ),
     target(
         TargetBank::RightHazard,
         Spot::Middle,
-        [(271.0, 88.0), (276.0, 95.0)],
+        [(348.0, 90.0), (353.0, 99.0)],
     ),
     target(
         TargetBank::RightHazard,
         Spot::Bottom,
-        [(272.0, 109.0), (277.0, 116.0)],
-    ),
-    segment(FixtureKind::Slingshot, [(55.0, 325.0), (80.0, 370.0)], 6.0),
-    segment(
-        FixtureKind::Slingshot,
-        [(220.0, 325.0), (201.0, 370.0)],
-        6.0,
+        [(350.0, 112.0), (355.0, 121.0)],
     ),
     target(
         TargetBank::Mission,
         Spot::Top,
-        [(79.0, 196.0), (87.0, 208.0)],
+        [(74.0, 174.0), (82.0, 186.0)],
     ),
     target(
         TargetBank::Mission,
         Spot::Middle,
-        [(88.0, 217.0), (96.0, 229.0)],
+        [(82.0, 198.0), (90.0, 210.0)],
     ),
     target(
         TargetBank::Mission,
         Spot::Bottom,
-        [(93.0, 239.0), (97.0, 251.0)],
+        [(90.0, 222.0), (98.0, 234.0)],
     ),
-    target(TargetBank::Fuel, Spot::Top, [(140.0, 25.0), (152.0, 25.0)]),
+    target(TargetBank::Fuel, Spot::Top, [(182.0, 25.0), (194.0, 25.0)]),
     target(
         TargetBank::Fuel,
         Spot::Middle,
-        [(176.0, 25.0), (188.0, 25.0)],
+        [(218.0, 25.0), (230.0, 25.0)],
     ),
     target(
         TargetBank::Fuel,
         Spot::Bottom,
-        [(212.0, 25.0), (224.0, 25.0)],
+        [(254.0, 25.0), (266.0, 25.0)],
     ),
     target(
         TargetBank::Booster,
         Spot::Top,
-        [(218.0, 247.0), (221.0, 255.0)],
+        [(300.0, 173.0), (308.0, 161.0)],
     ),
     target(
         TargetBank::Booster,
         Spot::Middle,
-        [(222.0, 267.0), (225.0, 275.0)],
+        [(308.0, 197.0), (316.0, 185.0)],
     ),
     target(
         TargetBank::Booster,
         Spot::Bottom,
-        [(226.0, 287.0), (229.0, 295.0)],
+        [(316.0, 221.0), (324.0, 209.0)],
     ),
     target(
         TargetBank::Medal,
         Spot::Top,
-        [(114.0, 193.0), (124.0, 189.0)],
+        [(159.0, 185.0), (169.0, 181.0)],
     ),
     target(
         TargetBank::Medal,
         Spot::Middle,
-        [(133.0, 184.0), (143.0, 180.0)],
+        [(180.0, 176.0), (190.0, 172.0)],
     ),
     target(
         TargetBank::Medal,
         Spot::Bottom,
-        [(152.0, 175.0), (162.0, 171.0)],
+        [(201.0, 167.0), (211.0, 163.0)],
     ),
     target(
         TargetBank::Multiplier,
         Spot::Top,
-        [(59.0, 89.0), (67.0, 86.0)],
+        [(101.0, 89.0), (109.0, 86.0)],
     ),
     target(
         TargetBank::Multiplier,
         Spot::Middle,
-        [(75.0, 83.0), (83.0, 80.0)],
+        [(117.0, 83.0), (125.0, 80.0)],
     ),
     target(
         TargetBank::Multiplier,
         Spot::Bottom,
-        [(91.0, 77.0), (99.0, 74.0)],
+        [(133.0, 77.0), (141.0, 74.0)],
     ),
     target(
         TargetBank::Destination,
         Spot::Top,
-        [(118.0, 244.0), (124.0, 249.0)],
+        [(119.0, 158.0), (126.0, 164.0)],
     ),
     target(
         TargetBank::Destination,
         Spot::Middle,
-        [(125.0, 258.0), (131.0, 263.0)],
+        [(127.0, 177.0), (134.0, 183.0)],
     ),
     target(
         TargetBank::Destination,
         Spot::Bottom,
-        [(132.0, 272.0), (138.0, 277.0)],
+        [(135.0, 196.0), (142.0, 202.0)],
     ),
     // The back of each sling and the divider form a rolling feed.
-    segment(FixtureKind::Guide, [(55.0, 325.0), SLING_BACKS[0]], 2.0),
-    segment(FixtureKind::Guide, [SLING_BACKS[0], (80.0, 370.0)], 2.0),
-    segment(FixtureKind::Guide, [(220.0, 325.0), SLING_BACKS[1]], 2.0),
-    segment(FixtureKind::Guide, [SLING_BACKS[1], (201.0, 370.0)], 2.0),
-    segment(FixtureKind::Guide, [(23.0, 323.0), DIVIDERS[0]], 4.0),
-    segment(FixtureKind::Guide, [(252.0, 323.0), DIVIDERS[1]], 4.0),
+    segment(FixtureKind::Guide, [SLINGS[0][0], SLING_BACKS[0]], 2.0),
+    segment(FixtureKind::Guide, [SLING_BACKS[0], SLINGS[0][1]], 2.0),
+    segment(FixtureKind::Guide, [SLINGS[1][0], SLING_BACKS[1]], 2.0),
+    segment(FixtureKind::Guide, [SLING_BACKS[1], SLINGS[1][1]], 2.0),
+    segment(FixtureKind::Guide, [(23.0, 388.0), DIVIDERS[0]], 4.0),
+    segment(FixtureKind::Guide, [(361.0, 388.0), DIVIDERS[1]], 4.0),
+    segment(FixtureKind::Guide, [DIVIDERS[0], BENDS[0]], FLIPPER_RADIUS),
+    segment(FixtureKind::Guide, [DIVIDERS[1], BENDS[1]], FLIPPER_RADIUS),
     inlane(0),
     inlane(1),
+    // Keep the ball in the outlane until it passes the kickback switch.
+    segment(FixtureKind::Guide, [(21., 453.), (21., 530.)], 3.),
+    segment(FixtureKind::Guide, [(363., 453.), (363., 530.)], 3.),
+    // The underside of each deflector turns a lit kickback across the bed.
+    // The upper edge sheds descending balls towards the inlane.
+    segment(FixtureKind::Guide, [(0., 312.), (17., 296.)], 3.),
+    segment(FixtureKind::Guide, [(384., 312.), (367., 296.)], 3.),
+    segment(FixtureKind::Guide, [(0., 271.), (17., 296.)], 3.),
+    segment(FixtureKind::Guide, [(384., 271.), (367., 296.)], 3.),
 ];
 
 const fn target(bank: TargetBank, spot: Spot, ends: [(f32, f32); 2]) -> Fixture {
@@ -258,10 +270,12 @@ impl FixtureKind {
         }
     }
 
-    pub(crate) fn kick(self) -> f32 {
+    pub(crate) fn kick(self, along: f32) -> f32 {
         match self {
             Self::Bumper | Self::Satellite | Self::LaunchBumper => 230.0,
-            Self::Slingshot => 145.0,
+            // The kicker is near the top of the rubber. A hit nearer
+            // the lower post loses leverage and breaks cross-field loops.
+            Self::Slingshot => 145.0 * (1.0 - 0.55 * along * along),
             Self::Target(_) | Self::Guide => 0.0,
         }
     }

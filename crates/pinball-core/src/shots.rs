@@ -45,40 +45,19 @@ pub struct ShotPath {
     hold: f32,
 }
 
-impl ShotPath {
-    fn accepts(&self, (x, y): (f32, f32), (dx, dy): (f32, f32)) -> bool {
-        let offset = (x - self.mouth.0, y - self.mouth.1);
-        if offset.0.powi(2) + offset.1.powi(2) > self.radius.powi(2) {
-            return false;
-        }
-        if self.deck.is_empty() {
-            return true;
-        }
-        // A scoop takes a slow roll. To climb a track the ball must still
-        // be approaching the lip from below with enough forward speed.
-        // Orbit and Hyperspace take cross-table shots. The ramp faces down.
-        let slope = if self.shot == Shot::LaunchRamp {
-            0.35
-        } else {
-            1.0
-        };
-        dy < -350.0
-            && offset.1 >= 0.0
-            && offset.0 * dx + offset.1 * dy < 0.0
-            && dx.abs() <= -dy * slope
-    }
-}
+mod tracks;
+pub(crate) use tracks::{Transit, Travel};
 
-pub(crate) const GRAVITY_WELL_MOUTH: (f32, f32) = (154.0, 340.0);
+pub(crate) const GRAVITY_WELL_MOUTH: (f32, f32) = (192.0, 359.0);
 
-pub(crate) const RETURN: (f32, f32) = (237.0, 345.0);
-pub(crate) const RETURN_VELOCITY: (f32, f32) = (-50.0, 155.0);
+pub(crate) const RETURN: (f32, f32) = (343.0, 420.0);
+pub(crate) const RETURN_VELOCITY: (f32, f32) = (-15.0, 155.0);
 
 /// Flipper-operated gates. A raised left arm opens the ramp exit and the
 /// right arm sets the direction of its diverter at the instant of release.
-pub const ORBIT_GATE: (f32, f32) = (57.0, 34.0);
-pub const HYPER_GATE: (f32, f32) = (56.0, 236.0);
-pub const RAMP_GATE: (f32, f32) = (254.0, 151.0);
+pub const ORBIT_GATE: (f32, f32) = (99.0, 31.0);
+pub const HYPER_GATE: (f32, f32) = (40.0, 239.0);
+pub const RAMP_GATE: (f32, f32) = (310.0, 142.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GateTarget {
@@ -99,12 +78,12 @@ impl GateTarget {
 
     fn velocity(self) -> (f32, f32) {
         match self {
-            Self::Multiplier => (140.0, 155.0),
-            Self::Refuel => (-25.0, 160.0),
-            // Bank off the bumper toward the selectors. Once the front
-            // drops are down, this angle also reaches the back row.
-            Self::Mission => (-262.0, 412.0),
-            Self::RightHazard => (375.0, -165.0),
+            Self::Multiplier => (401.0, 473.0),
+            Self::Refuel => (365.0, 326.0),
+            // Bank off the medal targets towards the selectors. Dropping
+            // them for Science opens a path through the rest of the bank.
+            Self::Mission => (-409.0, 5.0),
+            Self::RightHazard => (345.0, -409.0),
         }
     }
 }
@@ -137,33 +116,35 @@ impl Shot {
 
 const LAUNCH_RAMP: ShotPath = ShotPath {
     shot: Shot::LaunchRamp,
-    mouth: (crate::CENTER_X, 291.0),
-    radius: 15.25,
+    mouth: (crate::CENTER_X, 292.0),
+    radius: 15.0,
     deck: &[
-        (147.0, 265.0),
-        (141.0, 242.0),
-        (139.0, 223.0),
-        (140.0, 205.0),
-        (149.0, 172.0),
-        (158.0, 149.0),
-        (171.0, 129.0),
-        (181.0, 118.0),
-        (192.0, 111.0),
-        (204.0, 110.0),
-        (217.0, 114.0),
-        (231.0, 123.0),
-        (244.0, 135.0),
+        (186., 262.),
+        (184., 240.),
+        (185., 219.),
+        (189., 199.),
+        (196., 178.),
+        (205., 155.),
+        (218., 131.),
+        (234., 111.),
+        (249., 102.),
+        (262., 103.),
+        (280., 110.),
+        (297., 123.),
         RAMP_GATE,
-        (265.0, 156.0),
-        (286.0, 157.0),
-        (297.0, 162.0),
-        (305.0, 171.0),
-        (310.0, 187.0),
-        (310.0, 233.0),
-        (308.0, 251.0),
-        (302.0, 265.0),
-        (290.0, 281.0),
-        (262.0, 309.0),
+        (326., 169.),
+        (344., 185.),
+        (365., 194.),
+        (393., 198.),
+        (410., 204.),
+        (418., 214.),
+        (421., 235.),
+        (421., 302.),
+        (418., 329.),
+        (408., 351.),
+        (394., 368.),
+        (372., 387.),
+        (354., 402.),
         RETURN,
     ],
     exit: RETURN,
@@ -173,57 +154,66 @@ const LAUNCH_RAMP: ShotPath = ShotPath {
 
 const HYPERSPACE: ShotPath = ShotPath {
     shot: Shot::Hyperspace,
-    mouth: (205.0, 312.0),
-    radius: 9.0,
+    mouth: (308., 272.),
+    radius: 14.0,
     deck: &[
-        (202.0, 258.0),
-        (199.0, 233.0),
-        (193.0, 210.0),
-        (181.0, 189.0),
-        (165.0, 174.0),
-        (146.0, 163.0),
-        (128.0, 158.0),
-        (110.0, 158.0),
-        (91.0, 163.0),
-        (76.0, 171.0),
-        (66.0, 183.0),
-        (58.0, 200.0),
-        (55.0, 219.0),
+        (320., 247.),
+        (325., 227.),
+        (324., 203.),
+        (316., 181.),
+        (300., 162.),
+        (275., 148.),
+        (242., 139.),
+        (208., 137.),
+        (176., 139.),
+        (142., 142.),
+        (111., 148.),
+        (87., 158.),
+        (64., 171.),
+        (44., 180.),
+        (32., 190.),
+        (28., 202.),
+        (31., 220.),
         HYPER_GATE,
-        (62.0, 255.0),
-        (63.0, 267.0),
-        (60.0, 282.0),
-        (50.0, 303.0),
-        (39.0, 343.0),
+        (44., 258.),
+        (45., 275.),
+        (42., 293.),
+        (38., 314.),
+        (36., 339.),
+        (36., 380.),
+        (41., 420.),
     ],
-    exit: (39.0, 343.0),
-    velocity: (52.0, 155.0),
+    exit: (41., 420.),
+    velocity: (15.0, 155.0),
     hold: 0.0,
 };
 
-// The outer track empties above the first re-entry rollover. The ball
-// must actually cross it, so a nudge can still change the outcome.
 const ORBIT: ShotPath = ShotPath {
     shot: Shot::Orbit,
-    mouth: (24.0, 220.0),
-    radius: 12.0,
+    mouth: (76., 272.),
+    radius: 14.0,
     deck: &[
-        (2.0, 191.0),
-        (-7.0, 171.0),
-        (-9.0, 148.0),
-        (-9.0, 97.0),
-        (-6.0, 77.0),
-        (1.0, 62.0),
-        (14.0, 48.0),
-        (32.0, 39.0),
+        (57., 250.),
+        (32., 231.),
+        (16., 212.),
+        (7., 188.),
+        (5., 166.),
+        (5., 96.),
+        (8., 75.),
+        (16., 58.),
+        (30., 44.),
+        (50., 34.),
+        // Keep a downhill grade through the gate. A ball that barely
+        // crosses the crest can otherwise stop on the horizontal run.
+        (75., 30.75),
         ORBIT_GATE,
-        (79.0, 32.0),
-        (104.0, 33.0),
-        (119.0, 35.0),
-        (134.0, 40.0),
+        (124., 32.),
+        (145., 33.),
+        (160., 35.),
+        (176., 40.),
     ],
-    exit: (134.0, 40.0),
-    velocity: (80.0, 256.0),
+    exit: (176., 40.),
+    velocity: (319., 372.),
     hold: 0.0,
 };
 
@@ -232,37 +222,40 @@ pub const SHOT_PATHS: [ShotPath; 8] = [
     HYPERSPACE,
     ShotPath {
         shot: Shot::BlackHole,
-        mouth: (59.0, 151.0),
+        mouth: (55.0, 149.0),
         radius: 12.0,
         deck: &[],
-        exit: (66.0, 173.0),
+        exit: (76.0, 145.0),
         velocity: (215.0, 112.0),
         hold: 0.32,
     },
     ShotPath {
         shot: Shot::YellowWormhole,
-        mouth: (99.0, 294.0),
+        mouth: (80.0, 318.75),
         radius: 11.0,
         deck: &[],
-        exit: (217.0, 277.0),
-        velocity: (-108.0, 190.0),
+        exit: (92.0, 339.0),
+        // Both kickers fire at about 219 units/s. Aim 1 down the left
+        // guide and 2 onto the right face. Mirrored feeds let a late
+        // flip send the ball back and forth between the two pockets.
+        velocity: (77.0, 205.0),
         hold: 0.21,
     },
     ShotPath {
         shot: Shot::RedWormhole,
-        mouth: (239.0, 256.0),
+        mouth: (304.0, 318.75),
         radius: 11.0,
         deck: &[],
-        exit: (128.0, 314.0),
-        velocity: (112.0, 160.0),
+        exit: (292.0, 339.0),
+        velocity: (-108.0, 190.0),
         hold: 0.21,
     },
     ShotPath {
         shot: Shot::GreenWormhole,
-        mouth: (33.0, 278.0),
+        mouth: (54.0, 208.0),
         radius: 11.0,
         deck: &[],
-        exit: (88.0, 307.0),
+        exit: (66.0, 224.0),
         velocity: (120.0, 138.0),
         hold: 0.21,
     },
@@ -271,109 +264,9 @@ pub const SHOT_PATHS: [ShotPath; 8] = [
         mouth: GRAVITY_WELL_MOUTH,
         radius: 13.0,
         deck: &[],
-        exit: (155.0, 315.0),
-        velocity: (150.0, -480.0),
+        exit: (192.0, 336.0),
+        velocity: (160.0, -290.0),
         hold: 0.32,
     },
     ORBIT,
 ];
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Transit {
-    index: usize,
-    exit_index: usize,
-    waypoint: usize,
-    wait: f32,
-    ramp_armed: bool,
-}
-
-impl Transit {
-    pub(crate) fn enter(
-        position: (f32, f32),
-        velocity: (f32, f32),
-        gravity_well: bool,
-    ) -> Option<Self> {
-        SHOT_PATHS
-            .iter()
-            .position(|path| {
-                (path.shot != Shot::GravityWell || gravity_well) && path.accepts(position, velocity)
-            })
-            .map(|index| Self {
-                index,
-                exit_index: index,
-                waypoint: 0,
-                wait: SHOT_PATHS[index].hold,
-                ramp_armed: false,
-            })
-    }
-
-    pub(crate) fn path(self) -> &'static ShotPath {
-        &SHOT_PATHS[self.index]
-    }
-
-    pub(crate) fn redirect_to(&mut self, destination: Shot) {
-        self.exit_index = SHOT_PATHS
-            .iter()
-            .position(|path| path.shot == destination)
-            .expect("wormhole destination must have a shot path");
-    }
-
-    fn gate(self, raised: [bool; 2]) -> Option<Gate> {
-        let shot = self.path().shot;
-        if shot == Shot::LaunchRamp && !self.ramp_armed {
-            return None;
-        }
-        shot.gate(raised)
-    }
-
-    pub(super) fn upcoming_gate(self, raised: [bool; 2]) -> Option<Gate> {
-        let path = self.path();
-        let gate = self.gate(raised)?;
-        path.deck[self.waypoint.saturating_sub(1)..]
-            .contains(&gate.position)
-            .then_some(gate)
-    }
-
-    pub(super) fn step(&mut self, position: &mut (f32, f32), sweep: Sweep) -> Option<(f32, f32)> {
-        let path = self.path();
-        // A flipper held through the shot must not reroute its own return.
-        // Hold left during the ride to open the ramp's side exit.
-        let raised = sweep.raised();
-        self.ramp_armed |= !raised[Side::Left.index()];
-        // A waypoint is snapped exactly when reached. Dropping off the
-        // rail here sends the ball through actual target contacts below.
-        if let Some(gate) = self.gate(raised)
-            && *position == gate.position
-            && gate.open
-        {
-            return Some(gate.target.velocity());
-        }
-        // Move through the mouth at track speed. Snapping to its center
-        // on the contact tick can skip a whole ball diameter.
-        let target = if self.waypoint == 0 {
-            Some(path.mouth)
-        } else {
-            path.deck.get(self.waypoint - 1).copied()
-        };
-        if let Some((x, y)) = target {
-            let (dx, dy) = (x - position.0, y - position.1);
-            let distance = crate::distance(dx, dy);
-            let speed = if path.deck.is_empty() { 480.0 } else { 520.0 };
-            let travel = speed * crate::STEP;
-            if distance <= travel {
-                *position = (x, y);
-                self.waypoint += 1;
-            } else {
-                position.0 += dx * (travel / distance);
-                position.1 += dy * (travel / distance);
-            }
-        } else if self.wait > 0.0 {
-            self.wait -= crate::STEP;
-        } else {
-            let exit = &SHOT_PATHS[self.exit_index];
-            *position = exit.exit;
-            return Some(exit.velocity);
-        }
-        None
-    }
-}

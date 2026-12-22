@@ -4,26 +4,10 @@ use pinball_core::{
     Spot, Table, TableEvent, TargetBank,
 };
 
-fn advance(table: &mut Table, ticks: usize) {
-    for _ in 0..ticks {
-        table.tick();
-    }
-    assert!(table.is_live());
-}
-
-fn flip_from_catch(roll: usize) -> Table {
-    let mut table = Table::default();
-    table.launch(0.);
-    table.set_flipper(Right, true);
-    advance(&mut table, 440);
-    table.set_flipper(Right, false);
-    advance(&mut table, roll);
-    table.set_flipper(Right, true);
-    table
-}
+use super::{advance, from_catch};
 
 fn ride(roll: usize) -> Table {
-    let mut table = flip_from_catch(roll);
+    let mut table = from_catch(Right, roll);
     advance(&mut table, 54);
     assert_eq!(table.active_shot(), Some(Shot::LaunchRamp));
     assert!(!table.upcoming_gate().unwrap().open);
@@ -32,9 +16,9 @@ fn ride(roll: usize) -> Table {
 
 #[test]
 fn shots_either_side_of_blue_reach_the_medal_bank_without_a_ramp_ride() {
-    for (roll, expected) in [(38, Spot::Middle), (50, Spot::Bottom)] {
-        let mut table = flip_from_catch(roll);
-        let hit = (0..40).find_map(|_| {
+    for (roll, expected) in [(52, Spot::Bottom), (59, Spot::Top)] {
+        let mut table = from_catch(Right, roll);
+        let hit = (0..54).find_map(|_| {
             let event = table.tick();
             assert!(table.active_shot().is_none());
             assert!(table.upcoming_gate().is_none());
@@ -50,12 +34,12 @@ fn shots_either_side_of_blue_reach_the_medal_bank_without_a_ramp_ride() {
 
 #[test]
 fn blue_on_the_left_arm_can_also_make_the_ramp() {
-    let mut caught = ride(44);
+    let mut caught = ride(56);
     divert(&mut caught, GateTarget::RightHazard);
     bank_and_catch(&mut caught, TargetBank::RightHazard);
     caught.set_flipper(Left, false);
     caught.set_flipper(Right, false);
-    for roll in [44, 46, 48] {
+    for roll in [54, 56, 58] {
         let mut table = caught;
         advance(&mut table, roll);
         table.set_flipper(Left, true);
@@ -66,14 +50,14 @@ fn blue_on_the_left_arm_can_also_make_the_ramp() {
 
 #[test]
 fn the_raised_return_passes_outside_the_shooter_then_feeds_the_right_arm() {
-    let mut table = ride(44);
+    let mut table = ride(56);
     assert!((0..100).any(|_| {
         table.tick();
         table.position().0 > pinball_core::LAUNCH_RAIL[0].0 + pinball_core::RADIUS
     }));
     assert_eq!(table.active_shot(), Some(Shot::LaunchRamp));
     advance(&mut table, 300);
-    assert!((table.position().0 - 216.).abs() < 1.);
+    assert!((table.position().0 - 259.4).abs() < 1.);
 }
 
 fn divert(table: &mut Table, target: GateTarget) {
@@ -86,35 +70,71 @@ fn divert(table: &mut Table, target: GateTarget) {
     let gate = table.upcoming_gate().unwrap();
     assert!(gate.open);
     assert_eq!(gate.target, target);
-    let before = table.status().score;
     assert!((0..90).any(|_| {
-        table.tick();
-        table.active_shot().is_none()
+        let score = table.status().score;
+        let event = table.tick();
+        if table.active_shot().is_some() {
+            return false;
+        }
+        assert_eq!(event, None);
+        assert_eq!(table.status().score, score);
+        true
     }));
-    assert_eq!(table.status().score, before);
     let (x, y) = table.position();
     assert!((x - RAMP_GATE.0).hypot(y - RAMP_GATE.1) < 4.);
 }
 
 fn bank_and_catch(table: &mut Table, bank: TargetBank) -> Vec<Spot> {
     let mut hits = Vec::new();
-    for _ in 0..540 {
+    for _ in 0..595 {
         if let Some(TableEvent::Target(target)) = table.tick()
             && target.bank == bank
         {
             hits.push(target.spot);
         }
     }
-    assert!(table.is_live() && (table.position().0 - 81.).abs() < 1.);
+    assert!(table.is_live() && (table.position().0 - 124.6).abs() < 1.);
     hits
 }
 
 fn aimed_returns(target: GateTarget) -> [Table; 3] {
-    [42, 44, 46].map(|roll| {
+    [54, 56, 58].map(|roll| {
         let mut table = ride(roll);
         divert(&mut table, target);
         table
     })
+}
+
+#[test]
+fn the_gate_choice_holds_while_the_ball_drops_into_the_kicker() {
+    let mut table = ride(56);
+    table.set_flipper(Left, true);
+    assert!((0..100).any(|_| {
+        table.tick();
+        table.position() == RAMP_GATE && table.elevation() < 25.
+    }));
+    let start = table.elevation();
+    assert!(start > 20.);
+    let score = table.status().score;
+    table.set_flipper(Right, false);
+    let mut levels = 0;
+    for _ in 0..12 {
+        let before = table.elevation();
+        assert_eq!(table.tick(), None);
+        assert!(table.elevation() < before);
+        assert_eq!(table.status().score, score);
+        if table.active_shot().is_none() {
+            break;
+        }
+        assert_eq!(table.position(), RAMP_GATE);
+        levels += 1;
+    }
+    assert!(levels >= 4);
+    assert_eq!(table.elevation(), 0.);
+    assert_eq!(
+        bank_and_catch(&mut table, TargetBank::RightHazard),
+        [Spot::Bottom, Spot::Middle, Spot::Top]
+    );
 }
 
 #[test]
@@ -141,11 +161,7 @@ fn lifting_right_before_the_gate_selects_science_and_catches_on_left() {
         for slot in [Spot::Top, Spot::Middle, Spot::Bottom] {
             assert!(hits.contains(&slot), "{hits:?}");
         }
-        assert!(
-            table
-                .status()
-                .lane_lit(TableEvent::Lane(Lane::Launch(Spot::Middle)))
-        );
+        assert!(table.status().fuel_seconds > 22);
         assert_eq!(
             table.status().mission,
             MissionStatus::Ready(Mission::Science)
@@ -155,14 +171,14 @@ fn lifting_right_before_the_gate_selects_science_and_catches_on_left() {
 
 #[test]
 fn lifting_left_closes_the_gate_and_keeps_the_original_right_return() {
-    let mut table = ride(44);
+    let mut table = ride(56);
     table.set_flipper(Left, true);
     advance(&mut table, 12);
     assert!(table.upcoming_gate().unwrap().open);
     table.set_flipper(Left, false);
     advance(&mut table, 12);
     assert!(!table.upcoming_gate().unwrap().open);
-    advance(&mut table, 260);
-    assert!((table.position().0 - 216.).abs() < 1.);
+    advance(&mut table, 330);
+    assert!((table.position().0 - 259.4).abs() < 1.);
     assert_eq!(table.status().mission, MissionStatus::Choose);
 }

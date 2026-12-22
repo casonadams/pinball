@@ -12,6 +12,7 @@ pub(super) fn link(session: Session, section: Section, mobile: bool) -> View {
     let (symbol, title) = match section {
         Section::Guide if mobile => (Icon::Menu, "Menu"),
         Section::Guide => (Icon::Guide, "How to play"),
+        Section::Shots => (Icon::Aim, "Shot map"),
         Section::Scores => (Icon::Trophy, "High scores"),
         Section::Keys => (Icon::Keys, "Key bindings"),
     };
@@ -35,36 +36,28 @@ pub(super) fn link(session: Session, section: Section, mobile: bool) -> View {
         .child(icon(Icon::Arrow, MUTED))
 }
 
-pub(super) fn panel(session: Session, section: Section, compact: bool) -> View {
+pub(super) fn panel(session: Session, section: Section, (w, h): (f32, f32)) -> View {
+    let compact = w < 650. || h < 550.;
     let records = session.records;
-    let top = row()
-        .justify_between()
-        .child(
+    let mut top = row().justify_between().child(
+        button()
+            .px_3()
+            .on_press(move || records.close())
+            .child(icon(Icon::Back, CYAN))
+            .child(typeface("Back to table", 14., ICE).font_weight(FontWeight::SEMIBOLD)),
+    );
+    let content = if section == Section::Shots {
+        top = top.child(
             button()
                 .px_3()
-                .on_press(move || records.close())
-                .child(icon(Icon::Back, CYAN))
-                .child(typeface("Back to table", 14., ICE).font_weight(FontWeight::SEMIBOLD)),
-        )
-        .child(crate::controls::sound_button(session.audio, false));
-    let mut tabs = row().gap_2();
-    for (page, title) in [
-        (Section::Guide, "Guide"),
-        (Section::Scores, "Scores"),
-        (Section::Keys, "Keys"),
-    ] {
-        let tab = if section == page { accent() } else { button() };
-        tabs = tabs.child(
-            tab.flex_1().on_press(move || records.show(page)).child(
-                typeface(title, 14., if section == page { DEEP } else { ICE })
-                    .font_weight(FontWeight::BOLD),
-            ),
+                .on_press(move || records.show(Section::Guide))
+                .child(icon(Icon::Guide, CYAN))
+                .child(typeface("Guide text", 14., ICE).font_weight(FontWeight::BOLD)),
         );
-    }
-    let content = match section {
-        Section::Guide => guide(records),
-        Section::Scores => scores(records),
-        Section::Keys => keys(records),
+        crate::art::shot_map((w, h))
+    } else {
+        top = top.child(crate::controls::sound_button(session.audio, false));
+        pages(session, section)
     };
     view()
         .flex_1()
@@ -80,10 +73,38 @@ pub(super) fn panel(session: Session, section: Section, compact: bool) -> View {
                 .p(px(if compact { 12. } else { 24. }))
                 .gap(px(if compact { 8. } else { 16. }))
                 .child(top)
-                .child(tabs)
-                .child(hud::warning(records))
-                .child(scroll().flex_1().min_h(px(0.)).child(content)),
+                .child(content),
         )
+}
+
+fn pages(session: Session, section: Section) -> View {
+    let records = session.records;
+    let mut tabs = row().gap_2();
+    for (page, title) in [
+        (Section::Guide, "Guide"),
+        (Section::Scores, "Scores"),
+        (Section::Keys, "Keys"),
+    ] {
+        let tab = if section == page { accent() } else { button() };
+        tabs = tabs.child(
+            tab.flex_1().on_press(move || records.show(page)).child(
+                typeface(title, 14., if section == page { DEEP } else { ICE })
+                    .font_weight(FontWeight::BOLD),
+            ),
+        );
+    }
+    let content = match section {
+        Section::Guide | Section::Shots => guide(session),
+        Section::Scores => scores(records),
+        Section::Keys => keys(records),
+    };
+    view()
+        .flex_1()
+        .min_h(px(0.))
+        .gap_2()
+        .child(tabs)
+        .child(hud::warning(records))
+        .child(scroll().flex_1().min_h(px(0.)).child(content))
 }
 
 fn heading(name: &'static str) -> Text {
@@ -92,7 +113,12 @@ fn heading(name: &'static str) -> Text {
         .role(AccessibilityRole::Header)
 }
 
-const TABLE_TIPS: [(&str, &str, u32); 10] = [
+const SHOT_TIPS: [(&str, &str, u32); 5] = [
+    (
+        "Short shots",
+        "Score a ramp, Orbit or Hyperspace by clearing the crest. A weak shot can roll back. Hold right to catch a short ramp or Hyper shot, left for a short Orbit.",
+        0x72dcff,
+    ),
     (
         "Ramp gate",
         "Hold right for a safe return. For a bank shot, press left after the ball enters the blue ramp. Hold left alone for the orange mission targets or both for the red hazards on the right. Keep left held to catch either return.",
@@ -105,7 +131,7 @@ const TABLE_TIPS: [(&str, &str, u32); 10] = [
     ),
     (
         "Science",
-        "Hit all three orange targets as a Cadet. Start Science at the ramp and drop nine targets. Use both Orbit exits for blue and gold, then the orange ramp exit for pink. The ball can pass through any slot marked with a check.",
+        "Hit all three orange targets as a Cadet. Start Science at the ramp and drop nine targets. Use the Orbit gate for blue, the orange ramp exit for gold and the regular Orbit for pink. A checked slot lets the ball through.",
         PEACH,
     ),
     (
@@ -113,6 +139,9 @@ const TABLE_TIPS: [(&str, &str, u32); 10] = [
         "Link Orbit, Ramp and Hyperspace in any order for 100,000. Reach a new route within six seconds of each shot. Watch the three lamps at the bottom right.",
         PEACH,
     ),
+];
+
+const TABLE_TIPS: [(&str, &str, u32); 7] = [
     (
         "Lane lights",
         "Tap either flipper to shift the lights in both three-lane rows. Fill a row to double its bumper value for a minute, up to ×8. Mission goals count actual crossings.",
@@ -130,12 +159,17 @@ const TABLE_TIPS: [(&str, &str, u32); 10] = [
     ),
     (
         "Hyperspace",
-        "Hold left for the usual return. Hold right during the ride to take the fuel switch and bonus lane, then catch on the right. Each entry moves you toward the jackpot, center post, extra ball and Gravity Well.",
+        "Hold left for the usual return. Hold right during the ride to take the fuel switch and bonus lane, then catch on the right. Each successful climb advances the jackpot, center post, extra ball and Gravity Well sequence.",
         0xc596ff,
     ),
     (
+        "Numbered pockets",
+        "Shoot into the opening from below. Glancing shots pass by. From a catch, flip on yellow for 1, red for 2 or just past yellow for 3. A late shot just before the green tip can also reach 3.",
+        0xffd67b,
+    ),
+    (
         "Wormholes",
-        "Hit a destination switch and follow its cyan ring. Matching the numbered pocket lights Replay. A different one redirects your ball.",
+        "Match the cyan ring to light Replay. A different pocket redirects your ball. Watch the exit arrows. Hold left for exits 1 and 3, right for 2.",
         CYAN,
     ),
     (
@@ -145,8 +179,57 @@ const TABLE_TIPS: [(&str, &str, u32); 10] = [
     ),
 ];
 
-fn guide(records: Records) -> View {
-    let mut list = view().gap_3().p_1().child(heading("How to play"));
+fn guide(session: Session) -> View {
+    let records = session.records;
+    let toggle = button()
+        .px_3()
+        .on_press(move || records.show(Section::Shots))
+        .child(icon(Icon::Aim, CYAN))
+        .child(typeface("Shot map", 14., ICE).font_weight(FontWeight::BOLD));
+    let mut guide = view().gap_3().p_1().child(
+        row()
+            .justify_between()
+            .child(heading("How to play"))
+            .child(toggle),
+    );
+    let audio = session.audio;
+    if audio.can_choose_clips() {
+        let title = move || {
+            if audio.clips.get() {
+                "Use automatic sound"
+            } else {
+                "Use audio clips"
+            }
+        };
+        guide = guide.child(
+            view()
+                .gap_1()
+                .child(
+                    button()
+                        .px_3()
+                        .on_press(move || audio.clips.set(!audio.clips.get()))
+                        .label(title)
+                        .child(icon(Icon::Speaker, CYAN))
+                        .child(typeface(title, 14., ICE).font_weight(FontWeight::SEMIBOLD)),
+                )
+                .child(typeface(
+                    move || {
+                        if audio.muted() {
+                            "Unmute to hear a test chime."
+                        } else {
+                            "No sound? Switch output to test a chime."
+                        }
+                    },
+                    13.,
+                    MUTED,
+                )),
+        );
+    }
+    guide.child(instructions(records))
+}
+
+fn instructions(records: Records) -> View {
+    let mut list = view().gap_3();
     let [left, right, launch, nudge_left, nudge_right, up] = records.keys().map(key_name);
     let launch_tip = format!(
         "Hold {launch}, the launch pad or the ball in the shooter lane. Release to launch. Tap for a quick shot. The side lights show your pull. Try the third skill switch for 75,000 once per ball."
@@ -167,7 +250,7 @@ fn guide(records: Records) -> View {
         ("Flippers", flip_tip.as_str(), CYAN),
         (
             "Make the shot",
-            "From a catch, flip on blue after about a third of a second for the ramp. Flip a little earlier or later on the right to reach the gold targets. Wait just over half a second for Orbit at the green tip or Hyperspace at the purple tip.",
+            "From a catch, release and flip on blue just under half a second later for the ramp. For the upper bumpers, flip before blue on the right or just past it on the left. Wait for the green tip for Orbit or purple for Hyperspace.",
             CYAN,
         ),
         (
@@ -175,11 +258,11 @@ fn guide(records: Records) -> View {
             "Hit an orange target on the left to select a mission. Hit all three for a special mission. Shoot the blue ramp to start and follow the gold markers. Fill the gold rank meter to earn a promotion.",
             PEACH,
         ),
-    ].into_iter().chain(TABLE_TIPS).chain([
+    ].into_iter().chain(SHOT_TIPS).chain(TABLE_TIPS).chain([
         ("Nudges", nudge_tip.as_str(), CYAN),
         (
             "Sound",
-            "Sound starts with your first input. Use the speaker button to mute or unmute. A short chime confirms that sound is on.",
+            "Sound starts with your first input. Tap the speaker to mute or unmute. Listen for a chime when sound comes on. An orange muted speaker means playback was blocked. Tap it to retry.",
             CYAN,
         ),
         (

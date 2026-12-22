@@ -57,8 +57,8 @@ async function launchInputs(page) {
     const field = await page.evaluate(liveCanvas + '.getBoundingClientRect().toJSON()');
     const scale = tableScale(field.width, field.height);
     await launched(page, {
-        x: field.x + field.width / 2 + 134 * scale,
-        y: field.y + field.height / 2 + 221 * scale, id: 8,
+        x: field.x + field.width / 2 + 189 * scale,
+        y: field.y + field.height / 2 + 266 * scale, id: 8,
     });
 
     const launch = `[...document.querySelectorAll('button,[role=button]')]
@@ -73,13 +73,17 @@ async function launchInputs(page) {
 }
 
 function watchAudio() {
+    Object.defineProperty(navigator, 'platform', { value: 'iPhone' });
+    Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });
     let activated = false;
     for (const name of ['touchend', 'pointerup']) {
         window.addEventListener(name, () => { activated = true; }, true);
     }
     window.AudioContext = class extends AudioContext {
         constructor(...args) {
-            if (!activated) throw new DOMException('Tap to enable audio', 'NotAllowedError');
+            if (window.denyAudio || !activated || navigator.audioSession.type !== 'playback') {
+                throw new DOMException('Tap to enable media playback', 'NotAllowedError');
+            }
             super(...args);
             window.output = this;
         }
@@ -111,14 +115,17 @@ async function touchAudio(page) {
     await page.load();
     await page('Page.removeScriptToEvaluateOnNewDocument', probe);
     await page.shows(/Hold to launch/);
+    assert.equal(await page.evaluate('navigator.audioSession.type'), 'auto');
     await touch(page, 'touchStart', await point(page, 'Hold to launch'));
     await page.shows(charging);
     assert.equal(await page.evaluate('window.peak'), 0);
     await touch(page, 'touchEnd');
     await page.shows(/Ball in play/);
     await page.wait('window.peak > 0.05');
+    assert.equal(await page.evaluate('navigator.audioSession.type'), 'playback');
     await tap(page, 'Mute');
     await page.wait(`${buttons}.some(pad => pad.label === 'Unmute')`);
+    await page.wait("navigator.audioSession.type === 'auto'");
     await delay(900);
     await page.evaluate('window.peak = 0');
     await tap(page, 'Left flipper');
@@ -135,10 +142,114 @@ async function touchAudio(page) {
     await expectBats(page, 'du');
     await touch(page, 'touchEnd');
     await page.wait('window.output.state === "running" && window.peak > 0.05');
+
+    // A rejected unlock must offer a real retry. Muting while a prior
+    // context is closing must not let its stale promises change the icon.
+    await tap(page, 'Mute');
+    await page.wait("navigator.audioSession.type === 'auto'");
+    await page.evaluate('window.denyAudio = true');
+    await tap(page, 'Unmute');
+    await page.wait(`${buttons}.some(pad => pad.label === 'Retry sound')`);
+    await delay(900);
+    await page.evaluate('window.peak = 0; window.denyAudio = false');
+    await tap(page, 'Retry sound');
+    await page.wait('window.peak > 0.05');
+    await page.wait(`${buttons}.some(pad => pad.label === 'Mute')`);
+}
+
+// A touch iPad can report the desktop platform. Require a real media
+// playback and decode the clip it played, ignoring a silent unlock.
+function watchMedia(mode) {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
+    Object.defineProperty(navigator, 'audioSession', { value: mode ? { type: 'auto' } : undefined });
+    if (mode === 'stalled') {
+        window.AudioContext = class extends AudioContext {
+            get state() { return 'suspended'; }
+            resume() { return new Promise(() => {}); }
+        };
+    }
+    window.audible = 0;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+        const url = this.src;
+        const started = play.call(this);
+        started.then(async () => {
+            const bytes = await (await fetch(url)).arrayBuffer();
+            const decoder = new OfflineAudioContext(1, 24000, 24000);
+            const clip = await decoder.decodeAudioData(bytes);
+            if (clip.getChannelData(0).some(v => Math.abs(v) > 0.05)) window.audible++;
+        }, () => {});
+        return started;
+    };
+}
+
+async function readyWithMedia(page, mode = null) {
+    const source = `(${watchMedia})(${JSON.stringify(mode)})`;
+    const probe = await page('Page.addScriptToEvaluateOnNewDocument', { source });
+    await ready(page);
+    await page('Page.removeScriptToEvaluateOnNewDocument', probe);
+}
+
+async function muteClips(page) {
+    await page.wait('window.audible > 0');
+    await tap(page, 'Mute');
+    await page.wait(`${buttons}.some(pad => pad.label === 'Unmute')`);
+    await delay(300);
+    await page.evaluate('window.audible = 0');
+}
+
+async function mediaFallback(page) {
+    await readyWithMedia(page);
+    await tap(page, 'Hold to launch');
+    await page.shows(/Ball in play/);
+    await muteClips(page);
+    await tap(page, 'Left flipper');
+    await delay(170);
+    assert.equal(await page.evaluate('window.audible'), 0);
+    await tap(page, 'Unmute');
+    await page.wait('window.audible > 0');
+
+    await readyWithMedia(page, 'stalled');
+    await tap(page, 'Hold to launch');
+    await page.shows(/Ball in play/);
+    await page.wait(`${buttons}.some(pad => pad.label === 'Retry sound')`);
+    await tap(page, 'Retry sound');
+    await page.wait('window.audible > 0');
+    await page.wait(`${buttons}.some(pad => pad.label === 'Mute')`);
+}
+
+// A browser can report healthy playback even if the speaker stays silent.
+// Check both directions of the manual switch and the chime in the guide.
+async function chooseOutput(page) {
+    await readyWithMedia(page, 'running');
+    await tap(page, 'Menu');
+    await page.shows(/How to play/);
+    await page.wait("navigator.audioSession.type === 'playback'");
+    assert.equal(await page.evaluate('window.audible'), 0);
+    await tap(page, 'Use audio clips');
+    await page.wait("navigator.audioSession.type === 'auto'");
+    await muteClips(page);
+    await tap(page, 'Unmute');
+    await page.wait('window.audible > 0');
+    await tap(page, 'Back to table');
+    await page.shows(/^Resume$/m);
+    await tap(page, 'Resume');
+    await page.shows(/^Hold to launch$/m);
+    await page.evaluate('window.audible = 0');
+    await tap(page, 'Hold to launch');
+    await page.shows(/Ball in play/);
+    await page.wait('window.audible > 0');
+    await tap(page, 'Menu');
+    await page.shows(/Use automatic sound/);
+    await tap(page, 'Use automatic sound');
+    await page.wait("navigator.audioSession.type === 'playback'");
+    await page.shows(/Use audio clips/);
 }
 
 export async function checkLaunch(page) {
     await launchInputs(page);
     await touchAudio(page);
+    await mediaFallback(page);
+    await chooseOutput(page);
     console.log('Launch pad, shooter lane, alternate activation, touch fallback and audio output passed');
 }

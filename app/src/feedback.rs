@@ -90,9 +90,18 @@ impl Notice {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum ReturnCue {
+    Bank(GateTarget),
+    Pocket(Shot),
+}
+
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct Motion {
+    pub aiming: Option<Side>,
     pub tail: [(f32, f32); 6],
+    pub heights: [f32; 6],
+    pub contact_height: f32,
     pub flash: u8,
     pub points: u64,
     pub contact: (f32, f32),
@@ -100,17 +109,30 @@ pub(super) struct Motion {
     pub skill_ticks: u32,
     pub notice: Option<Notice>,
     pub notice_ticks: u32,
-    pub bank_return: Option<(GateTarget, u32)>,
+    pub return_cue: Option<(ReturnCue, u32)>,
     pub nudge: Option<(Nudge, u32)>,
 }
 
 impl Motion {
     pub const DURATION: u32 = TICKS_PER_SECOND * 3 / 2;
     pub const NUDGE_TICKS: u32 = TICKS_PER_SECOND / 2;
+    const AIM_DISTANCE: f32 = 40.;
+    const AIM_LINE: f32 = pinball_core::FLIPPER_Y - Self::AIM_DISTANCE;
 
     pub fn sample(&mut self, state: &Table, (previous, contact): (Status, Option<TableEvent>)) {
+        self.heights.rotate_left(1);
+        self.heights[5] = state.elevation();
         self.tail.rotate_left(1);
         self.tail[5] = state.position();
+        // Keep the aiming key steady while the player releases a catch
+        // and the ball rolls along the lowered arm.
+        if !state.is_live()
+            || (state.position().1 - pinball_core::FLIPPER_Y).abs() > Self::AIM_DISTANCE
+        {
+            self.aiming = None;
+        } else if let Some(side) = self.cradle(*state) {
+            self.aiming = Some(side);
+        }
         self.follow_return(*state);
         self.nudge = self
             .nudge
@@ -132,6 +154,7 @@ impl Motion {
         self.points = current.score - previous.score;
         self.flash = 48;
         self.contact = state.position();
+        self.contact_height = state.elevation();
         self.hit = Some(hit);
         if let Some(new) = Notice::earned(previous, current, hit)
             && self
@@ -143,33 +166,33 @@ impl Motion {
         }
     }
 
-    // Keep the catch cue visible through the bank, beyond the fraction
-    // of a second when the ball is on the ramp and the gate can move.
+    // Keep the cue through the return. A scoop only holds the ball for
+    // a fraction of a second and can send it to the opposite flipper.
     fn follow_return(&mut self, table: Table) {
-        match table.active_shot() {
-            Some(Shot::LaunchRamp) => {
-                self.bank_return = table
-                    .upcoming_gate()
-                    .filter(|gate| gate.open)
-                    .map(|gate| (gate.target, 5 * TICKS_PER_SECOND));
-            }
-            None if self.bank_return.is_some()
-                && self.cradle(table).is_none()
-                && !table.recovering() =>
-            {
-                self.bank_return = self
-                    .bank_return
-                    .and_then(|(bank, left)| left.checked_sub(1).map(|ticks| (bank, ticks)));
-            }
-            _ => self.bank_return = None,
-        }
+        let [.., (_, from), (_, to)] = self.tail;
+        self.return_cue = match table.active_shot() {
+            Some(Shot::LaunchRamp) => table
+                .upcoming_gate()
+                .filter(|gate| gate.open)
+                .map(|gate| (ReturnCue::Bank(gate.target), 5 * TICKS_PER_SECOND)),
+            Some(_) => table
+                .pocket_exit()
+                .map(|pocket| (ReturnCue::Pocket(pocket), Self::DURATION)),
+            // An on-the-fly shot skips the catch. Retire the old hint
+            // when the ball actually leaves the flippers going upfield.
+            None if from >= Self::AIM_LINE && to < Self::AIM_LINE => None,
+            None => self.return_cue.and_then(|(cue, left)| {
+                (table.is_live() && !table.recovering() && self.cradle(table).is_none())
+                    .then_some((cue, left.checked_sub(1)?))
+            }),
+        };
     }
 
     /// A slow ball at the hinge with the bat raised is ready to aim.
     pub fn cradle(self, table: Table) -> Option<Side> {
         let (x, y) = table.position();
         if !table.is_live()
-            || y < 390.
+            || y < Self::AIM_LINE
             || self
                 .tail
                 .iter()

@@ -1,7 +1,5 @@
 use nsh_core::prelude::*;
-use pinball_core::{
-    HEIGHT, LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, LEFT_RAIL, SKILL_EXIT_Y, WIDTH, WING,
-};
+use pinball_core::{CENTER_X, HEIGHT, LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y, WIDTH};
 
 use super::{
     cosmos,
@@ -9,16 +7,16 @@ use super::{
 };
 
 const FACE: &[Pos] = &[
-    (15. - WING, 36.),
-    (24. - WING, 20.),
-    (45. - WING, 12.),
-    (255. + WING, 12.),
-    (276. + WING, 20.),
-    (285. + WING, 36.),
-    (300. + WING, 482.),
-    (294. + WING, 500.),
-    (6. - WING, 500.),
-    (-WING, 482.),
+    (5., 37.),
+    (16., 18.),
+    (40., 9.),
+    (370., 9.),
+    (394., 18.),
+    (405., 37.),
+    (426., 572.),
+    (420., HEIGHT),
+    (-10., HEIGHT),
+    (-16., 572.),
 ];
 
 pub fn draw(ink: &mut Ink) {
@@ -30,8 +28,8 @@ pub fn draw(ink: &mut Ink) {
         &[0x9cb1cf, 0x31486b, 0x586a92, 0x1a2641, 0x7c95b9, 0x283858],
     );
     let inner = linear(
-        (-WING, 0.),
-        (300. + WING, 0.),
+        (-16., 0.),
+        (WIDTH + 16., 0.),
         &[0x6cfbf1, 0x428abe, 0x8c80f4, 0x4683bb, 0x6cfbf1],
     );
     ink.line(&outline, (28., rgb(0x030811)));
@@ -52,17 +50,17 @@ pub fn draw(ink: &mut Ink) {
 fn bed(ink: &mut Ink) {
     let gradient = linear(
         (100., 0.),
-        (190., 486.),
+        (280., HEIGHT),
         &[0x0c1e3b, 0x123459, 0x0d1737, 0x14183c, 0x0c2342, 0x09132a],
     );
     ink.shape(FACE, gradient);
-    ink.glow(((120., 160.), 147.), 0x6840b16b);
-    ink.glow(((260., 290.), 148.), 0x0a98ad55);
+    ink.glow(((147., 164.), 182.), 0x6840b16b);
+    ink.glow(((300., 335.), 175.), 0x0a98ad55);
     ink.glow(((7., 96.), 104.), 0x0de4ff50);
     for r in [52., 56., 74., 98., 102., 144., 149.] {
-        ink.ring(((146., 340.), r), (0.6, rgba(0x76b4ea3d)));
+        ink.ring(((CENTER_X, 415.), r), (0.6, rgba(0x76b4ea3d)));
     }
-    for (at, direction) in [((23., 216.), 1.), ((256., 110.), -1.)] {
+    for (at, direction) in [((63., 251.), 1.), ((361., 152.), -1.)] {
         ink.local(at, 0.);
         ink.add(|p| p.scale(direction, 1.));
         for n in 0..4 {
@@ -75,20 +73,20 @@ fn bed(ink: &mut Ink) {
         }
         ink.restore();
     }
-    ink.local((-WING, 0.), 0.);
-    cosmos::stars(ink, (WIDTH, 475.), 260);
+    ink.local((-16., 0.), 0.);
+    cosmos::stars(ink, (WIDTH + 32., HEIGHT), 320);
     ink.restore();
-    cosmos::planet(ink, screen((92., 57.)), 20.);
-    ink.spark(((121., 70.), 4.), 0xffde97);
-    ink.spark(((186., 253.), 3.8), 0xa1e9ff);
-    ink.spark(((26., 299.), 3.7), 0xffeedd);
-    ink.spark(((223., 305.), 3.1), 0xc0f7ff);
+    cosmos::planet(ink, screen((112., 52.)), 20.);
+    ink.spark(((145., 54.), 4.), 0xffde97);
+    ink.spark(((235., 271.), 3.8), 0xa1e9ff);
+    ink.spark(((58., 351.), 3.7), 0xffeedd);
+    ink.spark(((288., 361.), 3.1), 0xc0f7ff);
     // The printed flight path curves behind the center well.
     ink.add(|p| {
         p.save()
             .begin_path()
-            .move_to(48., 434.)
-            .bezier_curve_to(at((92., 238.)), at((252., 388.)), at((214., 441.)))
+            .move_to(83., 473.)
+            .bezier_curve_to(at((113., 305.)), at((337., 408.)), at((258., 484.)))
             .line_dash(&[px(2.), px(4.)])
             .line_width(1.)
             .stroke_color(rgba(0xb6e1ef55))
@@ -99,7 +97,7 @@ fn bed(ink: &mut Ink) {
 }
 
 fn spacecraft(ink: &mut Ink) {
-    ink.local((147., 388.), 0.);
+    ink.local((CENTER_X, 463.), 0.);
     ink.glow(((0., 5.), 52.), 0x117eaf9a);
     // Swept wings and twin engine exhausts.
     for sign in [-1., 1.] {
@@ -153,9 +151,9 @@ fn spacecraft(ink: &mut Ink) {
 }
 
 fn side_rails(ink: &mut Ink) {
-    let [top, toe] = LEFT_RAIL.map(screen);
-    let bank = [top, toe, screen((0., 429.))];
-    let guard = [screen((300., 32.)), screen(LAUNCH_RAIL[0])];
+    let toe = screen((0., 515.));
+    let bank = [screen((0., 32.)), toe];
+    let guard = [screen((WIDTH, 32.)), screen(LAUNCH_RAIL[0])];
     for wall in [&bank[..], &guard[..]] {
         ink.line(wall, (5., rgb(0x040d23)));
         ink.line(wall, (3., rgb(0x536f96)));
@@ -169,21 +167,21 @@ fn side_rails(ink: &mut Ink) {
         );
     }
     for x in METERS {
-        let spine = [screen((x, 302.)), screen((x, 423.))];
+        let spine = [screen((x, 392.)), screen((x, 513.))];
         ink.line(&spine, (13., rgb(0x070f24)));
         ink.line(&spine, (11., rgb(0x132b4a)));
     }
     power(ink, 1., 0x40628c);
 }
 
-const METERS: [f32; 2] = [-WING / 2., LAUNCH_RAIL[0].0 + WING / 2.];
+const METERS: [f32; 2] = [-8., WIDTH + 6.];
 
 // Both strips stay visible while a thumb covers the pad or the plunger.
 pub(super) fn power(ink: &mut Ink, charge: f32, color: u32) {
     let bars = (charge * 12.).ceil() as u32;
     for x in METERS {
         for i in 0..bars {
-            let (x, y) = screen((x, 418. - i as f32 * 10.));
+            let (x, y) = screen((x, 508. - i as f32 * 10.));
             ink.line(&[(x - 2.6, y + 1.), (x + 2.6, y - 1.)], (2.4, rgb(color)));
         }
     }
@@ -211,7 +209,7 @@ fn launcher(ink: &mut Ink) {
     }
     for y in [LANE_EXIT_Y - 1., SKILL_EXIT_Y + 4.] {
         let (x, y) = gate(y);
-        let angle = if y < 200. { -0.64 } else { -1.6 };
+        let angle = if y < SKILL_EXIT_Y - 20. { -0.64 } else { -1.6 };
         let hinge = (x, y);
         ink.local(hinge, angle);
         let bar = [(0., 0.), (13., 0.)];
@@ -229,18 +227,18 @@ fn launcher(ink: &mut Ink) {
         &[(x + 2., y - 4.), (x - 3., y), (x + 2., y + 4.)],
         (2., rgb(0xffba67)),
     );
-    for y in [365., 380., 395.] {
+    for y in [455., 470., 485.] {
         let (x, y) = screen((LAUNCH_X, y));
         ink.line(
             &[(x - 4., y + 4.), (x, y), (x + 4., y + 4.)],
             (2.5, rgb(0x4bdcdf)),
         );
     }
-    ink.local(screen((LAUNCH_X, 325.)), 1.54);
+    ink.local(screen((LAUNCH_X, 415.)), 1.54);
     ink.word(("L A U N C H", (0., 2.5)), (7, 0xa1daec));
     ink.restore();
     for i in 0..4 {
-        let y = 486. + 4. * i as f32;
+        let y = 576. + 4. * i as f32;
         let (x, _) = screen((LAUNCH_X, y));
         ink.line(
             &[(x - 6., y + 1.5), (x + 6., y - 1.5)],
@@ -252,32 +250,32 @@ fn launcher(ink: &mut Ink) {
 
 fn apron(ink: &mut Ink) {
     for sign in [1., -1.] {
-        ink.local((150., 0.), 0.);
+        ink.local((CENTER_X, 90.), 0.);
         ink.add(|p| p.scale(sign, 1.));
         let edge = [
-            (-146. - WING, 425.),
+            (-201., 425.),
             (-74., 458.),
             (-31., 470.),
             (-21., 500.),
-            (-146. - WING, 500.),
+            (-201., 500.),
         ];
         ink.shape(
             &edge,
             linear((0., 444.), (0., 500.), &[0x314969, 0x121e35, 0x0f1930]),
         );
         ink.line(&edge[..4], (1.6, rgb(0x627b9e)));
-        let bevel = [(-141. - WING, 434.), (-78., 462.), (-43., 470.)];
+        let bevel = [(-194., 434.), (-78., 462.), (-43., 470.)];
         ink.line(&bevel, (1.5, rgb(0x132844)));
         ink.line(&bevel, (0.65, rgb(0x5e8bad)));
-        for x in [-134., -129., -124.] {
+        for x in [-171., -166., -161.] {
             ink.line(&[(x, 491.), (x + 3., 487.)], (1.6, rgb(0x47c4ce)));
         }
         ink.restore();
     }
     for i in 0..3 {
-        let y = 471. + 7. * i as f32;
+        let y = 561. + 7. * i as f32;
         ink.line(
-            &[(143., y), (150., y + 2.7), (157., y)],
+            &[(CENTER_X - 7., y), (CENTER_X, y + 2.7), (CENTER_X + 7., y)],
             (1.8, rgb(0x3a577a)),
         );
     }
@@ -285,10 +283,10 @@ fn apron(ink: &mut Ink) {
 
 fn edging(ink: &mut Ink) {
     for sign in [1., -1.] {
-        ink.local((150., 0.), 0.);
+        ink.local((WIDTH / 2., 0.), 0.);
         ink.add(|p| p.scale(sign, 1.));
-        for y in [50., 138., 235., 324., 430., 480.] {
-            let x = -141. - WING - y * 0.03;
+        for y in [52., 157., 265., 369., 476., 562.] {
+            let x = -204. - y * 0.039;
             ink.disc(((x, y), 3.5), rgb(0x091021));
             ink.disc(
                 ((x, y), 2.6),
@@ -299,11 +297,11 @@ fn edging(ink: &mut Ink) {
                 (0.9, rgb(0x17243e)),
             );
         }
-        for y in [72., 168., 264., 360.] {
-            let x = -141. - WING - y * 0.03;
+        for y in [84., 192., 302., 410., 504.] {
+            let x = -204. - y * 0.039;
             ink.line(&[(x, y), (x - 1., y + 34.)], (2.1, rgb(0x60fce1)));
         }
         ink.restore();
     }
-    ink.line(&[(63. - WING, 6.), (238. + WING, 6.)], (1.5, rgb(0x60fce1)));
+    ink.line(&[(82., 2.), (328., 2.)], (1.5, rgb(0x60fce1)));
 }

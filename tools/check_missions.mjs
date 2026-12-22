@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
-import { expectBats, flipperPixels, key, point, shotMarks, touch } from './play.mjs';
+import {
+    aboveFlippers, expectBats, flipperPixels, greenExit, key, point, shotMarks, touch,
+} from './play.mjs';
 
 const openings = [
     { name: 'Target Practice', aim: 'left', counts: [8, 3], goal: 'bumper hits', rank: 'Cadet 6/18' },
@@ -78,16 +80,19 @@ async function select(page, hold, opening) {
     assert.ok(hud.includes(opening.name) && hud.includes('Shoot the blue ramp to start'), hud);
 }
 
-async function roll(page, hold, shot) {
+async function lowerArm(page, hold, side, frames) {
     for (let i = 0; i < 8; i++) await advance(page);
-    const side = shot === 'hyper' ? 'left' : 'right';
     const lower = hold(side, false);
     await delay(25);
+    for (let i = 0; i < frames; i++) await advance(page, 60);
+    await lower;
+}
+
+async function roll(page, hold, shot) {
+    const side = shot === 'hyper' ? 'left' : 'right';
     // Let the arm lower and the ball approach the mark. Watch its actual
     // position for the press, since Chrome can coalesce rendering frames.
-    const approach = shot === 'ramp' ? 15 : 25;
-    for (let i = 0; i < approach; i++) await advance(page, 60);
-    await lower;
+    await lowerArm(page, hold, side, shot === 'ramp' ? 21 : 29);
     for (let i = 0; i < 42; i++) {
         if (await page.evaluate(shotMarks[shot])) {
             assert.equal(await page.evaluate(flipperPixels), 'dd');
@@ -96,6 +101,62 @@ async function roll(page, hold, shot) {
         await advance(page, 120);
     }
     assert.fail(`Ball never reached the ${shot} mark`);
+}
+
+async function pocketReturn(page, hold) {
+    await select(page, hold, openings[1]);
+    assert.equal(await page.evaluate(greenExit), false);
+    // A quarter-second backhand into 2 spends the replay light on 3.
+    await lowerArm(page, hold, 'right', 15);
+    await input(page, hold('right', true));
+    const cue = await until(page, /Pocket 3 exit · Hold left to catch/);
+    assert.match(cue, /21,?250/);
+    assert.equal(await page.evaluate(greenExit), true);
+    await input(page, hold('left', true));
+    await input(page, hold('right', false));
+    const left = /LEFT CATCH|Release, then flip on blue/;
+    await until(page, left);
+    assert.equal(await page.evaluate(flipperPixels), 'ud');
+    assert.equal(await page.evaluate(greenExit), false);
+
+    // A soft backhand reaches the Orbit lip, rolls back and can be caught
+    // again. The player should still need the blue ramp to start the mission.
+    await lowerArm(page, hold, 'left', 16);
+    await advance(page, 120);
+    await input(page, hold('left', true));
+    await until(page, /Short shot · Hold left to catch/);
+    assert.match(await until(page, left), /Shoot the blue ramp to start/);
+    assert.equal(await page.evaluate(flipperPixels), 'ud');
+    await playThroughPocket(page, hold);
+    console.log('Pocket 2 to 3, opposite catch, Orbit rollback and on-the-fly return from 1 passed');
+}
+
+async function playThroughPocket(page, hold) {
+    await lowerArm(page, hold, 'left', 15);
+    await input(page, hold('left', true));
+    await until(page, /Pocket 1 exit · Hold left to catch/);
+    await input(page, hold('left', false));
+    // Wait until the arm itself is clear of the tip mark on the way down.
+    for (let i = 0; i < 6; i++) await advance(page);
+    assert.equal(await page.evaluate(flipperPixels), 'dd');
+    for (let i = 0; i < 140; i++) {
+        if (await page.evaluate(shotMarks.hyper)) {
+            assert.match(await page.text(), /Pocket 1 exit/);
+            assert.equal(await page.evaluate(aboveFlippers), false);
+            await input(page, hold('left', true));
+            for (let frame = 0; frame < 10; frame++) {
+                await advance(page);
+                if (await page.evaluate(aboveFlippers)) break;
+            }
+            assert.equal(await page.evaluate(aboveFlippers), true);
+            const hud = await page.text();
+            assert.doesNotMatch(hud, /Pocket 1 exit/);
+            assert.match(hud, /Ball in play/);
+            return;
+        }
+        await advance(page, 120);
+    }
+    assert.fail('Pocket 1 did not return the ball to the left tip');
 }
 
 async function shoot(page, hold, orbit) {
@@ -121,39 +182,44 @@ async function switchRamp(page, hold, both) {
     return left;
 }
 
-async function refuel(page, hold) {
-    await roll(page, hold, 'hyper');
-    await until(page, /Hold right to refuel/);
-    await input(page, hold('right', true));
-    const right = await catchRight(page, 'uu');
-    assert.match(right, /fuel 3[0-3]s/i);
-    await input(page, hold('left', false));
+// Switch the return during each ride. Both arms should rise, then
+// dropping one finger must leave the ball caught on the other arm.
+async function transfer(page, hold, shot) {
+    const fuel = shot === 'hyper';
+    await roll(page, hold, shot);
+    await until(page, fuel ? /Hold right to refuel/ : /Hold left at the crest/);
+    await input(page, hold(fuel ? 'right' : 'left', true));
+    const caught = await until(page, fuel
+        ? /RIGHT CATCH|Release, then flip|Flip on blue|Green tip, then hold left/
+        : /LEFT CATCH|Purple tip, then hold right/);
+    assert.equal(await page.evaluate(flipperPixels), 'uu', caught);
+    if (fuel) assert.match(caught, /fuel 3[0-3]s/i);
+    const remaining = fuel ? 'du' : 'ud';
+    await input(page, hold(fuel ? 'left' : 'right', false));
+    for (let i = 0; i < 3; i++) await advance(page);
+    assert.equal(await page.evaluate(flipperPixels), remaining);
+    return caught;
 }
 
 async function finishScience(page, hold) {
     await switchRamp(page, hold, true);
-    await refuel(page, hold);
+    await transfer(page, hold, 'hyper');
     await switchRamp(page, hold, false);
-    await refuel(page, hold);
+    await transfer(page, hold, 'hyper');
     const active = await shoot(page, hold, false);
     assert.ok(active.includes('Science') && active.includes('9 drop targets left'), active);
 
-    // Take the two different Orbit exits, then use the cleared targets
-    // to reach the back row twice from the orange exit.
-    await roll(page, hold, 'orbit');
-    await until(page, /Hold left at the crest/);
-    await input(page, hold('left', true));
-    assert.match(await catchRight(page, 'uu'), /4 drop targets left/);
-    await input(page, hold('left', false));
-    assert.match(await shoot(page, hold, true), /3 drop targets left/);
-    assert.match(await switchRamp(page, hold, false), /2 drop targets left/);
-    await refuel(page, hold);
-    const last = await switchRamp(page, hold, false);
+    // Multiplier bank, orange mission bank, then the boosters.
+    assert.match(await transfer(page, hold, 'orbit'), /6 drop targets left/);
+    await transfer(page, hold, 'hyper');
+    assert.match(await switchRamp(page, hold, false), /3 drop targets left/);
+    await transfer(page, hold, 'hyper');
+    const last = await shoot(page, hold, true);
     assert.match(last, /Science complete/);
     assert.match(last, /750,000/);
     assert.match(last, /Cadet 15\/18/);
     assert.match(last, /Ball 1\/3/);
-    await input(page, hold('left', false));
+    await input(page, hold('right', false));
     await advance(page);
     await advance(page);
     assert.equal(await page.evaluate(flipperPixels), 'dd');
@@ -161,17 +227,10 @@ async function finishScience(page, hold) {
 }
 
 async function continueToEnsign(page, hold) {
-    // Switch the return during each ride. Both arms should rise, then
-    // dropping one finger must leave the ball caught on the other arm.
-    await roll(page, hold, 'orbit');
-    await until(page, /Hold left at the crest/);
-    await input(page, hold('left', true));
-    const left = await until(page, /LEFT CATCH|Purple tip, then hold right/);
-    assert.equal(await page.evaluate(flipperPixels), 'uu', left);
+    const left = await transfer(page, hold, 'orbit');
     assert.match(left, /Bug Hunt/);
     assert.match(left, /×2/);
-    await input(page, hold('right', false));
-    await refuel(page, hold);
+    await transfer(page, hold, 'hyper');
     const active = await shoot(page, hold, false);
     assert.ok(active.includes('Bug Hunt') && active.includes('15 targets left'), active);
     console.log('Orbit and Hyper gates, left and right catches, ×2, refuel and Bug Hunt passed');
@@ -209,6 +268,11 @@ export async function checkMissions(mode) {
     await delay(350);
     await page('Emulation.setVirtualTimePolicy', { policy: 'pause' });
     const hold = controller(page, mobile);
+    if (mode.startsWith('--missions-pockets')) {
+        await pocketReturn(page, hold);
+        await page.close();
+        return;
+    }
     if (mode.startsWith('--missions-science')) {
         await completeOpening(page, hold, openings[0]);
         await finishScience(page, hold);

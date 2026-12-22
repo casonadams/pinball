@@ -184,8 +184,7 @@ impl Voice {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn encode(samples: &[f32]) -> Vec<u8> {
+pub(super) fn encode(samples: &[f32]) -> Vec<u8> {
     let bytes = samples.len() as u32 * 2;
     let mut wav = Vec::with_capacity((44 + bytes) as usize);
     wav.extend_from_slice(b"RIFF");

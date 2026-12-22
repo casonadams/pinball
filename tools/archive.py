@@ -39,7 +39,17 @@ Try the ramp gate after a mission. Once the ball enters the blue ramp,
 press left. Hold left alone for orange targets or both for red hazards.
 Catch either return on the left. Leave left released for a right catch.
 
-Open How to play for other missions, combos and alternate returns.
+Open How to play (Menu on a phone) and choose Shot map. Pick a flipper
+and compare earlier and later shots. From a right catch, flip before the
+blue mark to reach the upper bumpers. Flip at red for pocket 2. Aim
+through the opening from below. A fast shot across the rim can skip by.
+Watch the exit arrows and catch on the left for 1 or 3, right for 2.
+
+Ramps score when the ball clears the crest. A short shot rolls back.
+Hold right for a short blue ramp or Hyperspace, left for a short Orbit.
+
+If Unmute stays silent on an iPhone or iPad, try Use audio clips in
+the Guide when available. Listen for the test chime.
 
 The app needs a web server for WebAssembly and project-relative paths.
 It can finish a game offline once loaded.

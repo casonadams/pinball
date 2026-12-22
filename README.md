@@ -21,8 +21,8 @@ At **100% charge**, hold a flipper while releasing the launcher to aim for a par
 ### Play through Target Practice
 
 1. Charge fully, hold left and release the launcher. Let go of left and **hold right** to catch the return. The ball glows at the hinge when it settles.
-2. Release right. When the ball reaches the **blue mark**, about a third of a second later, flip again. This shoots the ramp and starts the mission. Keep holding right to catch the return.
-3. Release right again. Wait just over half a second for the **green tip**, then flip and hold. Leave the left flipper released so Orbit feeds the bumpers. Repeat until all eight hits land.
+2. Release right. When the ball reaches the **blue mark**, just under half a second later, flip again. Clear the ramp crest to start the mission. Keep holding right to catch the return.
+3. Release right again. Wait about 0.6 seconds for the **green tip**, then flip and hold. Leave the left flipper released so Orbit feeds the bumpers. Two clean Orbits can get all eight hits.
 4. Collect **500,000** and six rank cells. Shoot Orbit again, this time holding left **after the ball enters**. The gate sends the ball toward the multiplier targets and the next mission. Catch on the left.
 5. From the left catch, release and flip at the **purple tip** for Hyperspace. Hold right during the ride to refuel, collect the lit bonus lane and catch on the right. Use the blue mark to start the next mission.
 
@@ -30,7 +30,23 @@ Only the rising flipper drives a shot. A resting flipper lets the ball roll towa
 
 ### Aim past the ramp
 
-From a right catch, flip just **before or after the blue mark** to hit different targets in the gold Medal bank. Flip on blue from either side for the ramp. Each raised track needs a fast shot up its entrance. A ball crossing sideways stays on the playfield and can reach the targets behind it. Look for the open bank along the outside of Orbit on the left.
+For a clear shot through to the **upper bumpers**, release a right catch and flip before blue. From a left catch, flip just past blue. A later right shot can bank off the outside wall beside pocket 3 and reach the blue targets at the top.
+
+Open **How to play → Shot map** from the table or the phone menu. Choose a catch and use the arrows to compare earlier and later flips. The gold line shows the path to the first impact, pocket, crest or turnaround. Each example runs on its own copy of the table. Your live game stays paused.
+
+| Aim | From a left catch | From a right catch |
+| --- | --- | --- |
+| Side pocket | Yellow mark for 1, about 250 ms | Red mark for 2, about 250 ms |
+| Pocket 3 | Just past yellow | Just before the green tip |
+| Upper bumpers | Just past blue, about 500 ms | Before blue, about 375 ms |
+| Launch ramp | Blue, about 467 ms | Blue, about 467 ms |
+| Long rail | Purple tip for Hyperspace | Green tip for Orbit |
+
+These times start when you release a settled catch. A moving return reaches the marks at a different speed. On tall phones the strip above the pads names the held flipper and lists shots in order from hinge to tip.
+
+Approach a numbered pocket from below through its opening. A fast shot can skip across the edge. The ball can also pass behind a pocket or roll downhill without warping. A shot across a ramp entrance stays on the bed. An aligned shot starts climbing, slows on the incline and earns credit at the crest. A short shot rolls back down the track. Hold right to catch a short blue or purple shot, left for a short Orbit.
+
+<img src="docs/shot-map.webp" alt="Shot map showing the right flipper timing and a bank shot that travels just outside pocket 3" width="320">
 
 ### Choose a return
 
@@ -47,9 +63,9 @@ The gates let you change the path while the ball is riding a rail. Watch the arr
 
 For **Science**, finish Target Practice and take the orange ramp exit. Catch on the left, shoot Hyperspace and hold right to refuel. Start Science with another blue ramp.
 
-1. Shoot Orbit and hold left at the crest to hit the blue and gold targets. The ball can now pass through each slot marked with a check.
-2. Catch on the right and shoot Orbit again with left released. The upper lanes lead to the last gold target.
-3. Take the orange ramp exit for the pink targets. Catch on the left, refuel through Hyperspace and take the orange exit again to finish. This route works even if you already spent the right kickback.
+1. Shoot Orbit and hold left at the crest to drop the three blue targets. Catch left, then take the Hyperspace refuel exit back to the right.
+2. Take the orange ramp exit to hit the gold targets. Catch left and refuel the same way.
+3. Shoot Orbit with left released for the three pink targets. This route works even if you already spent the right kickback. You can also drop the pink targets first. Checked slots let the ball pass.
 
 <details>
 <summary>Mission guide for all nine ranks</summary>
@@ -72,7 +88,7 @@ At full charge, the flippers aim for different orange targets. To select the spe
 
 **Captain and Lt. Commander**
 
-- **Black Hole Threat** needs the three launch lanes on the right, then the black hole on the left. The two alternate ramp exits cross different launch lanes.
+- **Black Hole Threat** needs the three launch lanes on the right, then the black hole on the left. The red hazard exit of the ramp crosses a launch lane. Try the open shot from the right for another.
 - **Space Radiation** needs the left red bank, then any wormhole. **Stray Comet** needs the right red bank, then Hyperspace. Hold both flippers after entering the ramp for a sweep of the right bank.
 - **Cosmic Plague** needs 75 flag spins, then the Space Warp rollover. Alternate the multiplier exit on Orbit with the refuel exit on Hyperspace to keep spinning the flags.
 
@@ -113,7 +129,9 @@ Keep both thumbs below the playfield in portrait. Rotate to landscape to move th
 
 Lift either thumb first or both at once. A flipper stays raised while a finger on that pad or its key is still held. The game fits a usable area of 360 × 600 or 600 × 360 CSS pixels.
 
-Sound starts with a player gesture. If the game is quiet, check the speaker button. **Unmute** plays a short chime. Check media volume, silent mode and site sound permissions if the chime is silent.
+Sound starts with a player gesture. **Unmute** plays a short chime. If the speaker turns orange, tap it to retry playback.
+
+On an iPhone or iPad, if **Unmute** stays silent, open **Menu → Guide → Use audio clips**. Listen for the test chime. This choice lasts until you reload the page or choose **Use automatic sound**. On versions without audio session support the game already uses clips. Check media volume, the selected output and site permissions if both are silent. Playback can pause other audio. Mute the game to release its audio session.
 
 <img src="docs/landscape.webp" alt="Landscape play with the right flipper held, the table centered and the score and mission to either side" width="600">
 </details>
@@ -126,7 +144,7 @@ Sound starts with a player gesture. If the game is quiet, check the speaker butt
 - **Fuel.** Cross the six green switches below the mission targets. Their refill levels decrease from left to right. Each crossing is worth 500 base points, even with a full tank. Complete the green bank at the top or pass through the bonus lane to fill up.
 - **Reflex shots.** A skill shot lights both green rings for five seconds. A ramp return can replace the normal award with 25,000. Hyperspace adds 25,000 to its ordinary award. Starting a mission takes precedence over a ramp reflex.
 - **Hyperspace.** The purple chute pays points, then a jackpot. Further entries raise the center post, light an extra ball at either outlane and activate the Gravity Well. Collect the well for 50,000. Keep right released during the ride for a normal left return.
-- **Wormholes.** Follow a cyan ring to the selected numbered pocket for a replay. A different pocket sends the ball to the selected exit.
+- **Wormholes.** Follow a cyan ring to the selected numbered pocket for a replay. A different pocket sends the ball to the selected exit. Watch for a ring and arrows at that exit. Hold left to catch the return from 1 or 3, or right for 2.
 - **Drains.** A ball that drains in its first five seconds on the field gets one automatic save. A normal drain pays a 10,000-point crash bonus plus banked awards. **New game** starts a fresh run.
 
 **High scores** keeps the ten best finished games in this browser. **Key bindings** lets you reassign the six gameplay keys or reset them. Scores, bindings and **Mute** survive reloads when browser storage is available. An unfinished game ends on reload. Once the table has loaded, you can finish and restart offline.
@@ -150,10 +168,12 @@ For a portable copy, run `mise run zip` with Node.js installed. Extract `dist/Io
 | `mise run test-traces` | Native and Wasm replays at three frame cadences, a one-ball climb to Fleet Admiral and alternate paths covering all 17 missions |
 | `mise run test-web` | Packaged entry, assets, project path and file inventory |
 | `mise run test-browser` | Desktop and touch playthroughs in fresh Chrome profiles |
-| `mise run test-missions` | Four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
+| `mise run test-missions` | A pocket redirect, a rollback, four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
 | `mise run test-timing` | One minute of frame intervals and painted flipper response |
 | `cargo run --release -p pinball-core --example openings` | Compare 9,361 scripted openings without nudges |
-| `cargo run --release -p pinball-core --example openings -- --routes` | Measure ramp, Orbit, Hyperspace and target hits per minute, repeat shots and time spent on rails or in pockets |
+| `cargo run --release -p pinball-core --example openings -- --routes` | Compare shot height, pocket entries and streaks, climbs, successful rails and time outside rails and pockets |
+| `cargo run --release -p pinball-core --example openings -- --steady` | Check for repeat loops when the player flips at the same height on every return |
+| `cargo run --release -p pinball-core --example openings -- --aimed` | Vary every shot timing in the three starter missions from a catch |
 
 Run `mise run web` before the package and browser checks. The trace, package and browser checks use Node.js. The browser checks use Chrome, with `CHROME_BIN` available to select its executable. The test tooling never ships to players.
 
@@ -161,6 +181,6 @@ Run `mise run web` before the package and browser checks. The trace, package and
 
 [pinball-core](crates/pinball-core/src/lib.rs) owns fixed-step simulation, table contacts and rules. [The NSH app](app/src/lib.rs) handles input, timing, sound, storage and rendering. [Provenance](docs/provenance.md) lists the sources of the artwork, audio and web runtime.
 
-The [workflow](.github/workflows/deploy.yml) verifies pushes and pull requests. Set the repository's Pages source to **GitHub Actions**. Enable `PINBALL_RELEASE_READY=true` in repository variables only after the [release checklist](docs/verification.md) passes. A default-branch run can then deploy the checked package.
+The [workflow](.github/workflows/deploy.yml) verifies pushes and pull requests. Set the repository's Pages source to **GitHub Actions**. When the browser build is ready, enable `PINBALL_RELEASE_READY=true` in repository variables. A default-branch run can then deploy the checked package. Track device checks and the live smoke test in the [release checklist](docs/verification.md).
 
 Ion Harbor is an independent game. It has no affiliation with Microsoft or Maxis.

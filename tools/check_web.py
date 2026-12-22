@@ -159,6 +159,7 @@ def main():
         if args.browser:
             modes.extend(["--desktop", "--touch"])
         if args.missions:
+            modes.extend(["--missions-pockets", "--missions-pockets-touch"])
             modes.extend(["--missions", "--missions-touch"])
             modes.extend(["--missions-science", "--missions-science-touch"])
         if args.timing:

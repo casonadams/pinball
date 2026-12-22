@@ -23,7 +23,12 @@ pub fn instruments(ink: &mut Ink, lights: Lights) {
     let step = PI / f32::from(count);
     for i in 0..count {
         let start = PI + f32::from(i) * step;
-        let segment = ((147., 399.), 44., start + 0.055, start + step - 0.055);
+        let segment = (
+            (pinball_core::CENTER_X, 474.),
+            52.,
+            start + 0.055,
+            start + step - 0.055,
+        );
         ink.arc(segment, (6.1, rgb(0x06142a)));
         ink.arc(
             segment,
@@ -33,11 +38,11 @@ pub fn instruments(ink: &mut Ink, lights: Lights) {
             ink.arc(segment, (1.6, rgb(0xfff8a5)));
         }
     }
-    ink.word(("R A N K", (53., 471.)), (7, 0x86b4d2));
-    ink.word((&format!("{cells} / {count}"), (53., 486.)), (11, 0xf9d687));
-    ink.word(("C O M B O", (232., 470.)), (7, 0x86b4d2));
+    ink.word(("R A N K", (76., 560.)), (7, 0x86b4d2));
+    ink.word((&format!("{cells} / {count}"), (76., 576.)), (11, 0xf9d687));
+    ink.word(("C O M B O", (309., 560.)), (7, 0x86b4d2));
     for (i, shot) in Combo::ROUTES.into_iter().enumerate() {
-        let c = (215. + i as f32 * 17., 482.);
+        let c = (292. + i as f32 * 17., 572.);
         let active = lights.combo & (1 << shot as u8) != 0;
         let tint = if active { 0x5df4de } else { 0x829abc };
         ink.disc((c, 7.), rgb(0x06102a));
@@ -54,7 +59,7 @@ fn hyper_ladder(ink: &mut Ink, next: HyperspaceAward, points: u64) {
         HyperspaceAward::ExtraBall => "EXTRA",
         HyperspaceAward::GravityWell => "WELL",
     };
-    let center = screen((170., 252.));
+    let center = screen((265., 274.));
     ink.local(center, 0.);
     ink.line(&[(14., 0.), (23., 0.)], (1.25, rgb(0xa37cdc)));
     let shape = [
@@ -90,7 +95,7 @@ fn hyper_ladder(ink: &mut Ink, next: HyperspaceAward, points: u64) {
 }
 
 fn gate(ink: &mut Ink, center: Pos, color: u32) {
-    let (x, y) = screen(center);
+    let (x, y) = super::rails::gate_position(center);
     ink.disc(((x, y), 5.), rgb(0x082f3e));
     ink.ring(((x, y), 4.5), (1., rgb(color)));
     ink.line(
@@ -100,7 +105,7 @@ fn gate(ink: &mut Ink, center: Pos, color: u32) {
 }
 
 fn multiplier(ink: &mut Ink, factor: u64) {
-    let (x, y) = screen((78., 101.));
+    let (x, y) = screen((115., 106.));
     let color = if factor > 1 { 0xffdb67 } else { 0x99d8ff };
     ink.line(&[(x - 7., y), (x + 7., y)], (13., rgb(0x0c1c3a)));
     ink.word((&format!("×{factor}"), (x, y + 3.3)), (9, color));

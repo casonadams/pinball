@@ -164,6 +164,14 @@ New tables, multiplayer, imported game resources, a new renderer, remote service
 
 **Tests and verification** — Compare shot rates, repeat entries, mission progress and time on rails with `e5059fc` using the same inputs. Replay all 17 missions. Check the cabinet, controls and nudge boundaries at the smallest supported sizes.
 
+#### Task 3.7 · Leave room for long shots past the numbered pockets
+
+**Do** — Move the pockets off the main firing lines. Give each one an approach from a flipper and allow a rim pass. Carry speed up the raised rails, score at the crest and return short shots to the player. Show the actual paths in the guide. Keep input timing consistent between display frames.
+
+**Covers** — REQ-001, REQ-003, REQ-004 and REQ-008.
+
+**Tests and verification** — Compare the same openings against `ac5ba66`. Measure pocket and ramp rates, uninterrupted shot height, upper-field access and mission progress. Check the catch on a rollback, a near-stall at the Orbit gate and the twelve guide examples. Verify the same controls and mission awards in the packaged game. Check Apple audio session selection, interrupted output, fallback playback, mute and retry separately from listening on a phone.
+
 ## 4. Playtest and package
 
 **Goal** — Verify the release players can open.

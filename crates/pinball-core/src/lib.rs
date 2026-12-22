@@ -15,35 +15,33 @@ pub use bonuses::HyperspaceAward;
 pub use clock::FrameClock;
 pub use combo::Combo;
 pub use fixtures::{FIXTURES, Fixture, FixtureKind, SLING_BACKS, Spot, Target, TargetBank};
-pub use flippers::Flipper;
 use flippers::{Bats, FLIPPER_PIVOTS, Sweep};
+pub use flippers::{FLIPPER_Y, Flipper};
 pub use launcher::{LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y, SKILL_SWITCHES};
 pub use mission_catalog::{Mission, Rank};
 pub use missions::MissionStatus;
 pub use rules::{BallReturn, BallStatus, FuelRollover, Lane, Run, SkillLevel, Status, TableEvent};
 use search::Search;
 pub use sensors::{SENSORS, Sensor};
-use shots::Transit;
 pub use shots::{Gate, GateTarget, HYPER_GATE, ORBIT_GATE, RAMP_GATE, SHOT_PATHS, Shot, ShotPath};
+use shots::{Transit, Travel};
 
-// Keep the flipper centerline fixed. Orbit now has a bankable wing to
-// the left, and the raised return has its own lane beyond the shooter.
-const SHOOTER_WALL: f32 = 300.0;
-pub const CENTER_X: f32 = SHOOTER_WALL / 2.0;
-pub const WING: f32 = 22.0;
-pub const WIDTH: f32 = SHOOTER_WALL + 2.0 * WING;
-pub const LEFT_RAIL: [(f32, f32); 2] = [(-WING, 178.0), (0.0, 293.0)];
-pub const HEIGHT: f32 = 500.0;
-pub const CENTER_POST: (f32, f32) = (CENTER_X, 447.0);
+/// The shooter is a separate channel along the right of the playing surface.
+pub const FIELD_WIDTH: f32 = 384.0;
+pub const CENTER_X: f32 = FIELD_WIDTH / 2.0;
+pub const WIDTH: f32 = FIELD_WIDTH + 26.0;
+pub const HEIGHT: f32 = 590.0;
+pub const CENTER_POST: (f32, f32) = (CENTER_X, FLIPPER_Y + 17.0);
 pub const CENTER_POST_RADIUS: f32 = 8.0;
 pub const RADIUS: f32 = 6.0;
 const BASE_Y: f32 = HEIGHT - 24.0;
 const TOP: f32 = 20.0;
 pub const TICKS_PER_SECOND: u32 = 120;
 pub const FLIPPER_RADIUS: f32 = 7.0;
-pub const REENTRY_LANES: [(f32, f32); 3] = [(139.0, 54.0), (199.0, 54.0), (250.0, 54.0)];
+pub const REENTRY_LANES: [(f32, f32); 3] = [(181.0, 54.0), (241.0, 54.0), (292.0, 54.0)];
 pub const REENTRY_HALF_WIDTH: f32 = 12.0;
 const _: () = assert!(FIXTURES.len() <= u64::BITS as usize);
+const GRAVITY: f32 = 720.0;
 const SUBSTEPS: u32 = 4;
 const STEP: f32 = 1.0 / (TICKS_PER_SECOND * SUBSTEPS) as f32;
 
@@ -142,7 +140,28 @@ impl Table {
         }
     }
 
-    /// The next gate a flipper can still divert during this shot.
+    /// The numbered pocket that will eject the ball. The replay light
+    /// has already been spent by the time a redirected ball is in transit.
+    pub fn pocket_exit(&self) -> Option<Shot> {
+        match self.ball?.route {
+            Route::Shot(t) if t.path().shot.is_wormhole() => Some(t.exit_path().shot),
+            _ => None,
+        }
+    }
+
+    /// Distance above the wood, in the same units as the ball radius.
+    pub fn elevation(&self) -> f32 {
+        match self.ball.map(|ball| ball.route) {
+            Some(Route::Shot(track)) => track.height(),
+            _ => 0.,
+        }
+    }
+
+    pub fn rolling_back(&self) -> bool {
+        matches!(self.ball.map(|ball| ball.route),Some(Route::Shot(t)) if t.descending())
+    }
+
+    /// The next gate, held at its selected exit during the drop to the bed.
     pub fn upcoming_gate(&self) -> Option<Gate> {
         match self.ball?.route {
             Route::Shot(transit) => transit.upcoming_gate(self.bats.raised()),
@@ -236,7 +255,10 @@ struct Capsule {
 
 enum Surface {
     Rebound { kick: f32 },
-    Slide { tip_velocity: (f32, f32) },
+    Kicker(FixtureKind),
+    Slide,
+    Rubber,
+    Stroke(flippers::Stroke),
 }
 
 impl Ball {
@@ -245,12 +267,12 @@ impl Ball {
             self.recall();
             return None;
         }
-        if let Route::Shot(transit) = self.route {
-            self.follow_shot(transit, sweep);
-            if self.route == Route::Free && transit.path().shot == Shot::LaunchRamp {
-                rules.arm_ramp_reflex();
-            }
-            return None;
+        if let Route::Shot(ref mut transit) = self.route {
+            let mut position = (self.x, self.y);
+            let travel = transit.step(&mut position, sweep);
+            (self.x, self.y) = position;
+            let shot = transit.path().shot;
+            return self.follow_shot((shot, travel), rules);
         }
         let event = self.advance_field(rules);
         if self.route != Route::Free {
@@ -284,26 +306,38 @@ impl Ball {
             if let TableEvent::Lane(Lane::Out(side)) = event
                 && rules.kickback(side)
             {
-                self.dx = if side == Side::Left { 26.0 } else { -26.0 };
-                self.dy = -640.0;
+                self.dx = 0.0;
+                self.dy = -700.0;
             }
         }
         event
     }
 
-    fn follow_shot(&mut self, mut transit: Transit, sweep: Sweep) {
-        let mut position = (self.x, self.y);
-        self.route = if let Some(velocity) = transit.step(&mut position, sweep) {
-            (self.dx, self.dy) = velocity;
-            Route::Free
-        } else {
-            Route::Shot(transit)
-        };
-        (self.x, self.y) = position;
+    fn follow_shot(
+        &mut self,
+        (shot, travel): (Shot, Travel),
+        rules: &mut Run,
+    ) -> Option<TableEvent> {
+        match travel {
+            Travel::Crest => {
+                let event = TableEvent::Shot(shot);
+                rules.hit(event);
+                return Some(event);
+            }
+            Travel::Exit(velocity) | Travel::Rollback(velocity) => {
+                (self.dx, self.dy) = velocity;
+                self.route = Route::Free;
+                if matches!(travel, Travel::Exit(_)) && shot == Shot::LaunchRamp {
+                    rules.arm_ramp_reflex();
+                }
+            }
+            Travel::Moving => {}
+        }
+        None
     }
 
     fn pull_toward_well(&mut self) {
-        const RADIUS: f32 = 62.0;
+        const RADIUS: f32 = 44.0;
         const PULL: f32 = 2_400.0;
         const DRAG: f32 = 3.0;
         let (cx, cy) = shots::GRAVITY_WELL_MOUTH;
@@ -312,15 +346,30 @@ impl Ball {
         if distance_squared >= RADIUS * RADIUS {
             return;
         }
+        // Fade both attraction and drag to zero at the rim. A shot into
+        // the centre can collect the well without bending the tip shots.
+        let weight = (1.0 - distance_squared / (RADIUS * RADIUS)).powi(2);
         let pull = PULL / distance_squared.sqrt().max(1.0);
-        self.dx += (pull * x - DRAG * self.dx) * STEP;
-        self.dy += (pull * y - DRAG * self.dy) * STEP;
+        self.dx += (pull * x - DRAG * self.dx) * weight * STEP;
+        self.dy += (pull * y - DRAG * self.dy) * weight * STEP;
     }
 
     fn advance(&mut self) -> Option<TableEvent> {
         let previous_y = self.y;
-        self.dx = self.dx.clamp(-1100.0, 1100.0);
-        self.dy = (self.dy + 720.0 * STEP).clamp(-1100.0, 1100.0);
+        self.dy += GRAVITY * STEP;
+        // A fast bat must be able to finish its sweep. Limit the speed in
+        // open play without changing the angle at which the ball left it.
+        let limit = if self.y < flippers::REACH {
+            1_100.0
+        } else {
+            2_300.0
+        };
+        let squared = self.dx * self.dx + self.dy * self.dy;
+        if squared > limit * limit {
+            let ratio = limit / squared.sqrt();
+            self.dx *= ratio;
+            self.dy *= ratio;
+        }
         self.x += self.dx * STEP;
         self.y += self.dy * STEP;
         let event = match self.route {
@@ -362,6 +411,9 @@ impl Ball {
             }
             self.route = Route::Shot(transit);
             self.contacts = 0;
+            if !path.deck.is_empty() {
+                return None;
+            }
             let event = TableEvent::Shot(path.shot);
             run.hit(event);
             return Some(event);
@@ -396,12 +448,9 @@ impl Ball {
         let surface = match fixture.kind {
             // The inlane guides meet the flipper pivots. A return sliding
             // down a held bat must also settle at that joint.
-            FixtureKind::Guide => Surface::Slide {
-                tip_velocity: (0.0, 0.0),
-            },
-            kind => Surface::Rebound {
-                kick: if fresh { kind.kick() } else { 0.0 },
-            },
+            FixtureKind::Guide => Surface::Slide,
+            kind if fresh => Surface::Kicker(kind),
+            _ => Surface::Rebound { kick: 0.0 },
         };
         match self.contact(shape, surface) {
             Contact::Clear => self.contacts &= !bit,
@@ -415,23 +464,11 @@ impl Ball {
     }
 
     fn bounce_side_rails(&mut self) {
-        let [start, end] = LEFT_RAIL;
-        if self.x < RADIUS && self.y > start.1 - RADIUS && self.y < end.1 + RADIUS {
-            self.contact(
-                Capsule {
-                    start,
-                    end,
-                    radius: 0.0,
-                },
-                Surface::Rebound { kick: 0.0 },
-            );
-        }
-        let left = if self.y >= end.1 { end.0 } else { start.0 };
-        if self.x < left + RADIUS {
-            self.x = left + RADIUS;
+        if self.x < RADIUS {
+            self.x = RADIUS;
             self.dx = self.dx.abs() * 0.75;
-        } else if self.x > SHOOTER_WALL - RADIUS {
-            self.x = SHOOTER_WALL - RADIUS;
+        } else if self.x > WIDTH - RADIUS {
+            self.x = WIDTH - RADIUS;
             self.dx = -self.dx.abs() * 0.75;
         }
     }
@@ -461,15 +498,20 @@ impl Ball {
         let inbound = self.dx * nx + self.dy * ny;
         let speed = match surface {
             Surface::Rebound { kick } if inbound < 0.0 => kick - inbound * 1.65,
-            Surface::Rebound { .. } => 0.0,
-            Surface::Slide {
-                tip_velocity: (vx, vy),
-            } => {
-                // Match the outward speed of the face at the contact point.
-                // A still face only stops penetration, preserving the roll.
-                let face_speed = t * (vx * nx + vy * ny).max(0.0);
-                face_speed - inbound
+            Surface::Kicker(kind) if inbound < 0.0 => kind.kick(t) - inbound * 1.65,
+            Surface::Kicker(_) | Surface::Rebound { .. } => 0.0,
+            Surface::Slide => -inbound,
+            Surface::Rubber => {
+                // Convert some tangential speed to rolling on first contact.
+                // Continuous contact already accounts for gravity this step.
+                let limit = 0.55 * (-inbound - GRAVITY * STEP).max(0.);
+                let slip = self.dy * nx - self.dx * ny;
+                let grip = (slip * (2. / 7.)).clamp(-limit, limit);
+                self.dx += ny * grip;
+                self.dy -= nx * grip;
+                -inbound
             }
+            Surface::Stroke(stroke) => return stroke.hit(self, (t, nx, ny)),
         };
         if speed > 0.0 {
             self.dx += nx * speed;

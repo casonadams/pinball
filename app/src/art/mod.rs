@@ -1,3 +1,4 @@
+mod aim;
 mod cabinet;
 mod cosmos;
 mod effects;
@@ -7,6 +8,7 @@ mod inserts;
 mod live;
 mod rails;
 mod symbols;
+pub(super) use aim::shot_map;
 pub use symbols::{Icon, balls, icon, logo};
 
 use nsh_core::prelude::*;
@@ -18,7 +20,8 @@ use pinball_core::{
 use crate::play::Play;
 use ink::{Ink, Pos};
 
-const FRAME: Pos = (pinball_core::WIDTH + 32., pinball_core::HEIGHT + 24.);
+const FRAME: Pos = (pinball_core::WIDTH + 64., pinball_core::HEIGHT + 24.);
+const FOCUS: Pos = (pinball_core::WIDTH * 0.5, pinball_core::HEIGHT * 0.5 + 5.);
 pub const ASPECT: f32 = FRAME.0 / FRAME.1;
 
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -42,6 +45,7 @@ struct Lights {
     ramp: bool,
     hyper: bool,
     destination: Option<Shot>,
+    riding: Option<Shot>,
 }
 
 impl Lights {
@@ -63,6 +67,7 @@ impl Lights {
             ramp: s.ramp_reflex_lit,
             hyper: s.hyperspace_reflex_lit,
             destination: s.wormhole_destination,
+            riding: table.active_shot(),
             ..Self::default()
         };
         for (i, f) in FIXTURES.iter().enumerate() {
@@ -103,10 +108,9 @@ pub(super) fn table_size(area: Pos) -> Pos {
 pub(super) fn on_launcher((w, h): Pos, at: Point<Points>) -> bool {
     let scale = table_scale((w, h));
     let right = w / 2. + FRAME.0 * scale / 2.;
-    let top = h / 2. + (pinball_core::LANE_EXIT_Y - 255.) * scale;
+    let top = h / 2. + (pinball_core::LANE_EXIT_Y - FOCUS.1) * scale;
     let bottom = h / 2. + FRAME.1 * scale / 2.;
-    let left =
-        w / 2. + (ink::screen(pinball_core::LAUNCH_RAIL[1]).0 - pinball_core::CENTER_X) * scale;
+    let left = w / 2. + (ink::screen(pinball_core::LAUNCH_RAIL[1]).0 - FOCUS.0) * scale;
     scale > 0.
         && (left.min(right - 44.)..=right).contains(&at.x.0)
         && (top..=bottom).contains(&at.y.0)
@@ -116,11 +120,8 @@ fn stage((w, h): Pos) -> Ink {
     let scale = table_scale((w, h)).max(0.001);
     let mut ink = Ink::new();
     ink.add(|p| {
-        p.translate(
-            w / 2. - pinball_core::CENTER_X * scale,
-            h / 2. - 255. * scale,
-        )
-        .scale(scale, scale)
+        p.translate(w / 2. - FOCUS.0 * scale, h / 2. - FOCUS.1 * scale)
+            .scale(scale, scale)
     });
     ink
 }

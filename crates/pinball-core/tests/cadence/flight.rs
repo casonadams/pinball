@@ -19,14 +19,15 @@ enum Stroke {
     Hazards,
     Select,
     Pocket,
+    Well,
 }
 
 impl Stroke {
     fn roll(self) -> u32 {
         match self {
-            Ramp | Hazards | Select => 44,
-            Orbit | Multiplier | Refuel => 66,
-            Pocket => 38,
+            Ramp | Hazards | Select | Well => 56,
+            Orbit | Multiplier | Refuel => 72,
+            Pocket => 30,
         }
     }
 
@@ -35,7 +36,8 @@ impl Stroke {
             Ramp | Hazards | Select => Shot::LaunchRamp,
             Orbit | Multiplier => Shot::Orbit,
             Refuel => Shot::Hyperspace,
-            Pocket => Shot::YellowWormhole,
+            Pocket => Shot::RedWormhole,
+            Well => Shot::GravityWell,
         }
     }
 }
@@ -80,7 +82,7 @@ impl Flight<'_> {
     }
 
     fn shoot(&mut self, stroke: Stroke) {
-        let side = if self.table.position().0 < 150. {
+        let side = if self.table.position().0 < pinball_core::CENTER_X {
             Left
         } else {
             Right
@@ -108,7 +110,7 @@ impl Flight<'_> {
                 self.table.set_flipper(Right, false);
                 self.table.set_flipper(Left, true);
             }
-            Orbit | Ramp | Pocket => {}
+            Orbit | Ramp | Pocket | Well => {}
         }
         self.catch();
         let status = self.table.status();
@@ -124,6 +126,11 @@ impl Flight<'_> {
 
     fn play(&mut self, strokes: &[Stroke]) {
         for &stroke in strokes {
+            // Collect the fifth Hyper award before attempting another
+            // centre shot. The lit well sits in front of the ramp.
+            if self.table.status().gravity_well && stroke.shot() == Shot::LaunchRamp {
+                self.shoot(Well);
+            }
             self.shoot(stroke);
         }
     }
@@ -166,12 +173,11 @@ pub fn play(trace: &mut String) {
     flight.promote(Rank::Commodore, &[Orbit; 3]);
     flight.promote(Rank::Admiral, &[Orbit; 3]);
 
-    // The first three dropped targets open a new path through the bank.
-    flight.play(&[Select, Refuel, Ramp, Multiplier]);
-    for _ in 0..3 {
-        flight.play(&[Multiplier, Refuel]);
-    }
-    flight.play(&[Ramp, Multiplier, Pocket, Refuel]);
+    // Drop the three multiplier targets, then use the red bank for
+    // standups and the return lanes. The Hyper spinner sets up pocket 2.
+    flight.play(&[Select, Refuel, Ramp, Multiplier, Refuel]);
+    flight.play(&[Hazards, Refuel, Hazards, Refuel]);
+    flight.play(&[Hazards, Refuel, Pocket, Hazards, Refuel]);
     let status = flight.table.status();
     assert_eq!(flight.stages, 0xff);
     assert_eq!(

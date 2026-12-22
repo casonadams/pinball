@@ -21,7 +21,7 @@ impl Search {
 impl Ball {
     pub(super) fn recover_if_stuck(&mut self) {
         // Keep a deliberate flipper cradle and a timed scoop indefinitely.
-        if self.route != Route::Free || self.y >= 390.0 {
+        if self.route != Route::Free || self.y >= crate::flippers::REACH {
             self.rest = Search::default();
             self.region = Search::default();
             return;

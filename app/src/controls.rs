@@ -180,6 +180,8 @@ fn sound_state(audio: Audio) -> (&'static str, Icon, u32) {
         ("Sound unavailable", Icon::Muted, PEACH)
     } else if audio.muted() {
         ("Unmute", Icon::Muted, CYAN)
+    } else if audio.blocked() {
+        ("Retry sound", Icon::Muted, PEACH)
     } else {
         ("Mute", Icon::Speaker, CYAN)
     }
@@ -188,6 +190,7 @@ fn sound_state(audio: Audio) -> (&'static str, Icon, u32) {
 pub(super) fn sound_button(audio: Audio, compact: bool) -> View {
     let title = move || sound_state(audio).0;
     let pad = button()
+        .test_id("sound-toggle")
         .disabled(move || audio.unavailable())
         .on_press(move || audio.toggle())
         .label(title)

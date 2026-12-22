@@ -16,6 +16,7 @@ enum Stroke {
     Flip(u32),
     Push(u32, Nudge, u32),
     Orange,
+    Hazards,
     Transfer,
 }
 
@@ -25,13 +26,13 @@ impl Stroke {
     fn roll(self) -> u32 {
         match self {
             Flip(n) | Push(n, ..) => n,
-            Orange => 44,
-            Transfer => 66,
+            Orange | Hazards => 56,
+            Transfer => 72,
         }
     }
 
     fn play(self, t: &mut Table) {
-        let (arm, other) = if t.position().0 < 150. {
+        let (arm, other) = if t.position().0 < pinball_core::CENTER_X {
             (Left, Right)
         } else {
             (Right, Left)
@@ -41,7 +42,7 @@ impl Stroke {
         let roll = self.roll();
         // Raise the other arm early to operate a gate, late to catch
         // a cross-table return without changing the gate.
-        let gate = matches!(self, Transfer | Orange);
+        let gate = matches!(self, Transfer | Orange | Hazards);
         let other_press = roll + if gate { 54 } else { 168 };
         let mut catch = super::Catch::default();
         for tick in 0..1_440 {
@@ -106,7 +107,7 @@ fn accept(mut t: Table, mission: Mission) -> Table {
         Transfer.play(&mut t);
     }
     assert_eq!(t.status().mission, MissionStatus::Ready(mission));
-    Flip(44).play(&mut t);
+    Flip(56).play(&mut t);
     assert!(
         matches!(t.status().mission, MissionStatus::Active { mission: current, .. } if current == mission)
     );
@@ -136,54 +137,31 @@ pub fn check(table: Table, trace: &mut String) {
         assert_eq!(won, mission);
         assert!(points > 0);
     };
-    let orbit = Flip(66);
+    let orbit = Flip(72);
     match table.status().rank {
-        Rank::Cadet => win(Science, &[Transfer, orbit, Orange, Transfer, Orange]),
+        Rank::Cadet => win(Science, &[Transfer, Transfer, Orange, Transfer, orbit]),
         Rank::Ensign => {
-            win(
-                AlienMenace,
-                &[
-                    Push(69, Nudge::Left, 247),
-                    Transfer,
-                    Push(66, Nudge::Up, 248),
-                    Transfer,
-                    orbit,
-                    orbit,
-                ],
-            );
-            win(Rescue, &[Push(50, Nudge::Right, 104), Transfer]);
-            win(Secret, &[Flip(60), Transfer, Flip(20), Flip(72)]);
+            win(AlienMenace, &[Push(72, Nudge::Left, 207), Flip(49)]);
+            win(Rescue, &[orbit, Transfer, Transfer]);
+            win(Secret, &[Transfer, Flip(30), Transfer, Flip(30), Flip(69)]);
         }
         Rank::Captain => {
             win(
                 BlackHoleThreat,
-                &[Push(66, Nudge::Left, 275), Push(38, Nudge::Up, 61)],
+                &[Push(51, Nudge::Up, 209), Flip(42), Hazards, Flip(18)],
             );
+            win(SpaceRadiation, &[Flip(63), Flip(30)]);
+            let spin = Push(69, Nudge::Up, 145);
             win(
-                SpaceRadiation,
-                &[Transfer, Transfer, Push(67, Nudge::Left, 170)],
+                CosmicPlague,
+                &[spin, spin, Push(69, Nudge::Left, 204), Flip(77)],
             );
-            let mut spins = vec![Transfer; 10];
-            spins.push(Push(52, Nudge::Right, 78));
-            win(CosmicPlague, &spins);
         }
         Rank::Commander => {
-            win(
-                DoomsdayMachine,
-                &[Push(59, Nudge::Right, 82), Push(59, Nudge::Right, 127)],
-            );
-            win(Recon, &[orbit; 7]);
-            let sling = Push(50, Nudge::Left, 118);
-            win(
-                TimeWarp,
-                &[
-                    Push(36, Nudge::Right, 236),
-                    sling,
-                    sling,
-                    Flip(16),
-                    Push(50, Nudge::Right, 118),
-                ],
-            );
+            win(DoomsdayMachine, &[Flip(28), Flip(28), Flip(28)]);
+            win(Recon, &[Hazards, Transfer].repeat(5));
+            let sling = Push(38, Nudge::Up, 128);
+            win(TimeWarp, &[sling, sling, sling, Push(59, Nudge::Up, 84)]);
         }
         _ => {}
     }

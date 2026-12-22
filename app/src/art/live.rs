@@ -6,7 +6,7 @@ use pinball_core::{
     SKILL_SWITCHES, SkillLevel, Table,
 };
 
-use super::ink::{Ink, Pos, linear, screen, sphere};
+use super::ink::{Ink, Pos, elevated, linear, screen, sphere};
 use super::{cabinet, effects};
 use crate::feedback::Motion;
 
@@ -46,8 +46,8 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)
         };
         cabinet::power(ink, strength, tint);
         let meter = [
-            screen((LAUNCH_X, 463.)),
-            screen((LAUNCH_X, 463. - 55. * strength)),
+            screen((LAUNCH_X, 553.)),
+            screen((LAUNCH_X, 553. - 55. * strength)),
         ];
         ink.line(&meter, (8., rgb(0x084763)));
         ink.line(&meter, (4.5, rgb(tint)));
@@ -63,13 +63,16 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)
         let (x, y) = position;
         ink.line(&[(x - 7., y + 7.), (x + 7., y + 7.)], (4., rgb(0xffb759)));
     }
-    ball(ink, position, table.active_shot().is_some());
+    ball(ink, table.position(), table.elevation());
 }
 
 fn trail(ink: &mut Ink, motion: Motion) {
     let accent = effects::accent(motion.hit);
     for (i, points) in motion.tail.windows(2).enumerate() {
-        let (a, b) = (screen(points[0]), screen(points[1]));
+        let (a, b) = (
+            elevated(points[0], motion.heights[i]),
+            elevated(points[1], motion.heights[i + 1]),
+        );
         if (a.0 - b.0).hypot(a.1 - b.1) < 16. {
             ink.line(
                 &[a, b],
@@ -78,9 +81,9 @@ fn trail(ink: &mut Ink, motion: Motion) {
         }
     }
     if motion.flash > 0 {
-        let c = screen(motion.contact);
+        let c = elevated(motion.contact, motion.contact_height);
         let fade = f32::from(motion.flash) / 48.;
-        let x = c.0.clamp(50., 250.);
+        let x = c.0.clamp(50., pinball_core::WIDTH - 50.);
         let y = (c.1 - 30. + 14. * fade).max(37.);
         let points = format!("+{}", crate::hud::number(motion.points));
         ink.add(|p| {
@@ -98,7 +101,7 @@ fn trail(ink: &mut Ink, motion: Motion) {
     }
     if motion.flash > 28 {
         let t = f32::from(motion.flash - 28) / 20.;
-        let c = screen(motion.contact);
+        let c = elevated(motion.contact, motion.contact_height);
         ink.glow((c, 25.), (accent << 8) | (t * 150.) as u32);
         ink.local(c, 0.);
         for n in 0..8 {
@@ -114,13 +117,14 @@ fn trail(ink: &mut Ink, motion: Motion) {
     }
 }
 
-fn ball(ink: &mut Ink, (x, y): Pos, raised: bool) {
+pub(super) fn ball(ink: &mut Ink, at: Pos, elevation: f32) {
+    let (x, y) = elevated(at, elevation);
     let c = (x, y);
-    let r = RADIUS;
-    ink.disc(
-        ((x + 1., y + if raised { 7. } else { 3. }), r + 0.7),
-        rgba(0x000513a9),
-    );
+    let r = RADIUS * (1. + elevation * 0.005);
+    let (sx, sy) = screen(at);
+    let shadow = (sx + 1. + elevation * 0.18, sy + 3.);
+    ink.glow((shadow, 10. + elevation * 0.2), 0x000513ca);
+    ink.disc((shadow, RADIUS + 0.7), rgba(0x00051385));
     ink.glow((c, 12.), 0xd4fffc90);
     ink.disc((c, r + 0.55), rgb(0x040917));
     ink.disc(
@@ -135,7 +139,7 @@ fn ball(ink: &mut Ink, (x, y): Pos, raised: bool) {
     );
 }
 
-fn flipper(ink: &mut Ink, bat: Flipper, tilted: bool) {
+pub(super) fn flipper(ink: &mut Ink, bat: Flipper, tilted: bool) {
     let a = screen(bat.pivot);
     let b = screen(bat.tip);
     let d = (b.0 - a.0, b.1 - a.1);

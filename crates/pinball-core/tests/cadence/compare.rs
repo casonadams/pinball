@@ -19,7 +19,7 @@ struct Catch(u8);
 impl Catch {
     fn settled(&mut self, table: &Table, (px, py): (f32, f32)) -> bool {
         let (x, y) = table.position();
-        if (395.0..425.).contains(&y) && (x - px).abs() + (y - py).abs() < 0.0005 {
+        if (497.0..515.).contains(&y) && (x - px).abs() + (y - py).abs() < 0.0005 {
             self.0 += 1;
         } else {
             self.0 = 0;
@@ -27,7 +27,7 @@ impl Catch {
         if self.0 < 14 {
             return false;
         }
-        assert!((x - 216.).abs() < 1. || (x - 81.).abs() < 1.);
+        assert!((x - 259.4).abs() < 1. || (x - 124.6).abs() < 1.);
         true
     }
 }
@@ -35,13 +35,13 @@ impl Catch {
 fn main() {
     let mut trace = String::new();
     for (charge, flip) in [
-        (0.0, Some((216, Right))),
-        (0.020 / 0.85, Some((222, Right))),
-        (0.307 / 0.85, Some((251, Right))),
+        (0.0, Some((265, Right))),
+        (0.445 / 0.85, Some((384, Left))),
+        (0.0, Some((253, Right))),
         (0.831 / 0.85, None),
-        (0.700 / 0.85, Some((314, Right))),
+        (0.729 / 0.85, Some((0, Right))),
         (0.071, Some((0, Right))),
-        (0.754 / 0.85, Some((136, Left))),
+        (0.475 / 0.85, Some((477, Left))),
         (1.0, None),
     ] {
         let baseline = play(CADENCES[0], charge, flip);

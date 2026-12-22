@@ -10,6 +10,8 @@ pub struct Sample {
     contact: Option<TableEvent>,
     shot: Option<Shot>,
     position: [u32; 2],
+    height: u32,
+    rolling_back: bool,
     flippers: [u32; 2],
 }
 
@@ -20,6 +22,8 @@ fn sample(table: &Table, contact: Option<TableEvent>) -> Sample {
         contact,
         shot: table.active_shot(),
         position: [x.to_bits(), y.to_bits()],
+        height: table.elevation().to_bits(),
+        rolling_back: table.rolling_back(),
         flippers: table.flippers().map(|bat| bat.tip.1.to_bits()),
     }
 }
@@ -36,7 +40,8 @@ pub fn play(cadence_ms: &[u64], charge: f32, flip: Option<(usize, Side)>) -> Vec
         }
         match tick {
             400 => table.set_flipper(Side::Right, false),
-            482 => table.set_flipper(Side::Left, true),
+            456 => table.set_flipper(Side::Right, true),
+            512 => table.set_flipper(Side::Left, true),
             535 => table.set_flipper(Side::Left, false),
             570 => table.nudge(Nudge::Right),
             _ => {}
@@ -46,13 +51,13 @@ pub fn play(cadence_ms: &[u64], charge: f32, flip: Option<(usize, Side)>) -> Vec
 
 pub fn reentry(cadence_ms: &[u64]) -> Vec<Sample> {
     // Full plunge, right catch, blue mark to accept, then three green tips.
-    simulate(cadence_ms, 18, |table, tick| {
+    simulate(cadence_ms, 24, |table, tick| {
         if tick == 0 {
             table.launch(1.0);
         }
         match tick {
-            0 | 483 | 886 | 1346 | 1806 => table.set_flipper(Side::Right, true),
-            440 | 820 | 1280 | 1740 => table.set_flipper(Side::Right, false),
+            0 | 536 | 992 | 1632 | 2272 => table.set_flipper(Side::Right, true),
+            480 | 920 | 1560 | 2200 => table.set_flipper(Side::Right, false),
             _ => {}
         }
     })

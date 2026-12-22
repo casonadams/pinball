@@ -1,16 +1,15 @@
 use crate::{
-    BASE_Y, Ball, HEIGHT, Route, SHOOTER_WALL, Search, Side, SkillLevel, TICKS_PER_SECOND,
-    TableEvent,
+    BASE_Y, Ball, HEIGHT, Route, Search, Side, SkillLevel, TICKS_PER_SECOND, TableEvent, WIDTH,
 };
 
-pub const LAUNCH_X: f32 = SHOOTER_WALL - 15.0;
-pub const LANE_EXIT_Y: f32 = 156.0;
-pub const SKILL_EXIT_Y: f32 = 250.0;
-pub const SKILL_SWITCHES: [f32; 6] = [225.0, 211.0, 198.0, 185.0, 173.0, 161.0];
+pub const LAUNCH_X: f32 = WIDTH - 15.0;
+pub const LANE_EXIT_Y: f32 = 246.0;
+pub const SKILL_EXIT_Y: f32 = 340.0;
+pub const SKILL_SWITCHES: [f32; 6] = [315.0, 301.0, 288.0, 275.0, 263.0, 251.0];
 pub const LAUNCH_RAIL: [(f32, f32); 3] = [
-    (SHOOTER_WALL, LANE_EXIT_Y - 20.0),
-    (LAUNCH_X - 11.0, LANE_EXIT_Y),
-    (LAUNCH_X - 11.0, HEIGHT),
+    (WIDTH, LANE_EXIT_Y - 20.0),
+    (crate::FIELD_WIDTH, LANE_EXIT_Y),
+    (crate::FIELD_WIDTH, HEIGHT),
 ];
 
 // At full compression the two stops give repeatable opening shots. Only
@@ -21,8 +20,8 @@ pub(super) fn stroke(charge: f32, aim: Option<Side>) -> f32 {
         return charge;
     }
     match aim {
-        Some(Side::Left) => 0.700 / 0.850,
-        Some(Side::Right) => 0.733 / 0.850,
+        Some(Side::Left) => 0.729 / 0.850,
+        Some(Side::Right) => 0.789 / 0.850,
         None => 1.0,
     }
 }
@@ -69,8 +68,11 @@ impl Ball {
     pub(super) fn advance_launcher(&mut self, level: Option<SkillLevel>, from: f32) {
         if self.y <= LANE_EXIT_Y {
             self.route = Route::Gate(None);
-            self.dx = -160.0 + self.dy * 0.16;
-            self.dy = -136.0 + self.dy * 0.47;
+            // The spring gate gives a ball just clearing the lip enough
+            // speed to reach the bank instead of dropping down the middle.
+            let impulse = self.dy.min(-90.0);
+            self.dx = -160.0 + impulse * 0.414;
+            self.dy = -136.0 + impulse * 0.633;
         } else if self.dy < 0.0 {
             if let Some(i) = SKILL_SWITCHES.iter().rposition(|&y| self.y <= y) {
                 self.route = Route::Launcher(Some(SkillLevel::ALL[i]));
@@ -90,7 +92,7 @@ impl Ball {
         }
         self.route = Route::Free;
         if level.is_some() {
-            self.dx = -108.0;
+            self.dx = -126.0;
         }
         level.map(TableEvent::SkillShot)
     }

@@ -2,14 +2,19 @@
 //! across revisions. These outcomes describe the script, not human players.
 //! Run with cargo run --release -p pinball-core --example openings
 //! Add -- --routes for first-ball shot frequency and time on tracks.
+//! Add -- --steady to look for loops when flipping at the same height.
+//! Add -- --aimed to vary the timing of every shot in the starter missions.
+#[path = "openings/aimed.rs"]
+mod aimed;
 #[path = "openings/routes.rs"]
 mod routes;
 
-use pinball_core::{Mission, MissionStatus, Side, TICKS_PER_SECOND, Table};
+use pinball_core::{CENTER_X, HEIGHT, Mission, MissionStatus, Side, TICKS_PER_SECOND, Table};
 
 struct Player {
-    height: u32,
-    random: u32,
+    pivot: f32,
+    threshold: f32,
+    random: Option<u32>,
     release: Option<(Side, u32)>,
     next_press: u32,
     previous_y: f32,
@@ -17,16 +22,20 @@ struct Player {
 
 impl Player {
     fn new(ms: u32, height: u32) -> Self {
+        // Keep the original seeds and offsets (-40 to +10) even if the
+        // playfield is resized. The old pivot was at y = 430.
+        let pivot = Table::default().flippers()[0].pivot.1;
         Self {
-            height,
-            random: 0x4a79_af30 + 5427 * ms + 3301 * height,
+            pivot,
+            threshold: pivot + height as f32 - 430.,
+            random: Some(0x4a79_af30 + 5427 * ms + 3301 * height),
             release: None,
             next_press: 0,
-            previous_y: 500.,
+            previous_y: HEIGHT,
         }
     }
 
-    fn react(&mut self, table: &mut Table, tick: u32) {
+    fn react(&mut self, table: &mut Table, tick: u32) -> bool {
         if let Some((side, at)) = self.release
             && tick == at
         {
@@ -38,20 +47,25 @@ impl Player {
         self.previous_y = y;
         if descending
             && tick >= self.next_press
-            && (50.0..250.0).contains(&x)
-            && (self.height as f32..=455.).contains(&y)
+            && (CENTER_X - 100.0..CENTER_X + 100.0).contains(&x)
+            && (self.threshold..=self.pivot + 25.).contains(&y)
             && table.active_shot().is_none()
         {
-            let side = if x < 150. { Side::Left } else { Side::Right };
+            let side = if x < CENTER_X {
+                Side::Left
+            } else {
+                Side::Right
+            };
             table.set_flipper(side, true);
             self.release = Some((side, tick + 14));
             self.next_press = tick + 30;
-            self.random = self
-                .random
-                .wrapping_mul(1_664_525)
-                .wrapping_add(1_013_904_223);
-            self.height = 395 + (self.random >> 24) % 45;
+            if let Some(seed) = &mut self.random {
+                *seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                self.threshold = self.pivot - 35. + ((*seed >> 24) % 45) as f32;
+            }
+            return true;
         }
+        false
     }
 }
 
@@ -110,8 +124,11 @@ impl Results {
 }
 
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("--routes") {
-        return routes::report();
+    match std::env::args().nth(1).as_deref() {
+        Some("--routes") => return routes::report(),
+        Some("--steady") => return routes::steady(),
+        Some("--aimed") => return aimed::report(),
+        _ => {}
     }
     let mut openings = 0;
     let mut results = Results::default();

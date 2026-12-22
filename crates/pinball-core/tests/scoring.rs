@@ -27,7 +27,7 @@ fn each_drain_awards_one_crash_bonus_and_the_last_ends_the_run() {
 fn quick_deployment_drain_refeeds_without_awarding_a_crash_bonus() {
     for (charge, ball, bonus) in [
         (0.5, BallStatus::Ready(3), 0),
-        (0.464 / 0.85, BallStatus::Ready(2), 10_000),
+        (0.443 / 0.85, BallStatus::Ready(2), 10_000),
     ] {
         let mut table = Table::default();
         table.launch(charge);
@@ -54,13 +54,13 @@ fn grounded_bumper_contact_awards_points_once() {
     });
     assert!(initial_hit.is_some());
     assert_eq!(table.status().score, 500);
-    // The next contact is a separate hazard target, three ticks later.
+    // Three ticks later a second attack bumper fires.
     for _ in 0..2 {
         table.tick();
         assert_eq!(table.status().score, 500);
     }
     table.tick();
-    assert_eq!(table.status().score, 1_250);
+    assert_eq!(table.status().score, 1_000);
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn repeating_a_full_launch_can_save_each_ball_only_once() {
         assert_eq!(status.redeployed, saved);
         assert_eq!(status.crash_bonus, if saved { 0 } else { 10_000 });
     }
-    assert_eq!(table.status().score, 96_000);
+    assert_eq!(table.status().score, 112_500);
 }
 
 #[test]
@@ -297,7 +297,7 @@ fn a_saved_ball_cannot_collect_a_second_skill_award() {
         assert!(!table.is_live());
         assert_eq!(
             after.score - before,
-            500 + bonus + if available { 75_000 } else { 0 }
+            1_000 + bonus + if available { 75_000 } else { 0 }
         );
         assert_eq!(after.redeployed, available);
     }

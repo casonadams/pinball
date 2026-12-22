@@ -4,26 +4,23 @@ use pinball_core::{Combo, Run, Shot, Side, TICKS_PER_SECOND, Table, TargetBank};
 #[test]
 fn real_cross_table_returns_link_three_distinct_routes() {
     let mut table = Table::default();
-    table.launch(0.307 / 0.85);
+    table.launch(0.);
+    table.set_flipper(Side::Right, true);
     let mut entries = Vec::new();
-    for tick in 0..1230 {
+    for tick in 0..1_560 {
+        // Right cradle, ramp, green tip to the left bank, purple tip.
         match tick {
-            251 | 1166 => table.set_flipper(Side::Right, true),
-            259 => table.set_flipper(Side::Left, true),
-            758 => {
-                table.set_flipper(Side::Left, true);
-                table.set_flipper(Side::Right, true);
+            380 | 810 => table.set_flipper(Side::Right, false),
+            436 | 882 => table.set_flipper(Side::Right, true),
+            936 | 1_362 => table.set_flipper(Side::Left, true),
+            1_290 => {
+                table.set_flipper(Side::Right, false);
+                table.set_flipper(Side::Left, false);
             }
-            700 | 980 => table.set_flipper(Side::Left, false),
-            300 | 1100 => table.set_flipper(Side::Right, false),
             _ => {}
         }
-        let shot = table.active_shot();
         let score = table.status().score;
-        table.tick();
-        if let Some(next) = table.active_shot()
-            && shot.is_none()
-        {
+        if let Some(pinball_core::TableEvent::Shot(next)) = table.tick() {
             let after = table.status();
             assert!(after.combo.includes(next));
             entries.push((next, after.score - score));
@@ -32,9 +29,9 @@ fn real_cross_table_returns_link_three_distinct_routes() {
     assert_eq!(
         entries,
         [
-            (Shot::Hyperspace, 35_000),
-            (Shot::LaunchRamp, 5_000),
-            (Shot::Orbit, 15_000 + Combo::AWARD)
+            (Shot::LaunchRamp, 25_000),
+            (Shot::Orbit, 15_000),
+            (Shot::Hyperspace, 20_000 + Combo::AWARD)
         ]
     );
     assert!(table.status().combo.complete());

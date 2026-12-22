@@ -26,7 +26,7 @@ async function fits(page, width, height) {
     const targets = await page.evaluate(buttons);
     assert.equal(targets.length, 6);
     assert.ok(targets.every(pad => !/nudge/i.test(pad.label)));
-    frame.field.playWidth = 376 * tableScale(frame.field.width, frame.field.height);
+    frame.field.playWidth = 474 * tableScale(frame.field.width, frame.field.height);
     assert.ok(frame.field.playWidth / 3 >= 44);
     for (const [i, pad] of targets.entries()) {
         assert.ok(pad.width >= 44 && pad.height >= 44, JSON.stringify(pad));
@@ -218,8 +218,66 @@ async function skillShot(page) {
     await page.shows(/Skill shot \+[\d,]+/);
     await page.shows(/Reflex/);
     assert.deepEqual(await fits(page, 360, 600), field);
+    // Previewing a shot runs a separate ball while this one is paused.
+    const score = (await page.text()).match(scored)?.[0];
+    assert.ok(score);
+    await tap(page, 'Menu');
+    await page.shows(/How to play/);
+    await tap(page, 'Shot map');
+    await page.shows(/Flip at 375 ms/);
+    await tap(page, 'Left catch');
+    await page.shows(/Flip at 500 ms/);
+    await tap(page, 'Back to table');
+    await page.shows(/^Resume$/m);
+    assert.equal((await page.text()).match(scored)?.[0], score);
+    await tap(page, 'Resume');
+    await page.shows(/Ball in play/);
+    assert.equal((await page.text()).match(scored)?.[0], score);
     await page.load();
     await expectBats(page, 'dd');
+}
+
+// The gold destination ring is part of the actual illustration. Check
+// that it is on screen and follows the selected shot, even on short phones.
+const destination = (x, y) => `(() => {
+    const diagram = [...document.querySelectorAll('canvas')]
+        .filter(c => c.getBoundingClientRect().height > 160).at(-1);
+    if (!diagram) return false;
+    const box = diagram.getBoundingClientRect();
+    if (box.left < 0 || box.top < 0 || box.bottom > innerHeight || box.right > innerWidth) return false;
+    const scale = (${tableScale})(box.width, box.height);
+    const ctx = diagram.getContext('2d');
+    const rx = scale * diagram.width / box.width, ry = scale * diagram.height / box.height;
+    let gold = 0;
+    for (let i = 0; i < 24; i++) {
+        const a = i * Math.PI / 12;
+        const u = diagram.width / 2 + (${x} - 205 + Math.cos(a) * 12) * rx;
+        const v = diagram.height / 2 + (${y} - 300 + Math.sin(a) * 12) * ry;
+        const [r, g, b] = ctx.getImageData(u, v, 1, 1).data;
+        if (r > 150 && g > 100 && r > g && g > b + 36) gold++;
+    }
+    return gold >= 8;
+})()`;
+
+async function shotMap(page) {
+    await tap(page, 'Shot map');
+    await page.shows(/Flip at 375 ms/);
+    await page.wait(destination(260, 106));
+    for (const [button, ms, x, y] of [
+        ['Earlier flip', 250, 295, 324], ['Later flip', 375, 260, 106],
+        ['Later flip', 467, 246, 87], ['Later flip', 567, 101, 83],
+        ['Later flip', 575, 70, 212], ['Later flip', 600, 87, 24],
+        ['Left catch', 500, 258, 108], ['Later flip', 600, 206, 127],
+        ['Earlier flip', 500, 258, 108], ['Earlier flip', 467, 243, 86],
+        ['Earlier flip', 442, 228, 98], ['Earlier flip', 292, 70, 212],
+        ['Earlier flip', 250, 90, 324],
+    ]) {
+        await tap(page, button);
+        await page.shows(new RegExp(`Flip at ${ms} ms`));
+        await page.wait(destination(x, y));
+    }
+    await tap(page, 'Guide text');
+    await page.shows(/How to play/);
 }
 
 async function menu(page) {
@@ -236,6 +294,7 @@ async function menu(page) {
     await page.shows(/How to play/);
     await page.shows(/Hold\s+to\s+catch\s+a\s+return/);
     await page.shows(/Tap\s+the\s+middle\s+to\s+nudge\s+up/);
+    await shotMap(page);
     await tap(page, 'Mute');
     await page.shows(/Unmute/);
     await tap(page, 'Unmute');

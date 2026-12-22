@@ -3,7 +3,7 @@ mod guide;
 pub(super) use guide::{active, charging};
 
 use nsh_core::prelude::*;
-use pinball_core::{BallReturn, BallStatus, MissionStatus, Rank, Status};
+use pinball_core::{BallReturn, BallStatus, MissionStatus, Rank, Side, Status};
 
 use crate::{
     Session,
@@ -406,6 +406,53 @@ fn nudge_hint(portrait: bool) -> View {
     } else {
         view().child(hint)
     }
+}
+
+// Show the controls for the held side in order from hinge to tip.
+pub(super) fn shot_key(session: Session) -> View {
+    let side = computed(move || session.play.motion.get().aiming);
+    let cue = |(name, mark, color)| {
+        view()
+            .flex_1()
+            .items_center()
+            .gap(px(2.))
+            .child(typeface(name, 13., color).font_weight(FontWeight::BOLD))
+            .child(typeface(mark, 12., MUTED))
+    };
+    let title = row()
+        .gap_3()
+        .child(rule().flex_1())
+        .child(label(move || match side.get() {
+            Some(Side::Left) => "LEFT FLIPPER",
+            Some(Side::Right) => "RIGHT FLIPPER",
+            None => "FLIPPER MARKS",
+        }))
+        .child(rule().flex_1());
+    view()
+        .h(px(64.))
+        .gap_1()
+        .child(title)
+        .child(dynamic(move || {
+            let (left, right) = match side.get() {
+                Some(Side::Right) => (
+                    ("Bumpers", "Before blue", PEACH),
+                    ("Orbit", "Green tip", CYAN),
+                ),
+                Some(Side::Left) => (
+                    ("Hyper", "Purple tip", 0xd9adff),
+                    ("Bumpers", "Past blue", PEACH),
+                ),
+                None => (
+                    ("Hyper", "Left tip", 0xd9adff),
+                    ("Orbit", "Right tip", CYAN),
+                ),
+            };
+            row()
+                .gap(px(6.))
+                .child(cue(left))
+                .child(cue(("Ramp", "Blue mark", 0x70cdff)))
+                .child(cue(right))
+        }))
 }
 
 pub(super) fn compact_mission(session: Session, portrait: bool) -> View {

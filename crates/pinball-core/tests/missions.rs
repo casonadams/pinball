@@ -183,11 +183,14 @@ fn an_expired_mission_points_to_fuel_then_back_to_the_selector() {
 #[test]
 fn ball_selects_a_mission_at_the_target_bank_then_accepts_it_on_the_ramp() {
     let mut table = pinball_core::Table::default();
-    table.launch(0.700 / 0.85);
+    table.launch(0.729 / 0.85);
+    table.set_flipper(pinball_core::Side::Right, true);
     let mut selected = false;
-    for tick in 0..420 {
-        if tick == 314 {
-            table.set_flipper(pinball_core::Side::Right, true);
+    for tick in 0..560 {
+        match tick {
+            400 => table.set_flipper(pinball_core::Side::Right, false),
+            456 => table.set_flipper(pinball_core::Side::Right, true),
+            _ => {}
         }
         table.tick();
         match table.status().mission {
@@ -304,12 +307,12 @@ fn three_played_cadet_missions_promote_to_ensign_without_nudging() {
 }
 
 fn catch_at_right_pivot(table: &mut pinball_core::Table) {
-    for _ in 0..460 {
+    for _ in 0..560 {
         table.tick();
     }
     let (x, y) = table.position();
     assert!(
-        table.is_live() && (211.0..222.0).contains(&x) && (410.0..417.0).contains(&y),
+        table.is_live() && (258.0..261.0).contains(&x) && (503.0..506.0).contains(&y),
         "missed catch at ({x}, {y})"
     );
 }
@@ -318,7 +321,7 @@ fn shoot_from_catch(table: &mut pinball_core::Table, shot: Shot) {
     use pinball_core::Side;
 
     table.set_flipper(Side::Right, false);
-    let roll = if shot == Shot::LaunchRamp { 43 } else { 66 };
+    let roll = if shot == Shot::LaunchRamp { 56 } else { 72 };
     for _ in 0..roll {
         table.tick();
     }

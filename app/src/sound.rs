@@ -17,6 +17,10 @@ use super::{play::Play, records::Records};
 pub(super) struct Audio {
     records: Records,
     unavailable: Signal<bool>,
+    blocked: Signal<bool>,
+    pub(super) clips: Signal<bool>,
+    #[cfg(target_arch = "wasm32")]
+    retry: Stored<std::rc::Rc<Cell<bool>>>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -161,13 +165,17 @@ impl Audio {
         let audio = Self {
             records,
             unavailable: signal(false),
+            blocked: signal(false),
+            clips: signal(false),
+            #[cfg(target_arch = "wasm32")]
+            retry: stored(std::rc::Rc::new(Cell::new(false))),
         };
         let play_cue = player(audio);
         let current = computed(move || Snapshot::capture(play));
         let previous = Cell::new(None);
         effect(move || {
             let next = current.get();
-            let muted = audio.muted();
+            let muted = audio.muted() || audio.blocked();
             let Some((old, was_muted)) = previous.replace(Some((next, muted))) else {
                 return;
             };
@@ -191,7 +199,26 @@ impl Audio {
         self.unavailable.get()
     }
 
+    pub(super) fn blocked(self) -> bool {
+        self.blocked.get()
+    }
+
+    pub(super) fn can_choose_clips(self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        return browser::can_choose_clips();
+        #[cfg(not(target_arch = "wasm32"))]
+        false
+    }
+
     pub(super) fn toggle(self) {
-        self.records.toggle_sound();
+        // A native release can restore sound before NSH receives the
+        // button press. Never interpret that same retry as a mute.
+        #[cfg(target_arch = "wasm32")]
+        if self.retry.with(|retry| retry.replace(false)) {
+            return;
+        }
+        if !self.blocked() || self.muted() {
+            self.records.toggle_sound();
+        }
     }
 }

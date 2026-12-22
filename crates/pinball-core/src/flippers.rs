@@ -1,6 +1,12 @@
 use crate::{Ball, Capsule, FLIPPER_RADIUS, STEP, Side, Surface};
 
-pub(super) const FLIPPER_PIVOTS: [(f32, f32); 2] = [(78.0, 430.0), (222.0, 430.0)];
+pub const FLIPPER_Y: f32 = crate::HEIGHT - 70.0;
+pub(super) const REACH: f32 = FLIPPER_Y - 40.0;
+pub(super) const FLIPPER_PIVOTS: [(f32, f32); 2] = [
+    (crate::CENTER_X - 72.0, FLIPPER_Y),
+    (crate::CENTER_X + 72.0, FLIPPER_Y),
+];
+const LENGTH_SQUARED: f32 = 56.0 * 56.0 + 22.0 * 22.0;
 // Four ticks at 120 Hz. Each substep moves the tip less than a ball radius.
 const TRAVEL: u8 = 4 * crate::SUBSTEPS as u8;
 
@@ -15,7 +21,7 @@ impl Flipper {
     fn at(index: usize, lift: u8) -> Self {
         let (x, y) = FLIPPER_PIVOTS[index];
         let height = 22.0 - 44.0 * f32::from(lift) / f32::from(TRAVEL);
-        let arm = (56.0_f32.powi(2) + 22.0_f32.powi(2) - height * height).sqrt();
+        let arm = (LENGTH_SQUARED - height * height).sqrt();
         Self {
             pivot: (x, y),
             tip: (x + [arm, -arm][index], y + height),
@@ -77,18 +83,18 @@ impl Sweep {
     }
 
     pub(super) fn collide(self, ball: &mut Ball) {
-        if ball.y < 390.0 {
+        if ball.y < REACH {
             return;
         }
         for i in 0..FLIPPER_PIVOTS.len() {
             let bat = Flipper::at(i, self.to[i]);
             // Only the upstroke drives a shot, including the last step before
             // the arm stops. Releasing a cradle lets gravity take over.
-            let tip_velocity = if self.to[i] > self.from[i] {
-                let old = Flipper::at(i, self.from[i]).tip;
-                ((bat.tip.0 - old.0) / STEP, (bat.tip.1 - old.1) / STEP)
+            let surface = if self.to[i] > self.from[i] {
+                let old = Flipper::at(i, self.from[i]);
+                Surface::Stroke(Stroke::between(old, bat))
             } else {
-                (0.0, 0.0)
+                Surface::Rubber
             };
             ball.contact(
                 Capsule {
@@ -96,8 +102,46 @@ impl Sweep {
                     end: bat.tip,
                     radius: FLIPPER_RADIUS,
                 },
-                Surface::Slide { tip_velocity },
+                surface,
             );
         }
+    }
+}
+
+/// Velocity of the center of the tip and the signed surface speed of
+/// the rubber around it. There is no motor impulse on a stationary bat.
+pub(super) struct Stroke {
+    velocity: (f32, f32),
+    rim: f32,
+}
+
+impl Stroke {
+    fn between(old: Flipper, bat: Flipper) -> Self {
+        let vx = (bat.tip.0 - old.tip.0) / STEP;
+        let vy = (bat.tip.1 - old.tip.1) / STEP;
+        let omega = ((vx * vx + vy * vy) / LENGTH_SQUARED).sqrt();
+        let direction = (bat.pivot.0 - bat.tip.0).signum();
+        Self {
+            velocity: (vx, vy),
+            rim: direction * omega * FLIPPER_RADIUS,
+        }
+    }
+
+    pub(super) fn hit(&self, ball: &mut Ball, (lever, nx, ny): (f32, f32, f32)) -> crate::Contact {
+        let (vx, vy) = self.velocity;
+        let face = lever * (vx * nx + vy * ny).max(0.0);
+        let closing = face - (ball.dx * nx + ball.dy * ny);
+        if closing <= 0.0 {
+            return crate::Contact::Near;
+        }
+        // The rubber grips a rolling ball nearer the heel. As contact
+        // shortens towards the tip, more of the sideways roll survives.
+        let slip = self.rim - (ball.dy * nx - ball.dx * ny);
+        let grip = 0.14 * (1.0 - 1.8 * lever * lever).max(0.0);
+        let limit = 0.6 * closing.min(face);
+        let traction = (grip * slip).clamp(-limit, limit);
+        ball.dx += nx * closing - ny * traction;
+        ball.dy += ny * closing + nx * traction;
+        crate::Contact::Impact
     }
 }

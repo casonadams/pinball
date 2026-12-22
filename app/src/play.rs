@@ -61,6 +61,11 @@ struct Charge {
     started: Instant,
 }
 
+struct Timeline {
+    last: Instant,
+    clock: FrameClock,
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Play {
     pub(super) motion: Signal<Motion>,
@@ -69,6 +74,7 @@ pub(super) struct Play {
     flippers: Signal<[Hold; 2]>,
     charge: Signal<Option<Charge>>,
     pull: Signal<f32>,
+    timeline: Stored<Option<Timeline>>,
 }
 
 impl Play {
@@ -80,6 +86,7 @@ impl Play {
             flippers: signal([Hold::default(), Hold::default()]),
             charge: signal(None),
             pull: signal(0.),
+            timeline: stored(None),
         };
         #[cfg(target_arch = "wasm32")]
         pointers::watch(play);
@@ -176,6 +183,7 @@ impl Play {
     }
 
     fn nudge(self, direction: Nudge) {
+        self.advance();
         // Only the table knows whether the ball can move on this tap.
         let previous = self.table.get_untracked().status().nudges;
         self.table.update(|table| table.nudge(direction));
@@ -198,6 +206,9 @@ impl Play {
             }
         });
         if let Some(active) = changed {
+            // A press between paints must not change the part of the
+            // roll that happened before the player's finger landed.
+            self.advance();
             self.table.update(|table| table.set_flipper(side, active));
         }
     }
@@ -252,9 +263,53 @@ impl Play {
         let live = computed(move || self.table.get().is_live());
         effect(move || {
             if !self.paused() && live.get() {
-                let task = spawn(tick_table(self));
-                cleanup(move || task.cancel());
+                self.timeline.with(|timeline| {
+                    *timeline = Some(Timeline {
+                        last: Instant::now(),
+                        clock: FrameClock::default(),
+                    });
+                });
+                let task = spawn(async move {
+                    while self.table.get_untracked().is_live() {
+                        next_frame().await;
+                        self.advance();
+                    }
+                });
+                cleanup(move || {
+                    task.cancel();
+                    self.timeline.with(|timeline| *timeline = None);
+                });
             }
+        });
+    }
+
+    fn advance(self) {
+        // Inputs and paints share one fractional 120 Hz clock. Finish
+        // borrowing it before a drain can stop the animation task.
+        let ticks = self.timeline.with(|timeline| {
+            let Some(timeline) = timeline else { return 0 };
+            let now = Instant::now();
+            let ticks = timeline.clock.advance(now - timeline.last);
+            timeline.last = now;
+            ticks
+        });
+        if ticks == 0 {
+            return;
+        }
+        let mut motion = self.motion.get_untracked();
+        // A score change and its contact reach the HUD and sound together.
+        batch(|| {
+            self.table.update(|state| {
+                for _ in 0..ticks {
+                    if !state.is_live() {
+                        break;
+                    }
+                    let previous = state.status();
+                    let hit = state.tick();
+                    motion.sample(state, (previous, hit));
+                }
+            });
+            self.motion.set(motion);
         });
     }
 }
@@ -268,37 +323,4 @@ fn flipper_index(side: Side) -> usize {
 
 fn charge_strength(start: Instant) -> f32 {
     (start.elapsed().as_secs_f32() / 0.85).min(1.0)
-}
-
-async fn tick_table(play: Play) {
-    let table = play.table;
-    let mut last = Instant::now();
-    let mut clock = FrameClock::default();
-    while table.get().is_live() {
-        // Wake on the display boundary so a press does not wait for a
-        // separate timer and then another frame for its first painted stroke.
-        // FrameClock still owns the fixed 120 Hz simulation cadence.
-        next_frame().await;
-        let now = Instant::now();
-        let ticks = clock.advance(now - last);
-        last = now;
-        if ticks != 0 {
-            let mut motion = play.motion.get_untracked();
-            // A score change and the contact that caused it must reach the
-            // HUD and sound together, even on a frame containing several hits.
-            batch(|| {
-                table.update(|state| {
-                    for _ in 0..ticks {
-                        if !state.is_live() {
-                            break;
-                        }
-                        let previous = state.status();
-                        let hit = state.tick();
-                        motion.sample(state, (previous, hit));
-                    }
-                });
-                play.motion.set(motion);
-            });
-        }
-    }
 }

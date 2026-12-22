@@ -52,7 +52,7 @@ export const liveCanvas = `[...document.querySelectorAll('canvas')]
 
 // CSS pixels per table unit, including the cabinet bevel.
 export function tableScale(width, height) {
-    return Math.min(width / 376, height / 524);
+    return Math.min(width / 474, height / 614);
 }
 
 // The moving layer is transparent outside the ball, arms and effects.
@@ -66,7 +66,7 @@ const painted = check => `(() => {
     const sx = scale * canvas.width / width, sy = scale * canvas.height / height;
     const ink = (x, y, w = 0, h = 0) => {
         const { data } = ctx.getImageData(
-            canvas.width / 2 + (x - 150) * sx, canvas.height / 2 + (y - 255) * sy,
+            canvas.width / 2 + (x - 205) * sx, canvas.height / 2 + (y - 300) * sy,
             Math.max(1, w * sx), Math.max(1, h * sy)
         );
         for (let i = 3; i < data.length; i += 4) if (data[i] > 160) return true;
@@ -75,23 +75,27 @@ const painted = check => `(() => {
     return ${check};
 })()`;
 
-export const plunger = painted('ink(284, 476)');
+export const plunger = painted('ink(394, 566)');
+export const aboveFlippers = painted('ink(125, 359, 157, 87)');
+// The moving ring at the top of the green exit, above the static rim.
+export const greenExit = painted('ink(59, 190, 10, 6)');
 
-export const flipperPixels = painted(`[112, 188].map(x => {
-    const up = ink(x, 416.6), down = ink(x, 443.4);
+export const flipperPixels = painted(`[155, 229].map(x => {
+    const up = ink(x, 506.6), down = ink(x, 533.4);
     return up === down ? '?' : up ? 'u' : 'd';
 }).join('')`);
 
 // The brief chevrons moving across the left, top and right rails.
 export const nudgePixels = painted(`[
-    ink(-27, 247, 19, 16), ink(142, 0, 16, 19), ink(308, 247, 19, 16)
+    ink(-19, 292, 20, 16), ink(197, 0, 16, 19), ink(410, 292, 20, 16)
 ].map(Number).join('')`);
 
-// The leading edge of the ball as it crosses each mark on a lowered arm.
+// Press as the leading edge reaches the start of the colored insert.
+// A touch can take another frame to reach the page after this paint.
 export const shotMarks = {
-    ramp: painted('ink(187.5, 427)'),
-    orbit: painted('ink(162, 437)'),
-    hyper: painted('ink(135, 436)'),
+    ramp: painted('ink(223, 519)'),
+    orbit: painted('ink(204, 527)'),
+    hyper: painted('ink(180, 527)'),
 };
 
 export const expectBats = (page, state) => page.wait(`${flipperPixels} === '${state}'`);
@@ -111,15 +115,15 @@ export async function checkCatchAndFlip(page, mobile) {
 
     // A weak launch returns to the right flipper. Watch the ball settle at
     // the hinge, roll along the lowered face, then climb above both bats.
-    const caught = painted('ink(217, 415)');
+    const caught = painted('ink(259, 504)');
     await page.wait(caught);
     await delay(1000);
     assert.ok(await page.evaluate(caught), 'Held flipper did not keep the catch');
     await lower();
     await expectBats(page, 'dd');
-    await page.wait(painted('ink(198, 426)'));
+    await page.wait(painted('ink(234, 516)'));
     await raise();
-    await page.wait(painted('ink(115, 305, 120, 70)'));
+    await page.wait(aboveFlippers);
     await lower();
     await page.load();
     await expectBats(page, 'dd');
@@ -149,7 +153,7 @@ export async function offlineGame(page, mobile) {
     const text = await page.text();
     assert.match(text, /Game over/);
     const score = text.match(/Final score\s+([1-9][\d,]*)/)?.[1];
-    assert.equal(score, '96,000', text);
+    assert.equal(score, '112,500', text);
     await (mobile ? tap : click)(page, 'New game');
     await page.shows(fresh);
     await page('Network.setBlockedURLs', { urls: [] });

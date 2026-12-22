@@ -107,7 +107,7 @@ fn keyboard_guide(session: Session) -> View {
     ))
 }
 
-fn portrait(session: Session, (_, h): (f32, f32)) -> View {
+fn portrait(session: Session, (w, h): (f32, f32)) -> View {
     let play = session.play;
     let status = session.status;
     let margin = if h >= 700. { 12. } else { 6. };
@@ -118,6 +118,9 @@ fn portrait(session: Session, (_, h): (f32, f32)) -> View {
         .child(controls::sound_button(session.audio, true))
         .child(controls::pause_button(play).flex_grow(0.).min_w(px(105.)));
     let pad_height = (h * 0.09).clamp(58., 76.);
+    // Only use surplus vertical space. Never take pixels from the table.
+    let table_height = (w.min(640.) - 12.) / art::ASPECT;
+    let room_for_key = h - 2. * margin - pad_height - table_height >= 230.;
     let pads = row()
         .gap(px(6.))
         .child(controls::flipper(play, Side::Left).h(px(pad_height)))
@@ -136,6 +139,7 @@ fn portrait(session: Session, (_, h): (f32, f32)) -> View {
             .child(hud::compact_mission(session, true).min_h(px(54.)))
             .child(hud::warning(session.records))
             .child(table(session).flex_1())
+            .child(room_for_key.then(|| hud::shot_key(session)))
             .child(pads),
     )
 }

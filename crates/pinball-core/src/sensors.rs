@@ -24,51 +24,51 @@ pub const SENSORS: &[Sensor] = &[
         TableEvent::Reentry(Spot::Bottom),
     ),
     gate(
-        (205.0, 200.0),
+        (215.0, 207.0),
         9.0,
         TableEvent::Lane(Lane::Launch(Spot::Top)),
     ),
     gate(
-        (227.0, 200.0),
+        (242.0, 207.0),
         9.0,
         TableEvent::Lane(Lane::Launch(Spot::Middle)),
     ),
     gate(
-        (249.0, 200.0),
+        (269.0, 207.0),
         9.0,
         TableEvent::Lane(Lane::Launch(Spot::Bottom)),
     ),
     gate(
-        (60.0, 388.0),
+        (51.0, 452.0),
         12.0,
         TableEvent::Lane(Lane::Return(Side::Left)),
     ),
     gate(
-        (224.0, 388.0),
+        (333.0, 452.0),
         12.0,
         TableEvent::Lane(Lane::Return(Side::Right)),
     ),
-    gate((15.0, 417.0), 12.0, TableEvent::Lane(Lane::Out(Side::Left))),
+    gate((13.0, 507.0), 12.0, TableEvent::Lane(Lane::Out(Side::Left))),
     gate(
-        (261.0, 417.0),
+        (371.0, 507.0),
         12.0,
         TableEvent::Lane(Lane::Out(Side::Right)),
     ),
-    gate((127.0, 335.0), 12.0, TableEvent::Lane(Lane::Bonus)),
-    gate((115.0, 142.0), 11.0, TableEvent::SpaceWarp),
-    // Keep the whole strip below the mission bank and left of the destinations.
+    gate((151.0, 356.0), 12.0, TableEvent::Lane(Lane::Bonus)),
+    gate((158.0, 139.0), 11.0, TableEvent::SpaceWarp),
+    // Keep the whole strip below the mission bank.
     fuel_gate(53.0, FuelRollover::Full),
     fuel_gate(65.0, FuelRollover::FiveSixths),
     fuel_gate(77.0, FuelRollover::TwoThirds),
     fuel_gate(89.0, FuelRollover::Half),
     fuel_gate(101.0, FuelRollover::OneThird),
     fuel_gate(113.0, FuelRollover::OneSixth),
-    gate((193.0, 341.0), 13.0, TableEvent::Spinner(1)),
-    gate((62.0, 214.0), 12.0, TableEvent::Spinner(1)),
+    gate((269.0, 330.0), 13.0, TableEvent::Spinner(1)),
+    gate((109.0, 289.0), 12.0, TableEvent::Spinner(1)),
 ];
 
 const fn fuel_gate(x: f32, level: FuelRollover) -> Sensor {
-    gate((x, 264.0), 5.0, TableEvent::Refuel(level))
+    gate((x, 254.0), 5.0, TableEvent::Refuel(level))
 }
 
 const fn gate(center: (f32, f32), half_width: f32, event: TableEvent) -> Sensor {

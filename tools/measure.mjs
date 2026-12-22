@@ -16,8 +16,8 @@ const observe = `(() => {
         const { width, height } = canvas.getBoundingClientRect();
         const scale = (${tableScale})(width, height);
         const ctx = canvas.getContext('2d');
-        const sx = (width / 2 + (x - 150) * scale) * canvas.width / width;
-        const sy = (height / 2 + (435 - 255) * scale) * canvas.height / height;
+        const sx = (width / 2 + (x - 205) * scale) * canvas.width / width;
+        const sy = (height / 2 + (525 - 300) * scale) * canvas.height / height;
         const rows = Math.ceil(33 * scale * canvas.height / height);
         const pixels = ctx.getImageData(sx - 2, sy, 5, rows).data;
         const edges = [];
@@ -52,13 +52,13 @@ const observe = `(() => {
         if (rest > 0) waiting.set(x, { t, edge: rest, frames: 0 });
     };
     window.addEventListener('keydown', event => {
-        const x = { KeyZ: 130, Slash: 170 }[event.code];
+        const x = { KeyZ: 172, Slash: 212 }[event.code];
         if (x) mark(x);
     }, true);
     window.addEventListener('pointerdown', event => {
         if (event.pointerType !== 'touch' || event.clientY < innerHeight - 70) return;
-        if (event.clientX < innerWidth / 3) mark(130);
-        if (event.clientX > 2 * innerWidth / 3) mark(170);
+        if (event.clientX < innerWidth / 3) mark(172);
+        if (event.clientX > 2 * innerWidth / 3) mark(212);
     }, true);
     requestAnimationFrame(sample);
 })()`;

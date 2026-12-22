@@ -15,6 +15,8 @@ wasm-bindgen-futures = "=0.4.79"
 web-sys = { version = "=0.3.106", features = [
     "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioContextState",
     "AudioDestinationNode", "AudioNode", "AudioParam", "GainNode",
+    "Blob", "BlobPropertyBag", "Document", "HtmlAudioElement", "HtmlMediaElement",
+    "Navigator", "Url",
     "Element", "EventTarget", "PointerEvent", "Storage", "Touch", "TouchEvent",
     "TouchList", "Window",
 ] }

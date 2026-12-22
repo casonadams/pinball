@@ -11,8 +11,17 @@ pub type Pos = (f32, f32);
 pub fn screen((x, y): Pos) -> Pos {
     // The playfield narrows at the far rail. Use the same perspective for
     // the moving ball, the raised tracks and the bed underneath them.
-    let center = pinball_core::CENTER_X;
-    (center + (x - center) * (0.9 + y * 0.0002), y)
+    let center = super::FOCUS.0;
+    (
+        center + (x - center) * (0.9 + 0.1 * y / pinball_core::HEIGHT),
+        y,
+    )
+}
+
+/// Orthographic lift above the sloping playfield, shared by the ball and rails.
+pub fn elevated(position: Pos, height: f32) -> Pos {
+    let (x, y) = screen(position);
+    (x - height * 0.08, y - height * 0.52)
 }
 
 pub fn at((x, y): Pos) -> Point<Points> {
