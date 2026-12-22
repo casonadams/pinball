@@ -17,6 +17,7 @@ pub(super) enum Notice {
     Attack(u8),
     Launch(u8),
     Kickback,
+    Fuel(u32),
     Combo,
     Jackpot(u64),
     Extra,
@@ -64,6 +65,11 @@ impl Notice {
             _ if after.extra_ball_lit && !before.extra_ball_lit => Some(Self::Outlanes),
             _ if after.center_post && !before.center_post => Some(Self::Shield),
             _ if after.replay && !before.replay => Some(Self::Replay),
+            _ if after.fuel_seconds > before.fuel_seconds
+                && !matches!(contact, TableEvent::SkillShot(_)) =>
+            {
+                Some(Self::Fuel(after.fuel_seconds - before.fuel_seconds))
+            }
             _ => None,
         }
     }
@@ -85,7 +91,7 @@ impl Notice {
             | Self::Combo
             | Self::Jackpot(_)
             | Self::Extra => 3,
-            Self::Selected | Self::Kickback => 1,
+            Self::Selected | Self::Kickback | Self::Fuel(_) => 1,
             _ => 2,
         }
     }
@@ -102,6 +108,7 @@ pub(super) enum ReturnCue {
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct Motion {
     pub aiming: Option<(Side, Aim)>,
+    pub cue_ticks: u32,
     pub tail: [(f32, f32); 6],
     pub heights: [f32; 6],
     pub contact_height: f32,
@@ -118,6 +125,7 @@ pub(super) struct Motion {
 
 impl Motion {
     pub const DURATION: u32 = TICKS_PER_SECOND * 3 / 2;
+    pub const CUE_PERIOD: u32 = TICKS_PER_SECOND * 3 / 2;
     pub const NUDGE_TICKS: u32 = TICKS_PER_SECOND / 2;
     const AIM_DISTANCE: f32 = 40.;
     const AIM_LINE: f32 = pinball_core::FLIPPER_Y - Self::AIM_DISTANCE;
@@ -136,6 +144,7 @@ impl Motion {
     }
 
     pub fn sample(&mut self, state: &Table, (previous, contact): (Status, Option<TableEvent>)) {
+        self.cue_ticks = (self.cue_ticks + 1) % Self::CUE_PERIOD;
         self.heights.rotate_left(1);
         self.heights[5] = state.elevation();
         self.tail.rotate_left(1);

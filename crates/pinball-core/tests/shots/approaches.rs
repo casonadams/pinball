@@ -8,6 +8,61 @@ use pinball_core::{
 use super::{advance, earn, enter, from_catch, launch};
 
 #[test]
+fn either_catch_has_a_full_refill_before_expiry_and_again_when_empty() {
+    use pinball_core::{FuelRollover, Lane, TICKS_PER_SECOND, Table};
+    for (side, other, rolls, shot, refill) in [
+        (
+            Left,
+            Right,
+            70..=74,
+            Hyperspace,
+            TableEvent::Refuel(FuelRollover::Full),
+        ),
+        (
+            Right,
+            Left,
+            54..=58,
+            LaunchRamp,
+            TableEvent::Lane(Lane::Bonus),
+        ),
+    ] {
+        let mut catch = Table::default();
+        if side == Left {
+            catch.set_flipper(Left, true);
+        }
+        catch.launch(1.);
+        catch.set_flipper(side, true);
+        for seconds in [3, 0] {
+            let wait = catch.status().fuel_seconds - seconds;
+            advance(&mut catch, (wait * TICKS_PER_SECOND) as usize);
+            assert_eq!(catch.status().fuel_seconds, seconds);
+            for roll in rolls.clone() {
+                let mut ball = catch;
+                ball.set_flipper(side, false);
+                advance(&mut ball, roll);
+                ball.set_flipper(side, true);
+                enter(&mut ball, shot);
+                // Let a player react to the gate cue during the climb.
+                advance(&mut ball, 36);
+                ball.set_flipper(other, true);
+                let reached = (0..300).any(|_| {
+                    if seconds > 0 {
+                        assert!(ball.status().fuel_seconds > 0);
+                    }
+                    ball.tick() == Some(refill)
+                });
+                assert!(reached, "missed {refill:?} from {side:?} at {roll}");
+                assert_eq!(ball.status().fuel_seconds, 33, "{side:?} at {roll}");
+                advance(&mut ball, 400);
+                let (x, y) = ball.flippers()[other as usize].pivot;
+                let (bx, by) = ball.position();
+                assert!((x - bx).abs() < 10. && (y - by).abs() < 20.);
+            }
+        }
+    }
+}
+
+#[test]
 fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
     for (shot, ms, delay, ticks) in [
         (YellowWormhole, 0, 268, 55),

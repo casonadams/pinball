@@ -30,11 +30,28 @@ Only the rising flipper drives a shot. A resting flipper lets the ball roll towa
 
 ### Read the next shot
 
-Look just below the flippers for the current objective and progress. **Catch the ball** to see a dotted gold path for one suggested shot. Release the flipper and the path clears. A small gold ring stays on the moving flipper. Flip again as the ball reaches the ring. The shot depends on your timing.
+Look just below the flippers for the current objective and progress. A gold pulse marks the mission shot. **Catch the ball** to see a dotted gold path for one suggested shot. Release the flipper and the path clears. A small gold ring stays on the moving flipper. Flip again as the ball reaches the ring. The shot depends on your timing.
 
 The path can be a setup for the next shot. For example, Orbit carries the ball to the upper lanes, where an actual crossing counts toward Re-entry Training. Watch for instructions to change a gate during the ride. In portrait the instructions sit between the playfield and the controls.
 
 **After a drain**, launch again to continue the mission with fresh fuel. The current stage, hits and lowered targets carry over. If you have only selected a mission, the opening pass keeps your choice. You can still change it by hitting an orange target before you start. Fuel and timed mission features wait at the launcher. A tilt or empty tank ends an active mission. Game over ends the run.
+
+### Refill from either flipper
+
+Look just **above Orbit on the left**. The [row of six green switches](docs/refuel.webp) under the orange targets is marked **FUEL**. Roll down across a switch to top up. The leftmost switch fills the tank.
+
+A full tank lasts **33 seconds**. At **11 seconds** the timer turns gold and the switches pulse green with downward arrows. Catch the ball and the gold line shows a refill shot. At six seconds the clock turns orange. The mission and hit count stay below the flippers. With Reduce Motion enabled, the highlights stay steady.
+
+Let the ball settle on a raised flipper. Release that flipper, then press it again as the ball rolls over the mark.
+
+| Catch | Flip again at | During the ride | Catch next |
+| --- | --- | --- | --- |
+| Right | Blue mark for the ramp (about 0.47 s) | Hold both flippers to cross the bonus lane | Left |
+| Left | Purple tip for Hyperspace (about 0.6 s) | Hold right to cross the full fuel switch | Right |
+
+Both shots fill the tank. A green readout shows how many seconds you gained. If the tank reaches zero, you can still refuel, but an active mission has already ended.
+
+The refill levels decrease from left to right. Each switch tops up to a fixed level, so a crossing can score 500 points without changing the timer. Hitting all three green targets at the top also fills the tank.
 
 ### Aim past the ramp
 
@@ -140,6 +157,8 @@ Leaving the page, rotating a phone or opening a menu pauses play and clears held
 
 Keep both thumbs below the playfield in portrait. Rotate to landscape to move the flippers to the lower corners. You can tap the table with a spare finger while holding either or both flippers. Drags, canceled touches and sliding a thumb off a pad won't nudge the ball.
 
+Hold the launch pad until the charge meter fills. You can change your aim with the other thumb. Lift the launcher thumb to fire. An interrupted pull cancels safely.
+
 Lift either thumb first or both at once. A flipper stays raised while a finger on that pad or its key is still held. The game fits a usable area of 360 × 600 or 600 × 360 CSS pixels.
 
 Sound starts with a player gesture. **Unmute** plays a short chime. If the speaker turns orange, tap it to retry playback.
@@ -154,7 +173,7 @@ On an iPhone or iPad, if **Unmute** stays silent, open **Menu → Guide → Use 
 - **Combo.** Make Orbit, Ramp and Hyperspace in any order for 100,000. Each new route gives you six seconds to add a different one. The three lamps at bottom right show which routes you have made.
 - **Lane lights.** Tap left or right to move the lights in both three-lane rows. Filling a row doubles the corresponding bumper value up to ×8. Each level lasts a minute. Mission goals count physical lane passes.
 - **Kickbacks.** Each green side lane kicks the ball back once. Complete that side’s red hazard targets to relight it.
-- **Fuel.** Cross the six green switches below the mission targets. Their refill levels decrease from left to right. Each crossing is worth 500 base points, even with a full tank. Complete the green bank at the top or pass through the bonus lane to fill up.
+- **Fuel.** [Refill from either flipper](#refill-from-either-flipper) to keep the mission going. The green switches below the mission targets score 500 base points even with a full tank.
 - **Reflex shots.** A skill shot lights both green rings for five seconds. A ramp return can replace the normal award with 25,000. Hyperspace adds 25,000 to its ordinary award. Starting a mission takes precedence over a ramp reflex.
 - **Hyperspace.** The purple chute pays points, then a jackpot. Further entries raise the center post, light an extra ball at either outlane and activate the Gravity Well. Collect the well for 50,000. Keep right released during the ride for a normal left return.
 - **Wormholes.** Follow a cyan ring to the selected numbered pocket for a replay. A different pocket sends the ball to the selected exit. Watch for a ring and arrows at that exit. Hold left to catch the return from 1 or 3, or right for 2.
@@ -180,11 +199,11 @@ For a portable copy, run `mise run zip` with Node.js installed. Extract `dist/Io
 | `mise run rust` | Formatting, Clippy, Wasm compilation and Rust scenarios |
 | `mise run test-traces` | Native and Wasm replays at three frame cadences, a one-ball climb to Fleet Admiral and alternate paths covering all 17 missions |
 | `mise run test-web` | Packaged entry, assets, project path and file inventory |
-| `mise run test-browser` | Desktop and touch playthroughs in fresh Chrome profiles |
-| `mise run test-missions` | Painted aim guides, a mission spanning two balls, a pocket redirect, a rollback, four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
+| `mise run test-browser` | Desktop and touch playthroughs in fresh Chrome profiles, including missed pointer events and button-only controls |
+| `mise run test-missions` | Painted aim guides, both low-fuel shots, a mission spanning two balls, a pocket redirect, a rollback, four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
 | `mise run test-timing` | One minute of frame intervals and painted flipper response |
 | `cargo run --release -p pinball-core --example openings` | Compare 9,361 scripted openings without nudges |
-| `cargo run --release -p pinball-core --example openings -- --routes` | Compare flipper use, returns by route, shot height, pocket entries, repeated shots and time in open play |
+| `cargo run --release -p pinball-core --example openings -- --routes` | Compare flipper use, fuel gains, empty tanks, returns by route, shot height, pocket entries, repeated shots and time in open play |
 | `cargo run --release -p pinball-core --example openings -- --full` | Check flipper balance across 1,177 full-power starts without a held flipper |
 | `cargo run --release -p pinball-core --example openings -- --steady` | Check for repeat loops when the player flips at the same height on every return |
 | `cargo run --release -p pinball-core --example openings -- --aimed` | Vary every shot timing in the three starter missions from a catch |

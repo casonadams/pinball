@@ -128,8 +128,8 @@ async function missedRelease(page) {
     await touch(page, 'touchEnd');
     await page.shows(/Hold to launch/);
     assert.match(await page.text(), fresh);
-    // Lose both pointer terminal events before the game sees them. The
-    // browser still reports the actual number of touches on touchend.
+    // Lose all pointer releases before the game sees them. Touch events
+    // still report the last finger leaving one pad and then the screen.
     const blocked = await page('Page.addScriptToEvaluateOnNewDocument', {
         source: `for (const name of ['pointerup', 'lostpointercapture'])
             window.addEventListener(name, event => event.stopImmediatePropagation(), true)`,
@@ -137,8 +137,13 @@ async function missedRelease(page) {
     await page.load();
     await expectBats(page, 'dd');
     await key(page, 'KeyZ', 'rawKeyDown');
-    await touch(page, 'touchStart',
-        await point(page, 'Left flipper', 4), await point(page, 'Right flipper', 8));
+    const left = await point(page, 'Left flipper', 4);
+    const right = await point(page, 'Right flipper', 8);
+    await touch(page, 'touchStart', left, right);
+    await expectBats(page, 'uu');
+    await touch(page, 'touchEnd', right);
+    await expectBats(page, 'ud');
+    await touch(page, 'touchStart', left, right);
     await expectBats(page, 'uu');
     await touch(page, 'touchEnd');
     await expectBats(page, 'ud');

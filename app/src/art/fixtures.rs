@@ -2,8 +2,8 @@ use std::f32::consts::TAU;
 
 use nsh_core::prelude::*;
 use pinball_core::{
-    FIXTURES, Fixture, FixtureKind, Lane, SENSORS, SLING_BACKS, Spot, TableEvent, Target,
-    TargetBank,
+    FIXTURES, Fixture, FixtureKind, FuelRollover, Lane, SENSORS, SLING_BACKS, Spot, TableEvent,
+    Target, TargetBank,
 };
 
 use super::{
@@ -64,7 +64,13 @@ fn switches(ink: &mut Ink, lights: Lights) {
                 }
                 continue;
             }
-            TableEvent::Refuel(_) => 0x5bf8a9,
+            TableEvent::Refuel(level) => {
+                if level == FuelRollover::OneSixth {
+                    super::cues::fuel_label(ink, pos, lights.refuel);
+                }
+                gate(ink, (pos, w), 0x5bf8a9);
+                continue;
+            }
             TableEvent::Spinner(_) => 0xf69765,
             TableEvent::SpaceWarp => 0xf09fef,
             TableEvent::Lane(Lane::Bonus) if lit => {

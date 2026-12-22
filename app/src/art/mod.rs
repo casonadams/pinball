@@ -2,6 +2,7 @@ mod aim;
 mod cabinet;
 mod coach;
 mod cosmos;
+mod cues;
 mod effects;
 mod fixtures;
 mod ink;
@@ -48,6 +49,7 @@ struct Lights {
     hyper: bool,
     destination: Option<Shot>,
     riding: Option<Shot>,
+    refuel: bool,
 }
 
 impl Lights {
@@ -68,6 +70,8 @@ impl Lights {
             hyper: s.hyperspace_reflex_lit,
             destination: s.wormhole_destination,
             riding: table.active_shot(),
+            refuel: crate::guidance::needs_fuel(s)
+                || s.goal() == Some(pinball_core::MissionGoal::Refuel),
             ..Self::default()
         };
         for (i, f) in FIXTURES.iter().enumerate() {
@@ -176,7 +180,12 @@ pub fn table(play: Play, area: Signal<Pos>) -> View {
         .child(layer(move || {
             let mut ink = stage(area.get());
             let plan = preview.get();
-            live::draw(&mut ink, play.table.get(), (play.pull(), play.motion.get(), plan.as_deref()));
+            let table = play.table.get();
+            let motion = play.motion.get();
+            if table.is_live() && !table.status().tilt_active() && !table.recovering() {
+                cues::draw(&mut ink, lights.get(), motion.cue_ticks);
+            }
+            live::draw(&mut ink, table, (play.pull(), motion, plan.as_deref()));
             ink.0
         }))
 }

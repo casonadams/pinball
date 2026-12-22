@@ -10,10 +10,9 @@ Extract the whole archive. From the directory containing this file, run
 
     python3 -m http.server 4173 --bind 127.0.0.1
 
-On Windows, use py -m http.server 4173 --bind 127.0.0.1
-
-Open http://127.0.0.1:4173/pinball/ in a browser.
-Keep the terminal running while loading the table. Press Ctrl+C to stop it.
+On Windows, replace python3 with py. Open http://127.0.0.1:4173/pinball/
+in a browser. Once the table loads, you can stop the server with Ctrl+C
+and finish the game offline.
 
 Hold Space, the launch pad or the ball in the right-hand launch lane.
 Watch the side lights fill and release to shoot. A quick tap works too.
@@ -27,8 +26,13 @@ The next shot and progress appear below the flippers. Catch to see a
 gold path. Release, then flip at the gold ring. Gold chevrons show where
 to catch. Switches 1 and 2 return right. Switches 3 through 6 return left.
 
-Launch after a drain to resume with fresh fuel and the same progress.
-An empty tank, a tilt or a new game ends your mission.
+The mission shot pulses gold. Drains keep progress and refill the tank.
+Empty fuel, a tilt or a new game ends the mission.
+
+At 11 seconds, roll down across the green FUEL strip above Orbit on the
+left. The leftmost switch fills the tank. Reduce Motion keeps cues steady.
+From a right catch, flip on blue and hold both on the ramp to fill up.
+From the left, flip at the purple tip and hold right on Hyper.
 
 Try Target Practice
 
@@ -37,8 +41,7 @@ Try Target Practice
 3. Release right, wait for the green tip, then flip and hold.
    Leave left released so Orbit feeds the bumpers. Repeat for eight hits.
 
-For the gold Medal targets, flip just before or after the blue mark on
-the right. For the ramp, flip on blue from either side.
+Aim just before or after blue on the right for the gold Medal targets.
 
 Try the ramp gate after a mission. Once the ball enters the blue ramp,
 press left. Hold left alone for orange targets or both for red hazards.
@@ -57,9 +60,6 @@ A short Orbit feeds left and a short Hyperspace feeds right.
 
 If Unmute stays silent on an iPhone or iPad, try Use audio clips in
 the Guide when available. Listen for the test chime.
-
-The app needs a web server for WebAssembly and project-relative paths.
-It can finish a game offline once loaded.
 
 See pinball/THIRD_PARTY.txt and pinball/browser.*/LICENSES.txt for notices.
 """

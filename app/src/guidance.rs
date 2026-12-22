@@ -1,8 +1,8 @@
 //! One recommendation for the shot from a catch. The HUD and the marks on
 //! the table share it. The timing only ever drives a copy of the live ball.
 use pinball_core::{
-    GateTarget, MissionGoal as Goal, MissionStatus, Rank, Shot, Side, Spot, Status, Target,
-    TargetBank,
+    BallStatus, GateTarget, MissionGoal as Goal, MissionStatus, Rank, Shot, Side, Spot, Status,
+    Target, TargetBank,
 };
 
 pub const HINGE: u32 = 30;
@@ -36,17 +36,26 @@ const HYPER: Aim = aim(
     "Release, then flip at the purple tip for Hyper.",
 );
 const TO_LEFT: Aim = aim(TIP, "Green tip", "Green tip, then hold left on Orbit.");
-const TO_RIGHT: Aim = aim(TIP, "Purple tip", "Purple tip, then hold right to refuel.");
+const TO_RIGHT: Aim = aim(
+    TIP,
+    "Purple tip",
+    "Purple tip, then hold right to switch sides.",
+);
+const REFUEL_LEFT: Aim = aim(TIP, "Purple tip", "Refuel · Purple tip, then hold right.");
+
+// A third of a tank leaves time to catch, aim and retry a missed shot.
+pub fn needs_fuel(s: Status) -> bool {
+    matches!(s.ball, BallStatus::Live(_)) && !s.tilt_active() && s.fuel_seconds <= 11
+}
 
 pub fn from_catch(side: Side, s: Status) -> Aim {
     if s.gravity_well {
         return aim(BLUE, "Blue mark", "Flip on blue for the well. Catch right.");
     }
-    if s.out_of_fuel() {
-        return if side == Side::Right {
-            TO_LEFT
-        } else {
-            TO_RIGHT
+    if needs_fuel(s) {
+        return match side {
+            Side::Right => aim(BLUE, "Blue mark", "Refuel · Flip on blue, then hold both."),
+            Side::Left => REFUEL_LEFT,
         };
     }
     if side == Side::Right && via_red_exit(s) {
@@ -113,12 +122,20 @@ fn gate_shot(side: Side, gate: GateTarget, goal: Option<Goal>) -> Aim {
             "Flip on blue. Tap to switch sides or hold right.",
         ),
         (Side::Left, GateTarget::LeftReturn) => RAMP,
+        (Side::Left, GateTarget::Refuel) => REFUEL_LEFT,
         (Side::Left, _) => TO_RIGHT,
     }
 }
 
 fn from_left(s: Status) -> Aim {
-    if s.fuel_seconds < 12 || s.bonus_lane_lit || s.guides_shot(Shot::Orbit) {
+    if s.bonus_lane_lit {
+        return aim(
+            TIP,
+            "Purple tip",
+            "Purple tip, then hold right for the bonus.",
+        );
+    }
+    if s.guides_shot(Shot::Orbit) {
         return TO_RIGHT;
     }
     if s.guides_shot(Shot::LaunchRamp) {

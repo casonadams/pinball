@@ -16,6 +16,9 @@ struct Totals {
     rail_entries: u32,
     targets: u32,
     bumpers: u32,
+    fuel_switches: u32,
+    fuel_increases: u32,
+    ran_dry: u32,
     distances: Vec<f32>,
 }
 
@@ -96,6 +99,8 @@ impl Totals {
         table.launch(ms as f32 / 1000. / 0.85);
         let mut previous = None;
         let mut ascent = Ascent::default();
+        let mut fuel = table.status().fuel_seconds;
+        let mut empty = false;
         for tick in 0..60 * TICKS_PER_SECOND {
             let before = player.pivot - table.position().1;
             let free = table.active_shot().is_none() && !table.recovering();
@@ -108,6 +113,10 @@ impl Totals {
                 break;
             }
             self.ticks += 1;
+            let remaining = table.status().fuel_seconds;
+            self.observe_fuel(event, (fuel, remaining));
+            fuel = remaining;
+            empty |= fuel == 0;
             let height = player.pivot - table.position().1;
             if free && before <= 44. && height > 44. {
                 ascent.cross(tick, height);
@@ -121,6 +130,15 @@ impl Totals {
             if let Some(distance) = ascent.sample(height, contact || current.is_some()) {
                 self.distances.push(distance);
             }
+        }
+        self.ran_dry += u32::from(empty);
+    }
+
+    fn observe_fuel(&mut self, event: Option<TableEvent>, (before, after): (u32, u32)) {
+        if matches!(event, Some(TableEvent::Refuel(_))) {
+            self.fuel_switches += 1;
+            // Count gains the player can see on the whole-second clock.
+            self.fuel_increases += u32::from(after > before);
         }
     }
 
@@ -202,6 +220,10 @@ fn print_results(mut total: Totals) {
     let minutes = f64::from(total.ticks) / f64::from(60 * TICKS_PER_SECOND);
     let percent = 100. * f64::from(total.riding) / f64::from(total.ticks);
     println!("{games} first balls, {minutes:.2} minutes, {percent:.2}% on rails or in pockets");
+    println!(
+        "Fuel: {} of {} switch crossings raised the timer, {} balls ran dry at least once",
+        total.fuel_increases, total.fuel_switches, total.ran_dry
+    );
     let distances = &mut total.distances;
     distances.sort_unstable_by(f32::total_cmp);
     let shots = distances.len();

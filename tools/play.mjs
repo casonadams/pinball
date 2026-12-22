@@ -82,6 +82,29 @@ export const aboveFlippers = painted('ink(125, 359, 157, 87)');
 // The moving ring at the top of the green exit, above the static rim.
 export const greenExit = painted('ink(59, 190, 10, 6)');
 
+// Look at the six switch blades, their downward arrows and the glow
+// on each shot entrance while the ball is stationary on a flipper.
+export const cueLights = painted(`(() => {
+    function light(x, y, w, h, green = false) {
+        const data = pixels(x, y, w, h);
+        let brightest = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            const [r, g, b, alpha] = data.subarray(i, i + 4);
+            if (green ? g > 195 && g > b + 25 && g > r + 60 : r > 205 && g > 145 && b < 155) {
+                brightest = Math.max(brightest, alpha);
+            }
+        }
+        return brightest;
+    }
+    const blades = [62, 73, 84, 96, 107, 118];
+    return {
+        green: blades.filter(x => light(x - 3, 252, 6, 5, true) > 180).length,
+        arrows: blades.map(x => light(x - 4, 243, 8, 6, true)),
+        ramp: light(189, 288, 8, 8),
+        orbit: light(79, 269, 8, 8),
+    };
+})()`);
+
 const goldOn = (layer, test) => painted(`(() => {
     const gold = (...box) => {
         const data = pixels(...box);

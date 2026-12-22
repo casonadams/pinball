@@ -7,7 +7,7 @@ use std::cell::Cell;
 use nsh_core::{platform::Lifecycle, prelude::*, time::Instant};
 use pinball_core::{BallStatus, FrameClock, Nudge, Side, Table};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
     Flip(Side),
     Launch,
@@ -18,10 +18,26 @@ pub(super) enum Action {
 #[derive(Clone, PartialEq)]
 pub(super) enum Source {
     Key(SharedString),
-    Touch(u32),
+    Touch {
+        id: u32,
+        target: u32,
+    },
     #[cfg(target_arch = "wasm32")]
     Finger(i32),
+    #[cfg(target_arch = "wasm32")]
+    Pad(Action),
     Activation,
+}
+
+impl Source {
+    // The target stays fixed from press to release, even after sliding
+    // off a pad. Signed browser IDs can share the host's unsigned zero.
+    pub(super) fn touch(point: &nsh_core::TouchPoint) -> Self {
+        Self::Touch {
+            id: point.id,
+            target: point.target,
+        }
+    }
 }
 
 pub(super) const PAD_ACTIONS: [(&str, Action); 3] = [
@@ -165,9 +181,63 @@ impl Play {
         }
     }
 
-    pub(super) fn activate_launcher(self) {
-        self.press(Action::Launch, Source::Activation);
-        self.release(Release {
+    // A normal pointer has already pressed the pad before the host
+    // reports a button down. Give each pad a fallback only if needed.
+    pub(super) fn button_down(self, action: Action) {
+        if let Action::Flip(side) = action
+            && self.flippers.with(|holds| {
+                holds[flipper_index(side)]
+                    .0
+                    .iter()
+                    .any(|s| !matches!(s, Source::Key(_)))
+            })
+        {
+            return;
+        }
+        self.press(action, Source::Activation);
+    }
+
+    pub(super) fn button_up(self, action: Action) {
+        match action {
+            Action::Flip(side) => {
+                if self
+                    .flippers
+                    .with(|holds| holds[flipper_index(side)].0.contains(&Source::Activation))
+                {
+                    self.change_flipper(side, |hold| hold.release(&Source::Activation));
+                }
+            }
+            Action::Launch => {
+                let Some(started) = self.button_charge() else {
+                    return;
+                };
+                // Press-up also fires on cancel. Only a completed press
+                // will call activate_launcher before the next frame.
+                spawn(async move {
+                    next_frame().await;
+                    if self.button_charge() == Some(started) {
+                        self.charge.set(None);
+                    }
+                });
+            }
+            Action::Nudge(_) | Action::Pause => {}
+        }
+    }
+
+    fn button_charge(self) -> Option<Instant> {
+        self.charge.with(|charge| {
+            charge
+                .as_ref()
+                .filter(|c| c.source == Source::Activation)
+                .map(|c| c.started)
+        })
+    }
+
+    pub(super) fn activate_launcher(self, without_pointer: bool) {
+        if without_pointer {
+            self.press(Action::Launch, Source::Activation);
+        }
+        self.release_charge(Release {
             source: &Source::Activation,
             canceled: false,
         });

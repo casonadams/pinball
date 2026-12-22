@@ -42,7 +42,7 @@ pub fn draw(ink: &mut Ink, lights: Lights) {
         }
         if reflex_lit(lights, shot) {
             let distance = radius + if guide { 6. } else { 3. };
-            shot_ring(ink, (shot, center, distance), (1.5, 0x8bfa9a));
+            shot_ring(ink, (shot, center, distance), (1.5, 0x8bfa9aff));
         }
     }
     // Illuminate the rails above the targets only while occupied. On
@@ -102,7 +102,7 @@ fn guide_marker(ink: &mut Ink, path: &ShotPath, lights: Lights) {
             3.
         };
     ink.glow((center, r * 1.7), 0xffcb4c35);
-    shot_ring(ink, (path.shot, center, r), (1.85, 0xffdc74));
+    shot_ring(ink, (path.shot, center, r), (1.85, 0xffdc74ff));
     let (x, y) = (center.0, center.1 + r + 3.);
     // Keep numbers exclusive to the three pockets. Progress lives below
     // the flippers so a remaining count can't be mistaken for an entrance.
@@ -110,12 +110,16 @@ fn guide_marker(ink: &mut Ink, path: &ShotPath, lights: Lights) {
     arrow(ink, (x, y + 5.), 0xffdc74);
 }
 
-fn shot_ring(ink: &mut Ink, (shot, center, r): (Shot, Pos, f32), (width, color): (f32, u32)) {
+pub(super) fn shot_ring(
+    ink: &mut Ink,
+    (shot, center, r): (Shot, Pos, f32),
+    (width, color): (f32, u32),
+) {
     // Keep the mouth of the track visible.
     if shot == Shot::LaunchRamp {
-        ink.arc((center, r, -2., 3.68), (width, rgb(color)));
+        ink.arc((center, r, -2., 3.68), (width, rgba(color)));
     } else {
-        ink.ring((center, r), (width, rgb(color)));
+        ink.ring((center, r), (width, rgba(color)));
     }
 }
 

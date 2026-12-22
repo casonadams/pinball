@@ -121,6 +121,9 @@ fn return_hint(cue: ReturnCue) -> (&'static str, &'static str) {
 
 fn ramp_hint(table: Table) -> (&'static str, &'static str) {
     let gate = table.upcoming_gate();
+    if gate.is_some() && guidance::needs_fuel(table.status()) {
+        return ("REFUEL", "Hold both for the bonus lane. Catch left.");
+    }
     if let Some(gate) = gate.filter(|gate| gate.open) {
         if gate.target == GateTarget::LeftReturn {
             return ("RAMP GATE", "Both down until the ball exits left.");
@@ -160,7 +163,13 @@ fn track_hint(table: Table, shot: Shot) -> (&'static str, &'static str) {
     let s = table.status();
     match shot {
         Shot::Hyperspace if table.upcoming_gate().is_some() => {
-            ("HYPER GATE", "Hold right to refuel or stay left to catch.")
+            if guidance::needs_fuel(s) || s.goal() == Some(MissionGoal::Refuel) {
+                ("REFUEL", "Hold right to refuel. Catch right.")
+            } else if s.bonus_lane_lit {
+                ("BONUS LANE", "Hold right for the bonus lane. Catch right.")
+            } else {
+                ("HYPER GATE", "Hold right to switch sides or stay left.")
+            }
         }
         Shot::Hyperspace => ("HYPER RETURN", "Hold the left flipper to catch."),
         Shot::Orbit
@@ -218,11 +227,11 @@ fn guide_card(session: Session) -> (&'static str, &'static str) {
     }
     match table.active_shot() {
         Some(shot @ (Shot::Hyperspace | Shot::Orbit)) => track_hint(table, shot),
+        _ if guidance::needs_fuel(s) => ("REFUEL", "Cross the green strip above Orbit."),
         _ if s.guides_shot(Shot::Orbit) => ("AIM FOR ORBIT", "Flip at the green tip on the right."),
         _ if s.guides_shot(Shot::LaunchRamp) => {
             ("AIM FOR RAMP", "Catch the ball. Flip at the blue mark.")
         }
-        _ if s.fuel_seconds == 0 => ("REFUEL", "Cross the green strip below the targets."),
         _ if matches!(s.mission, MissionStatus::Active { .. }) => {
             ("MISSION", "Follow the gold arrows to the next target.")
         }
@@ -324,7 +333,7 @@ fn live_return(table: Table, motion: Motion) -> Option<String> {
                 format!("Promoted to {} · Hold right to catch.", rank.name())
             }
             (Shot::Hyperspace, Some(Notice::Combo)) if table.upcoming_gate().is_some() => {
-                format!("Combo +{} · Hold right to refuel.", number(Combo::AWARD))
+                format!("Combo +{} · Hold right to switch.", number(Combo::AWARD))
             }
             _ => track_hint(table, shot).1.into(),
         });
@@ -358,6 +367,7 @@ pub(super) fn message(session: Session, compact: bool) -> Option<String> {
         Some(Notice::Attack(n)) => return Some(format!("Attack bumpers ×{}", 1 << n)),
         Some(Notice::Launch(n)) => return Some(format!("Launch bumper ×{}", 1 << n)),
         Some(Notice::Kickback) => return Some("Kickback".into()),
+        Some(Notice::Fuel(gain)) => return Some(format!("Fuel +{gain}s")),
         _ => {}
     }
     if motion.skill_ticks > 0 && s.skill_shot.is_some() {
@@ -366,6 +376,9 @@ pub(super) fn message(session: Session, compact: bool) -> Option<String> {
     if compact {
         if let Some((cue, _)) = motion.return_cue {
             return Some(return_hint(cue).1.into());
+        }
+        if guidance::needs_fuel(s) {
+            return Some("Cross the green strip above Orbit.".into());
         }
         if s.combo.count() > 0 && s.combo.seconds > 0 {
             return Some(format!(

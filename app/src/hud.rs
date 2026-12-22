@@ -8,6 +8,7 @@ use pinball_core::{BallReturn, BallStatus, MissionStatus, Rank, Side, Status};
 use crate::{
     Session,
     art::{Icon, balls, icon, logo},
+    guidance,
     records::Records,
     theme::*,
 };
@@ -67,7 +68,7 @@ fn objective(s: Status, brief: bool) -> String {
         MissionStatus::Choose => {
             "Hit an orange target, then shoot the blue ramp to start.".to_owned()
         }
-        MissionStatus::Ready(_) if s.out_of_fuel() => "Refuel at the green targets.".to_owned(),
+        MissionStatus::Ready(_) if s.out_of_fuel() => "Refuel before starting.".to_owned(),
         MissionStatus::Ready(_) => "Shoot the blue ramp to start.".to_owned(),
         MissionStatus::Active { mission, remaining } => {
             let goal = mission.stage_objective(s.mission_stage);
@@ -83,7 +84,7 @@ fn objective(s: Status, brief: bool) -> String {
         MissionStatus::Complete { points, .. } => {
             format!("+{}  ·  {}", number(points), rank_progress(s))
         }
-        MissionStatus::Expired => "Mission ended. Refuel at the green targets.".to_owned(),
+        MissionStatus::Expired => "Mission ended. Refill to try again.".to_owned(),
     }
 }
 
@@ -267,7 +268,10 @@ pub(super) fn instruments(status: Memo<Status>) -> View {
                 .gap_2()
                 .child(icon(Icon::Bolt, PEACH))
                 .child(label("FUEL").flex_1())
-                .child(digits(move || fuel(status.get()), 15.)),
+                .child(
+                    digits(move || fuel(status.get()), 15.)
+                        .text_color(move || rgb(fuel_color(status.get(), ICE))),
+                ),
         )
         .child(fuel_bar(status))
 }
@@ -279,14 +283,25 @@ fn fuel(s: Status) -> String {
     }
 }
 
+fn fuel_color(s: Status, normal: u32) -> u32 {
+    if guidance::needs_fuel(s) {
+        if s.fuel_seconds <= 6 {
+            0xff8c68
+        } else {
+            0xffd67b
+        }
+    } else {
+        normal
+    }
+}
+
 fn fuel_bar(status: Memo<Status>) -> View {
     let mut bar = row().gap(px(3.));
     for i in 0..11 {
         bar = bar.child(view().flex_1().h(px(7.)).rounded(px(2.)).bg(move || {
             rgb(match status.get().fuel_seconds {
                 seconds if seconds <= i * 3 => 0x293e5a,
-                1..=6 => 0xff8c68,
-                _ => CYAN,
+                _ => fuel_color(status.get(), CYAN),
             })
         }));
     }
@@ -386,7 +401,10 @@ fn stats(status: Memo<Status>, view: View, stacked: bool) -> View {
         .child((!stacked).then(|| {
             digits(move || format!("×{}", status.get().multiplier), 14.).text_color(rgb(CYAN))
         }))
-        .child(digits(move || compact_fuel(status.get()), 13.).text_color(rgb(MUTED)))
+        .child(
+            digits(move || compact_fuel(status.get()), 13.)
+                .text_color(move || rgb(fuel_color(status.get(), MUTED))),
+        )
         .child(stacked.then(|| fuel_bar(status)))
 }
 

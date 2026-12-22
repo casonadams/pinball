@@ -126,7 +126,7 @@ const SHOT_TIPS: [(&str, &str, u32); 10] = [
     ),
     (
         "Missions",
-        "Hit an orange target on the left to select a mission. Hit all three for a special mission. Shoot the blue ramp to start. Follow the gold arrows and fill the gold rank meter to earn a promotion.",
+        "Hit an orange target on the left to select a mission. Hit all three for a special mission. Shoot the blue ramp to start. Follow the gold pulse and arrows. Fill the rank meter to earn a promotion.",
         PEACH,
     ),
     (
@@ -174,7 +174,7 @@ const TABLE_TIPS: [(&str, &str, u32); 7] = [
     ),
     (
         "Fuel",
-        "Cross the six green switches below the mission targets, complete the green bank at the top or pass the bonus lane to refuel. The highest refill is on the left.",
+        "Look above Orbit on the left. At 11 seconds the six FUEL switches pulse green. Roll down across them to top up, fullest on the left. For a full refill from a right catch, flip on blue and hold both on the ramp. From the left, flip at the purple tip and hold right on Hyper. All three green targets together also fill the tank.",
         0x77f6b3,
     ),
     (

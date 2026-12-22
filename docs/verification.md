@@ -2,7 +2,30 @@
 
 ## Local candidate
 
-The 2026-12-22 UTC working tree is based on `7ba2855`. The checks used macOS 26.6.2 on arm64, Rust 1.100.1, NSH 0.10.1, Node 26.13.1 and Chromium headless shell 151.0.7922.34. The builds and measurements below are local. Public visibility, the live Pages deployment and physical phones still need verification.
+The 2026-12-22 UTC working tree is based on `1d05303`. The checks used macOS 26.6.2 on arm64, Rust 1.100.1, NSH 0.10.1, Node 26.13.1 and Chromium headless shell 151.0.7922.34. The builds and measurements below are local. Public visibility, the live Pages deployment and physical phones still need verification.
+
+## Phone controls
+
+Two faults produced unresponsive gameplay pads while navigation still worked. The previous stuck-flipper recovery canceled every held pointer missing from a second listener's list on the next frame. A second problem occurred when a button press reached the host without an identifiable touch point. Menu and Pause already used button presses. The gameplay pads now accept them too. A normal touch retains ownership, and a fallback launch needs a completed press to fire.
+
+The [packaged pad tests](../tools/check_pads.mjs) use browser gestures in a fresh Chromium profile. The tests suppress selected events or change which identifiers and targets are available. These are reproductions of the symptoms. The event sequence on the affected phone in Brave is unknown.
+
+| Input condition | Observed result |
+| --- | --- |
+| Button presses only | With the same input positions, Pause and Resume worked on both builds. At `1d05303` both flippers stayed down and the launcher stayed idle. The new build lit each pad, raised and lowered the corresponding arm, charged to 100%, launched and scored. Cancellation left the ball in the shooter. |
+| Window misses the starts | Holding, changing aim and releasing the other thumb left the launcher charging. Only releasing the launch pad fired the ball. |
+| Signed or shared pointer IDs | Independent touch identifiers kept each thumb in control of its own pad. The charge survived a flipper release. |
+| Shared or missing IDs with no TouchEvents | The first release could go to the last button pressed. Tracking the original pad and primary contact kept both arms independent. A canceled pull with both hands down left the flippers at rest and the launcher ready. |
+| Touch without a pointer | The event target or the initial contact coordinates identified the button. The fallback handled a charge, cancellation and a full plunge. |
+| Pointer releases lost before dispatch | When a finger left one pad, that arm dropped while the other stayed raised. A keyboard hold survived the last touch lifting. An interrupted pull canceled. |
+
+## Refueling
+
+The [route diagnostic](../crates/pinball-core/examples/openings/routes.rs) recorded 14,402 green-strip crossings on 9,361 first balls. Of these, 6,820 crossings (47.4%) increased the displayed whole seconds. The switches set minimum levels, so a crossing can score while the timer stays put. A total of 3,971 balls (42.4%) ran dry at least once before the first drain or the 60-second cutoff. This controller flips at varied heights and never aims specifically for fuel.
+
+The [phone view](refuel.webp) shows the six switches marked FUEL above Orbit. A pulse lasts 1.5 seconds and follows simulation time. The [browser checks](../tools/check_missions.mjs) sample the gold light at the ramp, all six downward arrows during low fuel and the gold light at Orbit after refilling. A touch run checked the change in brightness over a complete cycle. A desktop run with Reduce Motion checked that the same highlights stayed visible and steady. On emulated 600 × 360 and 844 × 390 screens, enabling Reduce Motion during a catch stopped the pulse. Turning the setting off restored it. Pausing froze the light at its current brightness.
+
+At 11 seconds, the [shot guide](../app/src/guidance.rs) now suggests a full refill from a catch on either side. The clock turns gold at that point and orange at six seconds. The [keyboard and touch runs](../tools/check_missions.mjs) followed the right ramp through the bonus lane, caught left, took Hyperspace through the full fuel switch and caught right. Both refills displayed 33 seconds. Re-entry Training retained all three remaining lanes. The [shot tests](../crates/pinball-core/tests/shots/approaches.rs) also cover the five timings around each mark with three seconds left and with an empty tank. They wait 300 ms after entry before raising the other flipper.
 
 ## Shot variety
 
@@ -144,7 +167,7 @@ Combining the 851 whole-millisecond pulls with neither, either or both flippers 
 
 | Area | Result |
 | --- | --- |
-| Rust | `mise run rust` passed formatting, Clippy with warnings denied, Wasm compilation and 110 integration tests across seven subsystems. Wasm Clippy and `actionlint` also passed. |
+| Rust | `mise run rust` passed formatting, Clippy with warnings denied, Wasm compilation and 111 integration tests across seven subsystems. Wasm Clippy and `actionlint` also passed. |
 | Timing independence | `mise run test-traces` matched eight 720-tick openings and a 2,880-tick mission at three frame cadences. Native Rust and Wasm agreed on contacts, status, active shot, ball coordinates, elevation, rollback state and flipper heights on every tick. |
 | Rank progression | The [one-ball replay](../crates/pinball-core/tests/cadence/flight.rs) matched at all 146 catches after shots. It reached Fleet Admiral in 63,605 ticks, collected the 5,000,000-point award for all eight Maelstrom stages and finished at 71,557,000. |
 | All 17 missions | The one-ball climb cleared six different missions. From earned ranks, [ten alternate paths](../crates/pinball-core/tests/cadence/routes.rs) drain, relaunch and finish other missions using flippers and nudges. [Re-entry Training](../crates/pinball-core/tests/cadence/replay.rs) completes the set. No replay injects a score, target contact or rank. The [mission](../crates/pinball-core/tests/missions.rs) and [rank](../crates/pinball-core/tests/ranked.rs) suites check the rules separately. |
@@ -160,7 +183,7 @@ Combining the 851 whole-millisecond pulls with neither, either or both flippers 
 | Resuming a mission | In both packaged playthroughs, Re-entry Training survived a drain at 1/3. An upper lane on the next launch counted toward 2/3 and the last Orbit earned 500,000. |
 | Two thumbs | [Touch checks](../tools/check_touch.mjs) observe arm position and pad color. They cover both lift orders, lifting together, moving off a pad, cancellation, fast replacement, two fingers on one pad, a held key, live play and rotation. Blocking a release on its way to the host reproduced a stuck arm in the previous build. The new build released only the lifted side. Losing both pointer releases cleared the touch holds when the last finger lifted. An interrupted launch canceled the pull. |
 | Playfield nudges | The [physics test](../crates/pinball-core/tests/physics.rs) compares left, up and right nudges against an unassisted ball from the same launch. The [packaged touch checks](../tools/check_touch.mjs) verified the rail arrows, tilt warning and tilt while both pads were held. Tapping a margin, dragging across the table, sliding off a flipper, canceling and holding a finger through pause and resume produced no nudge. Both phone layouts passed. |
-| Stress run | In an additional 390 × 844 touch run, all 12 gesture sequences repeated ten times ended with both flippers down. A second finger on the same pad kept its arm up until the last release. This exercises Chromium touch emulation. |
+| Stress run | At 390 × 844, 12 gesture sequences ran ten times with ordinary input, five times each with signed pointer IDs or missing window starts, and four times each with shared IDs or only touch events. With TouchEvents suppressed, the same sequences ran four times each with signed, zero or missing IDs. All 480 ended with both arms down. A second finger on the same pad kept the arm up until its last release. |
 | Browser | `mise run test-browser` checked keyboard, touch and mouse controls, catches and rolls, charge, tilt, pause, rotation, menus, key repeat, sound, page freeze, startup failure and recovery. After a tilt, charging with left held restored the left catch arrows and the next shot reached that flipper. Keyboard and touch each completed three balls offline across six launches, reached 112,500, restarted and restored records. Corrupt, oversized and inaccessible storage cases passed. |
 | Static package | `mise run zip` ran the web build and included notices for 157 runtime dependencies. `mise run test-web` checked 14 entry resources, the Wasm paths and 70 compressed variants. All 117 archived site files matched the tested directory. |
 
@@ -170,9 +193,9 @@ Chromium opened the packaged `/pinball/` page in fresh temporary profiles. Local
 
 At each of these nine sizes, a mouse click or touch on either side of a boundary between the middle and an outer third produced the expected rail arrows. Blank space above or beside the fitted table did not count toward tilt. In a separate 390 × 844 run, tracking the ball across the upper playfield showed the same direction of change for each table tap and its matching key.
 
-`ripwire-rs --quality-delta` reported no blocking regressions. Of 60 minor findings, 59 flagged recent edits across 28 files. One flagged the ramp hint's complexity (11 against a threshold of 15). With all 53 changed and new paths specified, `ripwire-rs --test-gate` returned 4. It could not associate 56 functions in unchanged files with tests. Those functions include event handlers, touch and audio adapters, storage, drawing and the browser checks themselves. The packaged playthroughs and timing checks exercise these paths.
+`ripwire-rs --quality-delta` reported no blocking regressions. Its 24 minor findings flagged recent edits in 14 files. With all 27 changed and new paths specified, `ripwire-rs --test-gate` returned 4. It found the new shot test and could not associate 43 functions in unchanged files with tests. The packaged runs exercise the browser event, rendering, storage and sound paths that static analysis misses.
 
-The SHA-256 digest of the tested `Ion-Harbor-Pinball.zip` is `3a69df5a7adca6507398df17be4fe144555a394f0499a5fb298243d96b1e8e57`. Check each release archive directly because independently built Wasm can produce different hashes.
+The SHA-256 digest of the tested `Ion-Harbor-Pinball.zip` is `50bef27a76061dc66f48503cb798b576285a908b00d7c70be6aadf6d8028f3b2`. Check each release archive directly because independently built Wasm can produce different hashes.
 
 ## Frame timing
 
@@ -180,10 +203,10 @@ The SHA-256 digest of the tested `Ion-Harbor-Pinball.zip` is `3a69df5a7adca65073
 
 | Emulated display | Intervals | Frame p95 | Longest interval | Inputs | First motion p95 | Maximum sampled frames |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Desktop 1280 × 720 | 3,595 | 16.70 ms | 50.00 ms | 189 keys | 33.20 ms | 2 |
-| Touch 390 × 844 | 3,599 | 16.70 ms | 33.30 ms | 163 touches | 35.80 ms | 2 |
+| Desktop 1280 × 720 | 3,600 | 16.70 ms | 16.80 ms | 188 keys | 34.00 ms | 2 |
+| Touch 390 × 844 | 3,600 | 16.70 ms | 16.80 ms | 174 touches | 36.20 ms | 2 |
 
-Both runs ended with zero pending inputs. Every measured press moved an arm within two sampled frames. The clock starts when Chromium receives the event. Frame intervals occasionally exceeded the 20 ms target for the 95th percentile. Simulation catch-up is capped at 50 ms per frame. Physical touch sampling, compositing and panel scanout still require a device test.
+Both runs ended with zero pending inputs. Every measured press moved an arm within two sampled frames. The clock starts when Chromium receives the event. Both 95th percentiles met the 20 ms frame interval target. Simulation catch-up is capped at 50 ms per frame. Physical touch sampling, compositing and panel scanout still require a device test.
 
 ## Release checklist
 
@@ -193,11 +216,13 @@ Record the release commit, build URL, OS, browser version, hardware, orientation
 - [ ] Review the [public identity and notices](provenance.md) including generated runtime data. Retain the approved artifact and its commit.
 - [ ] On a 60 Hz desktop, check frame pacing, flipper response, real tab switching with both flippers or the plunger held, and explicit resume. Test a small window and resize during play.
 - [ ] On a physical iPhone in current Safari, play an entire game with touch in both orientations. Check the minimum usable viewport, safe areas, dual hold and release, cancellation, app switching, rotation, menu navigation, sound, restart and the score list. Measure contact to visible flip against the two-frame goal.
-- [ ] On the affected phone in Brave with its usual privacy settings, try a quick tap and a full charge on the launch pad, hold a flipper to aim and try the ball in the shooter lane. Confirm that the percentage and rail lights change during a hold and the ball moves on release.
+- [ ] On the affected phone in Brave with its usual privacy settings, try a quick tap and a full charge on the launch pad, hold a flipper to aim and try the ball in the shooter lane. Check that Menu and Pause respond. Confirm that each pad lights up, the arm stays raised, the percentage and rail lights change during a hold and the ball moves on release.
 - [ ] In Safari and Brave on iOS, listen for launch, flipper, mute and unmute. In the Guide, test both automatic sound and audio clips when the choice appears. Listen for each chime. Switch apps, resume and repeat with the silent switch in both positions.
 - [ ] On each phone, hold both pads with a live ball, lift either thumb first, lift both together and quickly replace one thumb. Check the moving arms and the pad colors. Repeat after rotation and an app switch.
 - [ ] In both orientations, tap all three parts of the table while holding both flippers. Verify the left, up and right arrows, the second-nudge warning and the third-nudge tilt. Check that sliding in from a pad and canceling a touch never nudge the ball.
 - [ ] Launch left into Target Practice, then try an angled blue shot from the right. Check the return chevrons and visible objective near the flippers. Continue a partly completed mission on the next ball and verify the same stage and count before launch.
+- [ ] Confirm the six switches above Orbit are labeled FUEL. At 11 seconds all six should pulse green. With Reduce Motion, check the same switches and gold mission highlights stay steady. Check that the ball remains visible over the lights.
+- [ ] Wait for 11 seconds of fuel on a right catch. Flip on blue and hold both. Check for the full tank and a left return. Wait for the left refill hint, flip at the purple tip and hold right. Confirm the fuel gain, right catch and unchanged mission progress.
 - [ ] Repeat on a physical Android phone in current Chrome. Record the same observations and latency.
 - [ ] Publish the browser build with GitHub Actions as the Pages source and `PINBALL_RELEASE_READY` set to `true`. Physical phone checks are not a publication gate for the browser build.
 - [ ] Smoke the published HTTPS project path in current desktop Chrome, Firefox and Safari. Check first load and reload, asset URLs, a disconnected game, local records, and recovery from failed startup.

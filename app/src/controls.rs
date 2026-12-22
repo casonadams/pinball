@@ -74,7 +74,7 @@ pub(super) fn input(play: Play, records: Records, view: View) -> View {
         if matches!(event.phase, TouchPhase::End | TouchPhase::Cancel) {
             for point in event.points.iter().filter(|point| point.changed) {
                 play.release(Release {
-                    source: &Source::Touch(point.id),
+                    source: &Source::touch(point),
                     canceled: event.phase == TouchPhase::Cancel,
                 });
             }
@@ -305,13 +305,13 @@ pub(super) fn playfield(play: Play) -> View {
                 if !live.get() {
                     if event.phase == TouchPhase::Start && art::on_launcher(area.get(), p.location)
                     {
-                        play.press(Action::Launch, Source::Touch(p.id));
+                        play.press(Action::Launch, Source::touch(p));
                     }
                     continue;
                 }
                 let tap = taps.with(|pending| finish_tap(pending, event.phase, p));
                 if let Some(direction) = tap.and_then(|at| nudge_zone(area.get(), at)) {
-                    play.press(Action::Nudge(direction), Source::Touch(p.id));
+                    play.press(Action::Nudge(direction), Source::touch(p));
                 }
             }
         })
@@ -341,13 +341,7 @@ pub(super) fn launch(play: Play, records: Records, compact: bool) -> View {
     let label = move || launch_label(play, records, compact);
     let ready = move || !play.table.get().is_live() && !play.game_over() && !play.paused();
     let pad = hold_pad(play, PAD_ACTIONS[2])
-        .on_press(move |event: &PressEvent| {
-            // A keyboard or accessibility click can arrive without any
-            // pointer events. A physical press already owns its release.
-            if event.clicks == 0 {
-                play.activate_launcher();
-            }
-        })
+        .on_press(move |event: &PressEvent| play.activate_launcher(event.clicks == 0))
         .flex_1()
         .label(label)
         .border_color(move || rgb(if ready() { CYAN } else { BORDER }))
@@ -400,10 +394,18 @@ fn hold_pad(play: Play, (id, action): (&'static str, Action)) -> View {
                 || (matches!(action, Action::Launch) && play.table.get().is_live())
         })
         .role(AccessibilityRole::Button)
+        // The host can deliver a button press even when it has no
+        // identifiable touch point for the gesture.
+        .on_press_down(move |event: &PressEvent| {
+            if event.clicks != 0 {
+                play.button_down(action);
+            }
+        })
+        .on_press_up(move || play.button_up(action))
         .on_touch(move |event: &TouchEvent| {
             if event.phase == TouchPhase::Start {
                 for point in event.points.iter().filter(|point| point.changed) {
-                    play.press(action, Source::Touch(point.id));
+                    play.press(action, Source::touch(point));
                 }
             }
         })

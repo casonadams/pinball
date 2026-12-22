@@ -137,6 +137,7 @@ fn announcement(notice: Notice) -> (String, u32) {
         Notice::Attack(n) => (format!("ATTACK  ×{}", 1 << n), PEACH),
         Notice::Launch(n) => (format!("LAUNCH  ×{}", 1 << n), 0x63ddff),
         Notice::Kickback => ("KICKBACK".into(), CYAN),
+        Notice::Fuel(gain) => (format!("FUEL +{gain}S"), 0x77f6b3),
         Notice::Combo => (format!("+{}  COMBO", number(Combo::AWARD)), CYAN),
         Notice::Jackpot(points) => (format!("+{}", number(points)), 0xeaadff),
         Notice::Extra => ("EXTRA BALL".into(), GOLD),

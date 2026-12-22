@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
 import {
-    aboveFlippers, catchLights, expectBats, flipperPixels, greenExit, key, leftTip, liveCanvas,
+    aboveFlippers, catchLights, cueLights, expectBats, flipperPixels, greenExit, key, leftTip, liveCanvas,
     missionLights, orbitRing, point, shotMarks, touch,
 } from './play.mjs';
 
@@ -299,12 +299,80 @@ async function switchRamp(page, hold, both) {
     return left;
 }
 
+// Keep the ball in a real catch while the tank runs down. The game caps
+// catch-up at 50 ms per frame, so use that step until the last third.
+async function fuelHint(page, hint) {
+    for (let frame = 0; frame < 600; frame++) {
+        await advance(page, 20);
+        if (frame % 5 !== 0) continue;
+        const hud = (await page.text()).replace(/\s+/g, ' ');
+        if (hint.test(hud)) {
+            assert.match(hud, /fuel 11s/i);
+            assert.match(hud, /Re-entry Training/);
+            return hud;
+        }
+    }
+    assert.fail(`No refill shot for ${hint} in ${await page.text()}`);
+}
+
+async function checkCue(page, target, steady) {
+    // Check one full cycle with the ball caught. The mission glow
+    // gives way to fuel and returns to the next shot after a refill.
+    const samples = [];
+    for (let frame = 0; frame < 32; frame++) {
+        await advance(page, 20);
+        if (frame % 3) continue;
+        const lights = await page.evaluate(cueLights);
+        const fuel = target === 'fuel';
+        assert.equal(lights.green, fuel ? 6 : 0);
+        if (fuel) {
+            assert.equal(lights.ramp + lights.orbit, 0);
+            assert.ok(lights.arrows.every(a => a > 55), 'Missing downward arrow above a switch');
+        }
+        samples.push(fuel ? Math.min(...lights.arrows) : lights[target]);
+    }
+    const range = Math.max(...samples) - Math.min(...samples);
+    assert.ok(Math.max(...samples) > 65, 'Missing cue at ' + target);
+    assert.ok(steady ? range <= 2 : range > 65, target + ' brightness ' + samples);
+}
+
+async function refuel(page, hold, steady) {
+    await select(page, hold, openings[1]);
+    await checkCue(page, 'ramp', steady);
+    await fuelHint(page, /Refuel · Flip on blue, then hold both/);
+    await checkCue(page, 'fuel', steady);
+    await roll(page, hold, 'ramp');
+    await until(page, /Hold both for the bonus lane/);
+    await input(page, hold('left', true));
+    const bonus = await until(page, /Fuel \+\d+s/);
+    assert.match(bonus, /fuel 33s/i);
+    const left = await until(page, /LEFT CATCH|Purple tip, then hold right/);
+    assert.match(left, /Purple tip, then hold right to switch sides/);
+    assert.equal(await page.evaluate(flipperPixels), 'uu');
+    await input(page, hold('right', false));
+    await checkCue(page, 'orbit', steady);
+    const low = await fuelHint(page, /Refuel · Purple tip, then hold right/);
+    assert.match(low, /3 upper lanes left/);
+    await roll(page, hold, 'hyper');
+    await until(page, /Hold right to refuel\. Catch right/);
+    await input(page, hold('right', true));
+    const hyper = await until(page, /Fuel \+\d+s/);
+    assert.match(hyper, /fuel 33s/i);
+    const caught = await catchRight(page, 'uu');
+    assert.match(caught, /3 upper lanes left/);
+    assert.match(caught, /fuel 3[0-3]s/i);
+    await input(page, hold('left', false));
+    await input(page, hold('right', false));
+    console.log('Ramp, six fuel switches and Orbit passed with ' + (steady ? 'reduced motion' : 'pulsing lights'));
+    console.log('Both low-fuel shots, full refills, opposite catches and mission progress passed');
+}
+
 // Switch the return during each ride. Both arms should rise, then
 // dropping one finger must leave the ball caught on the other arm.
 async function transfer(page, hold, shot) {
     const fuel = shot === 'hyper';
     await roll(page, hold, shot);
-    await until(page, fuel ? /Hold right to refuel/ : /Hold left at the crest/);
+    await until(page, fuel ? /Hold right (to switch|to refuel|for the bonus)/ : /Hold left at the crest/);
     await input(page, hold(fuel ? 'right' : 'left', true));
     const caught = await until(page, fuel
         ? /RIGHT CATCH|Release, then flip|Flip on blue|Green tip, then hold left/
@@ -373,6 +441,11 @@ export async function checkMissions(mode) {
         ? { width: 320, height: 568, mobile }
         : { width: 390, height: 844, mobile };
     const page = await newPage(mobile ? phone : { height: 800 });
+    if (mode.startsWith('--missions-fuel')) {
+        await page('Emulation.setEmulatedMedia', {
+            features: [{ name: 'prefers-reduced-motion', value: mobile ? 'no-preference' : 'reduce' }],
+        });
+    }
     await page('Page.addScriptToEvaluateOnNewDocument', {
         source: `(() => {
             const start = AudioBufferSourceNode.prototype.start;
@@ -395,6 +468,10 @@ export async function checkMissions(mode) {
 }
 
 async function playMissions(page, hold, mode) {
+    if (mode.startsWith('--missions-fuel')) {
+        await refuel(page, hold, mode === '--missions-fuel');
+        return;
+    }
     if (mode === '--missions-rollbacks') {
         await shortRamps(page, hold);
         return;

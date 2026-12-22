@@ -32,7 +32,7 @@ impl Display {
         } else if matches!(s.mission, MissionStatus::Expired)
             || (matches!(s.mission, MissionStatus::Ready(_)) && s.out_of_fuel())
         {
-            display.command = "Refuel on green";
+            display.command = "Aim for fuel";
             display.color = 0x73ffb0;
         } else {
             match s.mission {

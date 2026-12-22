@@ -265,6 +265,9 @@ try {
     } else if (process.argv.at(-1).startsWith('--missions')) {
         const { checkMissions } = await import('./check_missions.mjs');
         await checkMissions(process.argv.at(-1));
+    } else if (process.argv.includes('--pads-touch')) {
+        const { checkPads } = await import('./check_pads.mjs');
+        await checkPads();
     } else if (process.argv.includes('--touch')) {
         const { checkTouch } = await import('./check_touch.mjs');
         await checkTouch();
