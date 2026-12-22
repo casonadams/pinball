@@ -1,4 +1,4 @@
-use crate::{Shot, TargetBank};
+use crate::{Shot, Side, TargetBank};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mission {
@@ -74,6 +74,16 @@ impl Rank {
         Self::ALL[(self as i8 + step).clamp(0, 8) as usize]
     }
 
+    /// Expected final orange target of an unnudged, full-charge opening.
+    pub fn opening(self, aim: Option<Side>) -> Mission {
+        let [top, middle, bottom, _] = self.board();
+        match aim {
+            Some(Side::Left) => bottom,
+            Some(Side::Right) => top,
+            None => middle,
+        }
+    }
+
     pub(crate) fn board(self) -> [Mission; 4] {
         use Mission::*;
         match self {
@@ -124,7 +134,7 @@ impl Goal {
     fn label(self) -> &'static str {
         match self {
             Self::Bump => "bumper hits",
-            Self::Reentry => "re-entry lanes",
+            Self::Reentry => "upper lanes",
             Self::ReentryBank => "different re-entry lanes",
             Self::Shot(Shot::LaunchRamp) => "ramp shots",
             Self::Shot(shot) => shot.name(),
@@ -134,16 +144,16 @@ impl Goal {
             Self::Bank(TargetBank::Booster) => "booster targets",
             Self::Bank(TargetBank::LeftHazard) => "left hazard targets",
             Self::Bank(TargetBank::RightHazard) => "right hazard targets",
-            Self::Bank(_) => "targets in the bank",
+            Self::Bank(_) => "bank targets",
             Self::LaunchBank => "different launch lanes",
             Self::Wormhole => "wormhole shots",
             Self::Spin => "flag spins",
             Self::SpaceWarp => "space warp rollovers",
-            Self::Outlane => "outlane passes",
-            Self::AnyLane => "lane passes",
+            Self::Outlane => "outlane crossings",
+            Self::AnyLane => "lane crossings",
             Self::Satellite => "lone bumper hits",
             Self::Rebound => "rebound hits",
-            Self::Warp => "ramp forward or hyperspace backward",
+            Self::Warp => "Ramp forward or Hyperspace back",
             Self::Refuel => "fuel chutes",
         }
     }
@@ -184,6 +194,14 @@ impl Mission {
         self.steps()
             .get(stage as usize)
             .map_or("", |step| step.0.label())
+    }
+
+    pub fn stage_total(self, stage: u8) -> u8 {
+        self.steps().get(stage as usize).map_or(0, |step| step.1)
+    }
+
+    pub fn stages(self) -> usize {
+        self.steps().len()
     }
 
     pub(crate) fn steps(self) -> &'static [Step] {

@@ -31,12 +31,17 @@ pub(super) struct Bats {
 }
 
 impl Bats {
-    pub(super) fn hold(&mut self, side: Side, held: bool) {
-        self.held[side.index()] = held;
+    pub(super) fn hold(&mut self, side: Side, held: bool) -> bool {
+        let was_held = std::mem::replace(&mut self.held[side.index()], held);
+        held && !was_held
     }
 
     pub(super) fn settle(&mut self) {
         self.lifts = self.held.map(|held| if held { TRAVEL } else { 0 });
+    }
+
+    pub(super) fn raised(&self) -> [bool; 2] {
+        self.lifts.map(|lift| lift == TRAVEL)
     }
 
     pub(super) fn positions(self) -> [Flipper; 2] {
@@ -67,6 +72,10 @@ pub(super) struct Sweep {
 }
 
 impl Sweep {
+    pub(super) fn raised(&self) -> [bool; 2] {
+        self.to.map(|lift| lift == TRAVEL)
+    }
+
     pub(super) fn collide(self, ball: &mut Ball) {
         if ball.y < 390.0 {
             return;

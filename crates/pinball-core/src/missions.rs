@@ -24,7 +24,7 @@ pub(crate) struct Missions {
     pub(crate) stage: u8,
     selected: u8,
     hits: u16,
-    dropped: u16,
+    pub(crate) dropped: u16,
 }
 
 impl Missions {
@@ -181,7 +181,7 @@ impl Missions {
                 self.selected as u16 & target.spot.bit() != 0
                     || matches!(self.status, MissionStatus::Ready(mission) if mission == self.rank.board()[3])
             }
-            _ => self.dropped & target.science_mask() != 0,
+            _ => target.is_down(self.dropped),
         }
     }
 

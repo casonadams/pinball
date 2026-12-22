@@ -92,47 +92,91 @@ fn heading(name: &'static str) -> Text {
         .role(AccessibilityRole::Header)
 }
 
+const TABLE_TIPS: [(&str, &str, u32); 10] = [
+    (
+        "Ramp gate",
+        "Hold right for a safe return. For a bank shot, press left after the ball enters the blue ramp. Hold left alone for the orange mission targets or both for the red hazards on the right. Keep left held to catch either return.",
+        0x72dcff,
+    ),
+    (
+        "Orbit",
+        "Leave left released for the upper lanes and bumpers. After a mission, shoot Orbit again. Once the ball enters, hold left to hit the blue multiplier targets, select another mission and catch on the left.",
+        0x77f6b3,
+    ),
+    (
+        "Science",
+        "Hit all three orange targets as a Cadet. Start Science at the ramp and drop nine targets. Use both Orbit exits for blue and gold, then the orange ramp exit for pink. The ball can pass through any slot marked with a check.",
+        PEACH,
+    ),
+    (
+        "Combo",
+        "Link Orbit, Ramp and Hyperspace in any order for 100,000. Reach a new route within six seconds of each shot. Watch the three lamps at the bottom right.",
+        PEACH,
+    ),
+    (
+        "Lane lights",
+        "Tap either flipper to shift the lights in both three-lane rows. Fill a row to double its bumper value for a minute, up to ×8. Mission goals count actual crossings.",
+        CYAN,
+    ),
+    (
+        "Fuel",
+        "Cross the six green switches below the mission targets, complete the green bank at the top or pass the bonus lane to refuel. The highest refill is on the left.",
+        0x77f6b3,
+    ),
+    (
+        "Reflex",
+        "Green rings last five seconds. Repeat a ramp or Hyperspace shot while lit for a 25,000-point reflex award.",
+        0x77f6b3,
+    ),
+    (
+        "Hyperspace",
+        "Hold left for the usual return. Hold right during the ride to take the fuel switch and bonus lane, then catch on the right. Each entry moves you toward the jackpot, center post, extra ball and Gravity Well.",
+        0xc596ff,
+    ),
+    (
+        "Wormholes",
+        "Hit a destination switch and follow its cyan ring. Matching the numbered pocket lights Replay. A different one redirects your ball.",
+        CYAN,
+    ),
+    (
+        "Kickbacks",
+        "Each glowing side lane kicks the ball back once. Complete the red targets on that side to light it again.",
+        0x77f6b3,
+    ),
+];
+
 fn guide(records: Records) -> View {
     let mut list = view().gap_3().p_1().child(heading("How to play"));
     let [left, right, launch, nudge_left, nudge_right, up] = records.keys().map(key_name);
     let launch_tip = format!(
-        "Hold {launch} or the launch pad, then release. Try a short tap for a skill shot or hold to full power for the upper bumpers."
+        "Hold {launch} or the launch pad, then release. A short pull lights one of six skill shots. Try the third for 75,000. You can collect one per ball."
     );
     let flip_tip = format!(
-        "Use {left} and {right} or the flipper pads. Only the upstroke drives a shot. Hold to catch a return, release to let it roll, then flip near the tip for more power."
+        "Use {left} and {right} or the flipper pads. Only the upstroke drives a shot. Hold to catch a return. Release to let it roll, then flip as the ball crosses a colored mark."
     );
     let nudge_tip = format!(
-        "Nudge left ({nudge_left}), up ({up}) or right ({nudge_right}) with the keys or pads. Three quick nudges tilt the table. You lose scoring and flippers for this ball."
+        "Tap the left or right third of the playfield to nudge that way. Tap the middle to nudge up. The keys are {nudge_left} for left, {up} for up and {nudge_right} for right. Three quick nudges tilt the table and disable scoring and flippers for this ball."
     );
     for (title, body, color) in [
         ("Launch", launch_tip.as_str(), CYAN),
-        ("Flippers", flip_tip.as_str(), CYAN),
-        ("Nudges", nudge_tip.as_str(), CYAN),
         (
-            "Missions",
-            "Hit an orange target on the left. Shoot the blue ramp to accept. Follow gold markers for your next shot. Hit all three orange targets to select a special mission.",
+            "Choose your opening",
+            "Pull to 100%. As a Cadet, hold left for Target Practice, right for Launch Training or neither for Re-entry Training. Release the launcher, then hold right to catch.",
             PEACH,
         ),
+        ("Flippers", flip_tip.as_str(), CYAN),
         (
-            "Fuel",
-            "Cross the six green switches below the mission targets, complete the green bank at the top or pass the bonus lane to refuel. The highest refill is on the left.",
-            0x77f6b3,
-        ),
-        (
-            "Reflex",
-            "Green rings last five seconds. Repeat a ramp or Hyperspace shot while lit for a 25,000-point reflex award.",
-            0x77f6b3,
-        ),
-        (
-            "Hyperspace",
-            "The purple chute builds toward a center post, then an extra ball at an outlane, then a 50,000-point Gravity Well.",
-            0xc596ff,
-        ),
-        (
-            "Wormholes",
-            "Hit a destination switch and follow its cyan ring. Matching the numbered pocket lights Replay. A different one redirects your ball.",
+            "Make the shot",
+            "From a catch, flip on blue after about a third of a second for the ramp. Wait just over half a second for the green tip on the right (Orbit) or the purple tip on the left (Hyperspace).",
             CYAN,
         ),
+        (
+            "Missions",
+            "Hit an orange target on the left to select a mission. Hit all three for a special mission. Shoot the blue ramp to start and follow the gold markers. Fill the gold rank meter to earn a promotion.",
+            PEACH,
+        ),
+    ].into_iter().chain(TABLE_TIPS).chain([
+        ("Nudges", nudge_tip.as_str(), CYAN),
         (
             "Three balls",
             "The first five seconds protect your launch once per ball. A clean drain pays a crash bonus. Finish the game to save your score in this browser.",
@@ -143,7 +187,7 @@ fn guide(records: Records) -> View {
             "Press Esc or use Pause. Leaving the page or rotating a phone pauses the game. Choose Resume when you’re ready.",
             CYAN,
         ),
-    ] {
+    ]) {
         list = list.child(
             view()
                 .gap_1()

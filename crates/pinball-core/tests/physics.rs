@@ -39,15 +39,13 @@ fn flippers_hold_and_release_independently() {
 
 fn aimed_return(side: Side, held: bool) -> Table {
     let mut table = Table::default();
-    table.launch(0.45);
-    tick(&mut table, 93);
-    let (aim, arrival) = match side {
-        Side::Left => (Nudge::Left, 200),
-        Side::Right => (Nudge::Right, 308),
+    let (charge, arrival) = match side {
+        Side::Left => (0.442 / 0.85, 345),
+        Side::Right => (0.0, 205),
     };
-    table.nudge(aim);
+    table.launch(charge);
     table.set_flipper(side, held);
-    tick(&mut table, arrival - 93);
+    tick(&mut table, arrival);
     table
 }
 
@@ -98,7 +96,9 @@ fn holding_either_flipper_early_catches_a_return_without_kicking_it() {
         assert_on_face(&table, side);
         let (x, y) = table.position();
         let pivot = table.flippers()[side as usize].pivot;
-        assert!((x - pivot.0).abs() < RADIUS && y < pivot.1);
+        assert!((x - pivot.0).abs() < FLIPPER_RADIUS && y < pivot.1);
+        tick(&mut table, 240);
+        assert!((x - table.position().0).hypot(y - table.position().1) < 0.05);
     }
 }
 
@@ -107,15 +107,24 @@ fn nudging_changes_the_direction_of_a_live_ball_only() {
     let mut table = Table::default();
     table.nudge(Nudge::Up);
     assert!(!table.is_live());
-    table.launch(0.6);
-    tick(&mut table, 85);
+    assert_eq!(table.status().nudges, 0);
+    table.launch(1.0);
+    tick(&mut table, 230);
     assert!(table.position().0 < LAUNCH_X);
 
-    let mut nudged = table;
-    nudged.nudge(Nudge::Right);
-    tick(&mut table, 10);
-    tick(&mut nudged, 10);
-    assert!(nudged.position().0 > table.position().0 + 4.0);
+    let after_nudge = |direction| {
+        let mut nudged = table;
+        nudged.nudge(direction);
+        tick(&mut nudged, 10);
+        assert_eq!(nudged.status().nudges, 1);
+        nudged.position()
+    };
+    let mut free = table;
+    tick(&mut free, 10);
+    let (x, y) = free.position();
+    assert!(after_nudge(Nudge::Left).0 < x - 4.0);
+    assert!(after_nudge(Nudge::Up).1 < y - 4.0);
+    assert!(after_nudge(Nudge::Right).0 > x + 4.0);
 }
 
 #[test]
@@ -222,21 +231,15 @@ fn a_flip_after_the_ball_clears_the_tip_cannot_save_it() {
 }
 
 #[test]
-fn a_ball_wedged_between_targets_returns_to_play_without_a_scoring_nudge() {
-    let mut table = Table::default();
-    table.launch(0.286);
-    tick(&mut table, 500);
-    let (x, y) = table.position();
-    let score = table.status().score;
-    tick(&mut table, 160);
-    assert!((table.position().1 - y).abs() < 1.0);
-    tick(&mut table, 140);
-    let (after_x, after_y) = table.position();
-    assert!((after_x - x).hypot(after_y - y) > 35.0);
-    assert_eq!(table.status().score, score);
-    assert!(!table.status().tilted);
-    tick(&mut table, 750);
-    assert!(!table.is_live());
+fn unassisted_launches_escape_the_former_scoring_traps() {
+    for charge in [0.286, 0.831 / 0.85, 0.170 / 0.85, 0.541 / 0.85] {
+        let mut table = Table::default();
+        table.launch(charge);
+        tick(&mut table, 1_800);
+        assert!(!table.is_live(), "stalled at {:?}", table.position());
+        assert!(!table.status().tilted);
+        assert!(table.status().score < 100_000);
+    }
 }
 
 #[test]
@@ -253,4 +256,121 @@ fn a_cradled_ball_waits_for_a_release_even_after_the_rescue_interval() {
     table.set_flipper(Side::Right, false);
     tick(&mut table, 150);
     assert!(!table.is_live());
+}
+
+#[test]
+fn both_outlanes_kick_a_real_ball_back_up_once() {
+    use pinball_core::{Lane, TableEvent};
+    for (side, ms, gate_tick) in [(Side::Left, 529, 276), (Side::Right, 751, 132)] {
+        let mut table = Table::default();
+        table.launch(ms as f32 / 1000. / 0.85);
+        for elapsed in 0..gate_tick - 1 {
+            if side == Side::Left && matches!(elapsed, 162 | 178) {
+                table.set_flipper(Side::Right, elapsed == 162);
+            }
+            table.tick();
+        }
+        let before = table.status();
+        let lamp = TableEvent::Lane(Lane::Out(side));
+        assert!(before.lane_lit(lamp));
+        table.tick();
+        let (x, y) = table.position();
+        assert!((x < 30. && side == Side::Left) || (x > 247. && side == Side::Right));
+        assert_eq!(table.status().score - before.score, 20_000);
+        assert!(!table.status().lane_lit(lamp));
+        tick(&mut table, 10);
+        assert!(table.position().1 < y - 35.);
+        if side == Side::Left {
+            // The very same ball comes back through the spent kickback.
+            tick(&mut table, 131);
+            let score = table.status().score;
+            table.tick();
+            assert_eq!(table.status().score, score + 20_000);
+            assert!(table.position().1 >= 417.);
+            tick(&mut table, 32);
+            assert!(!table.is_live());
+        }
+    }
+}
+
+#[test]
+fn a_free_ball_cannot_reenter_the_plunger_channel() {
+    use pinball_core::{LANE_EXIT_Y, LAUNCH_RAIL};
+    let rail = LAUNCH_RAIL[1].0;
+    for ms in [0, 238, 421, 450, 529, 558, 610, 759, 780, 804, 831, 850] {
+        let mut table = Table::default();
+        table.launch(ms as f32 / 1000. / 0.85);
+        let mut cleared = false;
+        for _ in 0..1800 {
+            table.tick();
+            if !table.is_live() {
+                break;
+            }
+            cleared |= table.status().ball_save;
+            let (x, y) = table.position();
+            if cleared && table.active_shot().is_none() && !table.recovering() && y >= LANE_EXIT_Y {
+                assert!(x + RADIUS <= rail, "launch {ms} crossed at ({x}, {y})");
+            }
+        }
+        assert!(cleared);
+    }
+}
+
+#[test]
+fn a_wedged_ball_is_lifted_without_points_and_the_return_is_catchable() {
+    // A played rally wedges the ball in the multiplier bank. This replay
+    // also catches a change from a quiet lift to repeated scoring kicks.
+    use Side::{Left as L, Right as R};
+    let mut table = Table::default();
+    table.launch(0.455 / 0.85);
+    let mut elapsed = 0;
+    for (at, side) in [
+        (390, R),
+        (568, L),
+        (756, R),
+        (932, R),
+        (988, R),
+        (1058, R),
+        (1342, R),
+        (1372, R),
+        (1538, L),
+        (1568, L),
+        (1668, R),
+        (1940, R),
+        (2132, R),
+        (2302, R),
+        (2332, R),
+        (2390, R),
+        (2432, R),
+        (2628, L),
+        (2846, L),
+    ] {
+        tick(&mut table, at - elapsed);
+        table.set_flipper(side, true);
+        tick(&mut table, 14);
+        table.set_flipper(side, false);
+        elapsed = at + 14;
+    }
+    tick(&mut table, 340);
+    let score = table.status().score;
+    assert!((0..390).any(|_| {
+        table.tick();
+        table.recovering()
+    }));
+    let mut catch = table;
+    catch.set_flipper(R, true);
+    for _ in 0..100 {
+        if !table.recovering() {
+            break;
+        }
+        table.tick();
+        catch.tick();
+        assert_eq!(table.status().score, score);
+    }
+    assert!(!table.recovering());
+    tick(&mut table, 300);
+    tick(&mut catch, 300);
+    assert!(!table.is_live());
+    assert!(catch.is_live());
+    assert_on_face(&catch, R);
 }

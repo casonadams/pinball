@@ -7,43 +7,100 @@ use super::{
     ink::{Ink, Pos, linear, screen, sphere},
 };
 
+pub fn tracks(ink: &mut Ink) {
+    for path in SHOT_PATHS.iter().rev().filter(|path| !path.deck.is_empty()) {
+        bridge(ink, path, legend(path.shot));
+    }
+}
+
 pub fn draw(ink: &mut Ink, lights: Lights) {
     for path in SHOT_PATHS.iter().rev() {
         let shot = path.shot;
         let center = screen(path.mouth);
-        let color = tint(shot);
         if path.deck.is_empty() {
-            pocket(ink, path, color);
-        } else {
-            bridge(ink, path, color);
+            pocket(ink, path, legend(shot));
         }
         let radius = path.radius;
         let guide = lights.paths & (1 << shot as u8) != 0;
-        if guide || lights.destination == Some(shot) {
-            let gold = if guide { 0xffda68 } else { 0x53faff };
-            ink.ring((center, radius + 3.), (1.6, rgb(gold)));
-            arrow(ink, (center.0, center.1 + radius + 6.), gold);
+        if lights.destination == Some(shot) {
+            replay_marker(ink, center, radius);
+        }
+        if guide {
+            guide_marker(ink, path, lights);
+        }
+        if lights.combo & (1 << shot as u8) != 0 {
+            let marker = (center.0, center.1 - 10.6);
+            ink.glow((marker, 12.), 0x58ffdeb9);
+            ink.line(
+                &[(marker.0 - 4., marker.1), (marker.0 + 4., marker.1)],
+                (2.6, rgb(0x86ffde)),
+            );
+            ink.spark((marker, 4.), 0xffffff);
         }
         if (shot == Shot::LaunchRamp && lights.ramp) || (shot == Shot::Hyperspace && lights.hyper) {
             let distance = radius + if guide { 6. } else { 3. };
-            ink.ring((center, distance), (1.5, rgb(0x8bfa9a)));
+            shot_ring(ink, (shot, center, distance), (1.5, 0x8bfa9a));
         }
     }
 }
 
-fn tint(shot: Shot) -> u32 {
-    match shot {
-        Shot::LaunchRamp => 0x41dfff,
-        Shot::Hyperspace => 0xc68aff,
-        Shot::BlackHole => 0x81adea,
-        Shot::YellowWormhole => 0xffce49,
-        Shot::RedWormhole => 0xff5c7a,
-        Shot::GreenWormhole => 0x55f998,
-        Shot::GravityWell => 0x68a5d4,
+// The replay ring and mission hint can point to the same pocket.
+fn replay_marker(ink: &mut Ink, center: Pos, radius: f32) {
+    ink.ring((center, radius + 2.3), (1.7, rgb(0x5cffff)));
+    for sign in [-1., 1.] {
+        let x = center.0 + sign * (radius + 2.4);
+        ink.disc(((x, center.1), 2.4), rgb(0xedffff));
     }
 }
 
-fn pocket(ink: &mut Ink, path: &ShotPath, color: u32) {
+fn guide_marker(ink: &mut Ink, path: &ShotPath, lights: Lights) {
+    let center = screen(path.mouth);
+    let r = path.radius
+        + if lights.destination == Some(path.shot) {
+            5.5
+        } else {
+            3.
+        };
+    ink.glow((center, r * 1.7), 0xffcb4c35);
+    shot_ring(ink, (path.shot, center, r), (1.85, 0xffdc74));
+    let (x, y) = (center.0, center.1 + r + 3.);
+    if let Some(remaining) = lights.remaining {
+        ink.disc(((x, y), 6.9), rgb(0x081630));
+        ink.disc(((x, y), 5.9), rgb(0xffdc74));
+        ink.word((&remaining.to_string(), (x, y + 2.75)), (8, 0x0a1832));
+    } else {
+        arrow(ink, (x, y + 1.), 0xffdc74);
+        arrow(ink, (x, y + 5.), 0xffdc74);
+    }
+}
+
+fn shot_ring(ink: &mut Ink, (shot, center, r): (Shot, Pos, f32), (width, color): (f32, u32)) {
+    // Leave a gap for the destination switch just above the ramp mouth.
+    if shot == Shot::LaunchRamp {
+        ink.arc((center, r, -2., 3.68), (width, rgb(color)));
+    } else {
+        ink.ring((center, r), (width, rgb(color)));
+    }
+}
+
+pub(super) const YELLOW: u32 = 0xffce49;
+pub(super) const RED: u32 = 0xff5c7a;
+pub(super) const GREEN: u32 = 0x55f998;
+
+pub(super) fn legend(shot: Shot) -> (&'static str, u32) {
+    match shot {
+        Shot::LaunchRamp => ("RAMP", 0x41dfff),
+        Shot::Hyperspace => ("HYPER", 0xc68aff),
+        Shot::Orbit => ("ORBIT", 0x71efbf),
+        Shot::YellowWormhole => ("1", YELLOW),
+        Shot::RedWormhole => ("2", RED),
+        Shot::GreenWormhole => ("3", GREEN),
+        Shot::BlackHole => ("", 0x81adea),
+        Shot::GravityWell => ("", 0x68a5d4),
+    }
+}
+
+fn pocket(ink: &mut Ink, path: &ShotPath, (name, color): (&str, u32)) {
     let center = screen(path.mouth);
     let (x, y) = center;
     let r = path.radius;
@@ -62,7 +119,6 @@ fn pocket(ink: &mut Ink, path: &ShotPath, color: u32) {
     match path.shot {
         Shot::GravityWell => {
             ink.spark((center, 6.), 0x9bcffa);
-            ink.word(("W E L L", (x, y - 17.)), (6, 0xb5d3f4));
         }
         Shot::BlackHole => {
             ink.local(center, -0.35);
@@ -72,53 +128,69 @@ fn pocket(ink: &mut Ink, path: &ShotPath, color: u32) {
             );
             ink.restore();
         }
-        _ => {
-            let name = match path.shot {
-                Shot::YellowWormhole => "1",
-                Shot::RedWormhole => "2",
-                _ => "3",
-            };
-            ink.word((name, (x, y + 2.8)), (8, color));
-        }
+        _ => ink.word((name, (x, y + 2.8)), (8, color)),
     }
 }
 
-fn bridge(ink: &mut Ink, path: &ShotPath, color: u32) {
+fn bridge(ink: &mut Ink, path: &ShotPath, (name, color): (&str, u32)) {
     let start = screen(path.mouth);
     let points: Vec<_> = std::iter::once(start)
         .chain(path.deck.iter().copied().map(screen))
         .collect();
     ink.add(|p| p.save().translate(1., 4.));
-    ink.line(&points, (20., rgba(0x0207183c)));
+    ink.line(&points, (21., rgba(0x0106168a)));
     ink.restore();
-    ink.line(&points, (17., rgba((color << 8) | 0x22)));
+    ink.line(&points, (18., rgba(0x0a19469a)));
+    ink.line(&points, (15., rgba((color << 8) | 0x32)));
+    ink.line(&points, (11., rgba(0x06102f66)));
+    ink.line(&points, (7.5, rgba((color << 8) | 0x18)));
 
     for sign in [-1., 1.] {
-        let edge = offset(&points, 8.6 * sign);
-        ink.line(&edge, (4., rgb(0x0b162b)));
-        ink.line(&edge, (2.65, rgb(color)));
-        ink.line(&edge, (0.7, rgb(0xcaecff)));
-        for &p in &edge[1..] {
-            ink.disc((p, 2.5), rgb(0x162642));
-            ink.disc((p, 1.65), rgb(0x9bb4da));
-            ink.disc((p, 0.8), rgb(0x233863));
-        }
+        let edge = offset(&points, 8.4 * sign);
+        ink.line(&edge, (4.25, rgb(0x081126)));
+        ink.line(&edge, (2.9, rgb(0x385a7a)));
+        ink.line(&edge, (1.85, rgb(color)));
+        ink.line(
+            &offset(&points, (8.4 * sign) - 0.65),
+            (0.65, rgba(0xebfbffdc)),
+        );
+        let inside = offset(&points, 5.8 * sign);
+        ink.line(&inside, (0.5, rgba((color << 8) | 0x80)));
+        fittings(ink, &edge, color);
     }
+    direction(ink, &points, color);
+    entrance(ink, start, (name, color));
+}
+
+fn fittings(ink: &mut Ink, edge: &[Pos], color: u32) {
+    let mut last = edge[0];
+    for &p in edge.iter().skip(1) {
+        if (p.0 - last.0).hypot(p.1 - last.1) < 49. && p != edge[edge.len() - 1] {
+            continue;
+        }
+        ink.disc((p, 2.6), rgb(0x08172e));
+        ink.disc((p, 1.92), sphere(p, 1.92, &[0xffffff, 0x8ca5c5, 0x19345a]));
+        ink.disc((p, 0.9), rgb(color));
+        last = p;
+    }
+}
+
+fn direction(ink: &mut Ink, points: &[Pos], color: u32) {
+    let mut to_next = 42.;
     for edge in points.windows(2) {
         let ((x, y), (ex, ey)) = (edge[0], edge[1]);
-        let angle = (ex - x).atan2(y - ey);
-        ink.local(((x + ex) * 0.5, (y + ey) * 0.5), angle);
-        for y in [-4., 1.] {
-            arrow(ink, (0., y), color);
+        let length = (ex - x).hypot(ey - y);
+        while to_next < length {
+            let f = to_next / length;
+            let center = (x + (ex - x) * f, y + (ey - y) * f);
+            ink.local(center, (ex - x).atan2(y - ey));
+            arrow(ink, (0., -3.), color);
+            arrow(ink, (0., 1.), color);
+            ink.restore();
+            to_next += 57.;
         }
-        ink.restore();
+        to_next -= length;
     }
-    let name = if path.shot == Shot::LaunchRamp {
-        "RAMP"
-    } else {
-        "HYPER"
-    };
-    entrance(ink, start, (name, color));
 }
 
 fn entrance(ink: &mut Ink, start: Pos, (name, color): (&str, u32)) {

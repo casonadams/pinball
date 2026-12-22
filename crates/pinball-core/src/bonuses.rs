@@ -1,6 +1,38 @@
-use crate::{BallReturn, Lane, Shot, Side, TICKS_PER_SECOND, TableEvent, Target, TargetBank};
+use crate::{
+    BallReturn, Lane, Mission, Shot, Side, TICKS_PER_SECOND, TableEvent, Target, TargetBank,
+};
 
 const BASE_CRASH_BONUS: u64 = 10_000;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HyperspaceAward {
+    #[default]
+    Points,
+    Jackpot,
+    CenterPost,
+    ExtraBall,
+    GravityWell,
+}
+
+impl HyperspaceAward {
+    pub const LADDER: [Self; 5] = [
+        Self::Points,
+        Self::Jackpot,
+        Self::CenterPost,
+        Self::ExtraBall,
+        Self::GravityWell,
+    ];
+
+    pub(crate) fn value(self, jackpot: u64) -> u64 {
+        match self {
+            Self::Points => 10_000,
+            Self::Jackpot => jackpot,
+            Self::CenterPost => 20_000,
+            Self::ExtraBall => 50_000,
+            Self::GravityWell => 150_000,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct BumperBank {
@@ -10,13 +42,24 @@ struct BumperBank {
 }
 
 impl BumperBank {
+    fn shift(&mut self, side: Side) {
+        self.lanes = match side {
+            Side::Left => (self.lanes >> 1 | self.lanes << 2) & 7,
+            Side::Right => (self.lanes << 1 | self.lanes >> 2) & 7,
+        };
+    }
+
     fn cross(&mut self, spot: crate::Spot) {
         self.lanes |= spot.bit();
         if self.lanes == 7 {
-            self.lanes = 0;
-            self.level = (self.level + 1).min(3);
-            self.clock = 60 * TICKS_PER_SECOND;
+            self.upgrade();
         }
+    }
+
+    fn upgrade(&mut self) {
+        self.lanes = 0;
+        self.level = (self.level + 1).min(3);
+        self.clock = 60 * TICKS_PER_SECOND;
     }
 
     fn tick(&mut self) {
@@ -30,16 +73,17 @@ impl BumperBank {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Bonuses {
+    pub(crate) chain: crate::combo::Chain,
     pub(crate) extra_balls: u8,
     pub(crate) banked: u64,
     pub(crate) bonus_lane_lit: bool,
     multiplier: u8,
     multiplier_clock: u32,
-    multiplier_bank: u16,
+    pub(crate) multiplier_bank: u16,
     medal_bank: u16,
     medal_level: u8,
     medal_clock: u32,
-    jackpot: u64,
+    pub(crate) jackpot: u64,
     booster_bank: u16,
     flags_clock: u32,
     jackpot_clock: u32,
@@ -53,11 +97,12 @@ pub(crate) struct Bonuses {
     replay_clock: u32,
     deployment_clock: u32,
     save_spent: bool,
+    pub(crate) skill_spent: bool,
     ramp_reflex_clock: u32,
     hyperspace_reflex_clock: u32,
     extra_clock: u32,
     post_clock: u32,
-    kickbacks: [bool; 2],
+    pub(crate) kickbacks: [bool; 2],
     hazards: [u16; 2],
     pub(crate) destination: Option<Shot>,
 }
@@ -65,6 +110,7 @@ pub(crate) struct Bonuses {
 impl Default for Bonuses {
     fn default() -> Self {
         Self {
+            chain: crate::combo::Chain::default(),
             extra_balls: 0,
             banked: 0,
             bonus_lane_lit: false,
@@ -88,6 +134,7 @@ impl Default for Bonuses {
             replay_clock: 0,
             deployment_clock: 0,
             save_spent: false,
+            skill_spent: false,
             ramp_reflex_clock: 0,
             hyperspace_reflex_clock: 0,
             extra_clock: 0,
@@ -100,6 +147,25 @@ impl Default for Bonuses {
 }
 
 impl Bonuses {
+    pub(crate) fn shift_lanes(&mut self, side: Side) {
+        self.attack.shift(side);
+        self.launch.shift(side);
+    }
+
+    // A mission counts distinct physical crossings. Steering the inserts
+    // may leave the matching bank dark even after all three have been hit.
+    pub(crate) fn qualify_bank(&mut self, mission: Mission) {
+        match mission {
+            Mission::AlienMenace if self.attack.level == 0 => self.attack.upgrade(),
+            Mission::BlackHoleThreat if self.launch.level == 0 => self.launch.upgrade(),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn lane_lights(self) -> [u16; 2] {
+        [self.attack.lanes, self.launch.lanes]
+    }
+
     pub(crate) fn multiplier(self) -> u64 {
         [1, 2, 3, 5, 10][self.multiplier as usize]
     }
@@ -172,10 +238,27 @@ impl Bonuses {
             0
         };
         let multiplier = self.multiplier();
-        let collecting_jackpot =
-            event == TableEvent::Shot(Shot::Hyperspace) && self.hyperspace_level == 1;
-        let points = match event {
+        let collecting_jackpot = event == TableEvent::Shot(Shot::Hyperspace)
+            && self.next_hyperspace() == HyperspaceAward::Jackpot;
+        let points = self.field_points(event, base);
+        if self.jackpot_clock > 0 && !collecting_jackpot {
+            self.jackpot = (self.jackpot + points).min(10_000_000);
+        }
+        if self.bonus_clock > 0 && !collecting_jackpot {
+            self.banked = (self.banked + points).min(5_000_000);
+        }
+        hyperspace_reflex
+            + if collecting_jackpot {
+                points
+            } else {
+                points * multiplier
+            }
+    }
+
+    fn field_points(&mut self, event: TableEvent, base: u64) -> u64 {
+        match event {
             TableEvent::SkillShot(_) => {
+                self.skill_spent = true;
                 self.arm_ramp_reflex();
                 self.hyperspace_reflex_clock = Self::REFLEX_TICKS;
                 base
@@ -213,41 +296,29 @@ impl Bonuses {
                 None => base,
             },
             _ => base,
-        };
-        if self.jackpot_clock > 0 && !collecting_jackpot {
-            self.jackpot = (self.jackpot + points).min(10_000_000);
         }
-        if self.bonus_clock > 0 && !collecting_jackpot {
-            self.banked = (self.banked + points).min(5_000_000);
-        }
-        hyperspace_reflex
-            + if collecting_jackpot {
-                points
-            } else {
-                points * multiplier
-            }
+    }
+
+    pub(crate) fn next_hyperspace(self) -> HyperspaceAward {
+        HyperspaceAward::LADDER[self.hyperspace_level as usize]
     }
 
     fn hyperspace(&mut self) -> u64 {
-        self.hyperspace_level = (self.hyperspace_level + 1).min(5);
+        let award = self.next_hyperspace();
+        let points = award.value(self.jackpot);
+        self.hyperspace_level += 1;
         self.hyperspace_clock = 60 * TICKS_PER_SECOND;
-        match self.hyperspace_level {
-            1 => 10_000,
-            2 => std::mem::replace(&mut self.jackpot, 20_000),
-            3 => {
-                self.post_clock = 10 * TICKS_PER_SECOND;
-                20_000
-            }
-            4 => {
-                self.extra_clock = 60 * TICKS_PER_SECOND;
-                50_000
-            }
-            _ => {
+        match award {
+            HyperspaceAward::Points => {}
+            HyperspaceAward::Jackpot => self.jackpot = 20_000,
+            HyperspaceAward::CenterPost => self.post_clock = 10 * TICKS_PER_SECOND,
+            HyperspaceAward::ExtraBall => self.extra_clock = 60 * TICKS_PER_SECOND,
+            HyperspaceAward::GravityWell => {
                 self.hyperspace_level = 0;
                 self.gravity_well = true;
-                150_000
             }
         }
+        points
     }
 
     fn target(&mut self, target: Target) -> u64 {
@@ -327,6 +398,7 @@ impl Bonuses {
     }
 
     pub(crate) fn tick(&mut self) {
+        self.chain.tick();
         self.attack.tick();
         self.launch.tick();
         self.replay_clock = self.replay_clock.saturating_sub(1);
@@ -382,6 +454,7 @@ impl Bonuses {
             // Identical launch inputs produce identical paths. Do not let a
             // saved ball re-arm its own protection and loop forever.
             save_spent: redeploy || (replay && self.save_spent),
+            skill_spent: replay && self.skill_spent,
             replay_clock: if redeploy { self.replay_clock } else { 0 },
             banked: if replay || (!tilted && self.bonus_hold) {
                 self.banked

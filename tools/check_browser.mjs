@@ -99,7 +99,7 @@ async function checkResize(page) {
     await page('Input.dispatchMouseEvent', { ...launch, type: 'mouseReleased' });
     await page.shows(/Ball in play/);
     await page.size(640, 480);
-    await page.shows(/Nudge left/);
+    await page.shows(/Left flipper/);
     await page.shows(scored);
     const box = await page.evaluate(`${liveCanvas}.getBoundingClientRect().toJSON()`);
     assert.ok(box.height > 400 && box.width > 240 && box.top >= 0 && box.bottom <= 480);
@@ -246,6 +246,9 @@ try {
     if (process.argv.at(-1).startsWith('--timing')) {
         const { measure } = await import('./measure.mjs');
         await measure(process.argv.includes('--timing-touch'));
+    } else if (process.argv.at(-1).startsWith('--missions')) {
+        const { checkMissions } = await import('./check_missions.mjs');
+        await checkMissions(process.argv.at(-1));
     } else if (process.argv.includes('--touch')) {
         const { checkTouch } = await import('./check_touch.mjs');
         await checkTouch();

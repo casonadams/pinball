@@ -1,5 +1,6 @@
 mod art;
 mod controls;
+mod feedback;
 mod hud;
 mod layout;
 mod menu;
@@ -73,6 +74,6 @@ pub fn App() -> impl IntoElement {
                     }
                 })),
         );
-        controls::keyboard(play, records, screen)
+        controls::input(play, records, screen)
     })
 }

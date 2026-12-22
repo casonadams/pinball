@@ -283,3 +283,21 @@ fn rescue_and_alien_menace_require_their_setup() {
     times(&mut run, E::AttackBumper, 8);
     completed(&run, Mission::AlienMenace, 750_000);
 }
+
+#[test]
+fn steering_the_lamps_cannot_undo_three_distinct_mission_crossings() {
+    let mut run = Run::default();
+    run.start_ball();
+    cadet(&mut run);
+    select(&mut run, Some(Spot::Bottom), Mission::AlienMenace);
+    for lane in SLOTS {
+        // Move the same lamp under the next crossing every time.
+        run.shift_lanes(Side::Right);
+        run.hit(E::Reentry(lane));
+        run.tick();
+    }
+    assert_eq!(run.status().mission_stage, 1);
+    assert_eq!(run.status().attack_level, 1);
+    times(&mut run, E::AttackBumper, 8);
+    completed(&run, Mission::AlienMenace, 750_000);
+}

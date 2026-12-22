@@ -75,6 +75,18 @@ export const flipperPixels = painted(`[112, 188].map(x => {
     return up === down ? '?' : up ? 'u' : 'd';
 }).join('')`);
 
+// The brief chevrons moving across the left, top and right rails.
+export const nudgePixels = painted(`[
+    ink(-5, 247, 19, 16), ink(142, 0, 16, 19), ink(286, 247, 19, 16)
+].map(Number).join('')`);
+
+// The leading edge of the ball as it crosses each mark on a lowered arm.
+export const shotMarks = {
+    ramp: painted('ink(186, 427)'),
+    orbit: painted('ink(162, 437)'),
+    hyper: painted('ink(135, 436)'),
+};
+
 export const expectBats = (page, state) => page.wait(`${flipperPixels} === '${state}'`);
 export const charging = /Charge [1-9]\d*%/;
 export const scored = /SCORE\s+(?:×\d+\s+)?0*[1-9][\d,]*/;
@@ -130,7 +142,7 @@ export async function offlineGame(page, mobile) {
     const text = await page.text();
     assert.match(text, /Game over/);
     const score = text.match(/Final score\s+([1-9][\d,]*)/)?.[1];
-    assert.equal(score, '78,000', text);
+    assert.equal(score, '96,000', text);
     await (mobile ? tap : click)(page, 'New game');
     await page.shows(fresh);
     await page('Network.setBlockedURLs', { urls: [] });

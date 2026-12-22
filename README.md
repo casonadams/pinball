@@ -1,42 +1,123 @@
 # Ion Harbor Pinball
 
-A single-player space pinball table for the browser. Work the flippers, start missions and beat your best three-ball score. The table, artwork and sound run locally in Rust and WebAssembly.
+A single-player space pinball table for the browser. Link three elevated shots, take on 17 missions and climb from Cadet to Fleet Admiral. The table, artwork and sound run locally in Rust and WebAssembly.
 
-![Ion Harbor Pinball after a 75,000-point skill shot with both reflex shots lit](docs/table.webp)
+![A ball riding the blue ramp to start Re-entry Training. The gold Orbit marker shows three lane passes left.](docs/table.webp)
 
 ## First launch
 
-Hold **Space** or the bright launch pad. Release for a shot. A short tap sends the ball back through the skill switches. Try full power to reach the upper bumpers.
+Hold **Space** or the bright launch pad, then release to shoot. A short pull lights up to six skill switches. Aim for the third switch for 75,000 points. You can collect one skill award per ball.
 
-**Time your flip.** The ball rolls down a resting flipper toward the drain. Hold a flipper up early to catch a return, release to let the ball roll, then press again near the tip for a stronger shot. Only the rising stroke drives the ball upfield.
+At **100% charge**, hold a flipper while releasing the launcher to aim for a particular orange mission target. The plunger shows the expected opening. A nudge can change which target you hit.
 
-Aim for the three orange targets on the left, then shoot the blue **Ramp** to start a mission. At Cadet rank the bottom target selects **Target Practice**. Hit the marked bumpers eight times to earn 500,000 mission points. Gold arrows and rings mark the next useful contact.
+| Flipper held at release | Cadet mission | After starting the mission |
+| --- | --- | --- |
+| Left | Target Practice | Hit the marked bumpers eight times |
+| Neither or both | Re-entry Training | Cross three upper lanes |
+| Right | Launch Training | Make three more ramp shots |
+
+### Play through Target Practice
+
+1. Charge fully, hold left and release the launcher. Let go of left and **hold right** to catch the return. The ball glows at the hinge when it settles.
+2. Release right. When the ball reaches the **blue mark**, about a third of a second later, flip again. This shoots the ramp and starts the mission. Keep holding right to catch the return.
+3. Release right again. Wait just over half a second for the **green tip**, then flip and hold. Leave the left flipper released so Orbit feeds the bumpers. Repeat until all eight hits land.
+4. Collect **500,000** and six rank cells. Shoot Orbit again, this time holding left **after the ball enters**. The gate sends the ball toward the multiplier targets and the next mission. Catch on the left.
+5. From the left catch, release and flip at the **purple tip** for Hyperspace. Hold right during the ride to refuel, collect the lit bonus lane and catch on the right. Use the blue mark to start the next mission.
+
+Only the rising flipper drives a shot. A resting flipper lets the ball roll toward the drain. A raised one can catch it. Gold arrows and rings show mission targets. Fill the gold arc above the ship to earn a promotion. Hitting all three orange targets before starting a mission selects the special mission for your rank.
+
+### Choose a return
+
+The gates let you change the path while the ball is riding a rail. Watch the arrow on the track and the hint beside or above the table.
+
+| Shot | During the ride | Where to catch |
+| --- | --- | --- |
+| Blue ramp | Keep right held for the normal return | Right |
+| Blue ramp | Press left **after entry**, then release right for the orange mission targets | Left |
+| Blue ramp | Press left **after entry** and hold both for the right hazard targets and bonus lane | Left |
+| Orbit | Leave left released for the upper lanes and bumpers | Right |
+| Orbit | Hold left at the crest to hit the multiplier targets | Left |
+| Hyperspace | Stay on the left for the regular return, or hold right to refuel and cross the bonus lane | Left or right, respectively |
+
+For **Science**, finish Target Practice and take the orange ramp exit. Catch on the left, shoot Hyperspace and hold right to refuel. Start Science with another blue ramp.
+
+1. Shoot Orbit and hold left at the crest to hit the blue and gold targets. The ball can now pass through each slot marked with a check.
+2. Catch on the right and shoot Orbit again with left released. The upper lanes lead to the last gold target.
+3. Take the orange ramp exit for the pink targets. Catch on the left, refuel through Hyperspace and take the orange exit again to finish. This route works even if you already spent the right kickback.
+
+<details>
+<summary>Mission guide for all nine ranks</summary>
+
+At full charge, the flippers aim for different orange targets. To select the special mission, hit all three before accepting at the blue ramp. A short launch, a right catch and the orange ramp exit give you a way to do this on a fresh ball. Watch the mission name before shooting the ramp again.
+
+| Rank | Left | Neither or both | Right | All three targets |
+| --- | --- | --- | --- | --- |
+| Cadet | Target Practice | Re-entry Training | Launch Training | Science |
+| Ensign or Lieutenant | Alien Menace | Rescue | Bug Hunt | Secret |
+| Captain or Lt. Commander | Black Hole Threat | Space Radiation | Stray Comet | Cosmic Plague |
+| Commander or Commodore | Doomsday Machine | Recon | Satellite Retrieval | Time Warp |
+| Admiral or Fleet Admiral | Time Warp | Secret | Cosmic Plague | Maelstrom |
+
+**Ensign and Lieutenant**
+
+- **Alien Menace** needs all three different upper lanes, then eight bumper hits. Use Orbit to reach the top and a nudge as the ball comes off the rail to change lanes.
+- **Rescue** needs the three pink targets, then Hyperspace. **Bug Hunt** counts 15 target hits. The multiplier exit on Orbit gives you several in one pass.
+- **Secret** sends you through the yellow, red and green pockets in that order. The cyan replay ring can point to a different pocket. Follow the gold mission arrow.
+
+**Captain and Lt. Commander**
+
+- **Black Hole Threat** needs the three launch lanes on the right, then the black hole on the left. The two alternate ramp exits cross different launch lanes.
+- **Space Radiation** needs the left red bank, then any wormhole. **Stray Comet** needs the right red bank, then Hyperspace. Hold both flippers after entering the ramp for a sweep of the right bank.
+- **Cosmic Plague** needs 75 flag spins, then the Space Warp rollover. Alternate the multiplier exit on Orbit with the refuel exit on Hyperspace to keep spinning the flags.
+
+**Commander and Commodore**
+
+- **Doomsday Machine** needs three trips through the outlanes. Relight a spent kickback by finishing its hazard bank before you risk that side again.
+- **Recon** counts 15 lane passes. **Satellite Retrieval** needs three hits on the lone bumper. Use Orbit with left released for both missions.
+- **Time Warp** needs 25 slingshot rebounds. Finish at the blue ramp to go forward a rank and gain 12 cells. Finishing at Hyperspace sends you back a rank.
+
+**Admiral and Fleet Admiral**
+
+**Maelstrom** pays 5,000,000 for eight stages on one ball. Drop three targets, hit three spot targets, cross five lanes, refuel, shoot the ramp, spin a flag, enter any wormhole and finish at Hyperspace. Each stage starts counting once the previous one is complete.
+
+</details>
+
+## Controls
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
 | Charge and launch | Hold and release `Space` | Hold and release the launch pad |
 | Left and right flippers | Hold `Z` and `/` independently | Hold either or both flipper pads |
-| Nudge left, up or right | `X`, `↑`, `.` | Tap the corresponding nudge button |
+| Nudge left, up or right | `X`, `↑`, `.` | Tap the left, middle or right third of the playfield |
 | Pause or resume | `Esc` | Tap **Pause** or **Resume** |
 | Guide, scores and bindings | `Tab` and `Enter`, then `Esc` to leave | Open the menu above the table |
 
-Three nudges in quick succession cause a tilt. Scoring and flippers stop for the rest of that ball. Leaving the page, rotating a phone or opening a menu pauses play and clears held controls. Choose **Resume** to continue.
+Tap the **left** or **right** side of the table to push the ball that way. Tap the **middle** to push it up. You can also click with a mouse. When the ball is free on the table, each tap nudges once on release.
+
+A pair of arrows flashes along the rail. Amber arrows warn that a third quick nudge will tilt the table and stop scoring and flippers for the rest of that ball.
+
+Leaving the page, rotating a phone or opening a menu pauses play and clears held controls. Choose **Resume** to continue.
 
 <details>
 <summary>Playing on a phone</summary>
 
-<img src="docs/phone.webp" alt="Portrait playfield with a charge pad between the two flipper pads and three separate nudge buttons" width="390">
+<img src="docs/phone.webp" alt="Portrait playfield with the ball caught on the right flipper, shot instructions above and two flipper pads flanking the launcher below" width="390">
 
-Keep both thumbs below the playfield in portrait. Rotate to landscape to move the flippers to the lower corners. The game fits a usable area of 360 × 600 or 600 × 360 CSS pixels.
+Keep both thumbs below the playfield in portrait. Rotate to landscape to move the flippers to the lower corners. You can tap the table with a spare finger while holding either or both flippers. Drags, canceled touches and sliding a thumb off a pad won't nudge the ball.
 
-<img src="docs/landscape.webp" alt="Landscape play with the left flipper held, the table centered and the score and mission to either side" width="600">
+Lift either thumb first or both at once. A flipper stays raised while a finger on that pad or its key is still held. The game fits a usable area of 360 × 600 or 600 × 360 CSS pixels.
+
+<img src="docs/landscape.webp" alt="Landscape play with the right flipper held, the table centered and the score and mission to either side" width="600">
 </details>
 
 ## Building a score
 
+- **Combo.** Make Orbit, Ramp and Hyperspace in any order for 100,000. Each new route gives you six seconds to add a different one. The three lamps at bottom right show which routes you have made.
+- **Lane lights.** Tap left or right to move the lights in both three-lane rows. Filling a row doubles the corresponding bumper value up to ×8. Each level lasts a minute. Mission goals count physical lane passes.
+- **Kickbacks.** Each green side lane kicks the ball back once. Complete that side’s red hazard targets to relight it.
 - **Fuel.** Cross the six green switches below the mission targets. Their refill levels decrease from left to right. Each crossing is worth 500 base points, even with a full tank. Complete the green bank at the top or pass through the bonus lane to fill up.
 - **Reflex shots.** A skill shot lights both green rings for five seconds. A ramp return can replace the normal award with 25,000. Hyperspace adds 25,000 to its ordinary award. Starting a mission takes precedence over a ramp reflex.
-- **Hyperspace.** The purple chute can raise a center post, light an extra ball at either outlane and activate the Gravity Well. Collect the well for 50,000.
+- **Hyperspace.** The purple chute pays points, then a jackpot. Further entries raise the center post, light an extra ball at either outlane and activate the Gravity Well. Collect the well for 50,000. Keep right released during the ride for a normal left return.
 - **Wormholes.** Follow a cyan ring to the selected numbered pocket for a replay. A different pocket sends the ball to the selected exit.
 - **Drains.** A ball that drains in its first five seconds on the field gets one automatic save. A normal drain pays a 10,000-point crash bonus plus banked awards. **New game** starts a fresh run.
 
@@ -58,12 +139,14 @@ For a portable copy, run `mise run zip` with Node.js installed. Extract `dist/Io
 | Check | Coverage |
 | --- | --- |
 | `mise run rust` | Formatting, Clippy, Wasm compilation and Rust scenarios |
-| `mise run test-traces` | Native and Wasm simulation at three frame cadences |
+| `mise run test-traces` | Native and Wasm replays at three frame cadences, a one-ball climb to Fleet Admiral and alternate paths covering all 17 missions |
 | `mise run test-web` | Packaged entry, assets, project path and file inventory |
 | `mise run test-browser` | Desktop and touch playthroughs in fresh Chrome profiles |
+| `mise run test-missions` | Four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
 | `mise run test-timing` | One minute of frame intervals and painted flipper response |
+| `cargo run --release -p pinball-core --example openings` | Compare 9,361 scripted openings without nudges |
 
-Build the web package before the last three checks. The trace, package and browser checks use Node.js. The browser checks use Chrome, with `CHROME_BIN` available to select its executable. The test tooling never ships to players.
+Run `mise run web` before the package and browser checks. The trace, package and browser checks use Node.js. The browser checks use Chrome, with `CHROME_BIN` available to select its executable. The test tooling never ships to players.
 
 ## Project and release
 

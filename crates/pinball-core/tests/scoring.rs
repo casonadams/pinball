@@ -27,7 +27,7 @@ fn each_drain_awards_one_crash_bonus_and_the_last_ends_the_run() {
 fn quick_deployment_drain_refeeds_without_awarding_a_crash_bonus() {
     for (charge, ball, bonus) in [
         (0.5, BallStatus::Ready(3), 0),
-        (0.2, BallStatus::Ready(2), 10_000),
+        (0.464 / 0.85, BallStatus::Ready(2), 10_000),
     ] {
         let mut table = Table::default();
         table.launch(charge);
@@ -54,16 +54,19 @@ fn grounded_bumper_contact_awards_points_once() {
     });
     assert!(initial_hit.is_some());
     assert_eq!(table.status().score, 500);
-    for _ in 0..3 {
+    // The next contact is a separate hazard target, three ticks later.
+    for _ in 0..2 {
         table.tick();
+        assert_eq!(table.status().score, 500);
     }
-    assert_eq!(table.status().score, 500);
+    table.tick();
+    assert_eq!(table.status().score, 1_250);
 }
 
 #[test]
 fn partial_launch_scores_when_it_returns_through_the_skill_exit() {
     let mut table = Table::default();
-    table.launch(0.05);
+    table.launch(0.2);
     let mut saw_switch = false;
     let mut scored = false;
     for _ in 0..250 {
@@ -240,7 +243,7 @@ fn repeating_a_full_launch_can_save_each_ball_only_once() {
         assert_eq!(status.redeployed, saved);
         assert_eq!(status.crash_bonus, if saved { 0 } else { 10_000 });
     }
-    assert_eq!(table.status().score, 78_000);
+    assert_eq!(table.status().score, 96_000);
 }
 
 #[test]
@@ -257,4 +260,68 @@ fn ramp_reflex_replaces_multiplied_ramp_points_until_it_expires() {
     assert_eq!(shot_award(&mut run, Shot::LaunchRamp), 25_000);
     run.tick();
     assert_eq!(shot_award(&mut run, Shot::LaunchRamp), 10_000);
+}
+
+#[test]
+fn all_six_switches_are_reachable_with_the_plunger() {
+    for (ms, level) in [
+        (0, SkillLevel::One),
+        (110, SkillLevel::Two),
+        (200, SkillLevel::Three),
+        (280, SkillLevel::Four),
+        (350, SkillLevel::Five),
+        (410, SkillLevel::Six),
+    ] {
+        let mut table = Table::default();
+        table.launch(ms as f32 / 1_000.0 / 0.85);
+        let award = (0..300).find_map(|_| {
+            table.tick();
+            table.status().skill_shot
+        });
+        assert_eq!(award, Some(level));
+        assert_eq!(table.status().score, level.points());
+    }
+}
+
+#[test]
+fn a_saved_ball_cannot_collect_a_second_skill_award() {
+    let mut table = Table::default();
+    for (available, bonus) in [(true, 0), (false, 10_000), (true, 0)] {
+        assert_eq!(table.status().skill_available, available);
+        table.launch(0.2);
+        let before = table.status().score;
+        for _ in 0..500 {
+            table.tick();
+        }
+        let after = table.status();
+        assert!(!table.is_live());
+        assert_eq!(
+            after.score - before,
+            500 + bonus + if available { 75_000 } else { 0 }
+        );
+        assert_eq!(after.redeployed, available);
+    }
+}
+
+#[test]
+fn the_charge_preview_matches_the_award_on_both_sides_of_each_gate() {
+    for ms in [
+        0, 71, 72, 157, 158, 241, 242, 317, 318, 391, 392, 422, 423, 561, 850,
+    ] {
+        let strength = ms as f32 / 1000. / 0.85;
+        let mut table = Table::default();
+        table.launch(strength);
+        for _ in 0..240 {
+            table.tick();
+            if table.status().ball_save {
+                break;
+            }
+        }
+        assert!(table.status().ball_save);
+        assert_eq!(
+            SkillLevel::for_charge(strength),
+            table.status().skill_shot,
+            "release at {ms} ms"
+        );
+    }
 }

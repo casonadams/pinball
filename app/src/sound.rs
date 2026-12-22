@@ -1,11 +1,14 @@
+mod synth;
+
+use crate::feedback::Notice;
 use std::{
     cell::{Cell, RefCell},
-    f32::consts::TAU,
     rc::Rc,
 };
+use synth::Cue;
 
 use nsh_core::prelude::*;
-use pinball_core::{MissionStatus, Shot, Side};
+use pinball_core::{MissionStatus, Shot, Side, TableEvent};
 
 use super::{play::Play, records::Records};
 
@@ -16,52 +19,45 @@ pub(super) struct Audio {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Cue {
-    Launch,
-    Impact,
-    Flip,
-    Ramp,
-    Win,
-    Tilt,
-    Drain,
-}
-
-#[derive(Clone, Copy, PartialEq)]
 struct Snapshot {
     live: bool,
-    shot: Option<Shot>,
+    saved: bool,
     mission: MissionStatus,
     tilted: bool,
+    nudges: u8,
     score: u64,
     raised: [bool; 2],
+    notice: Option<Notice>,
+    hit: Option<TableEvent>,
+    attack: u8,
 }
 
 impl Snapshot {
     fn capture(play: Play) -> Self {
         let table = play.table.get();
         let status = table.status();
+        let motion = play.motion.get();
         Self {
             live: table.is_live(),
-            shot: table.active_shot(),
+            saved: status.ball_return.is_some(),
             mission: status.mission,
             tilted: status.tilted,
+            nudges: status.nudges,
             score: status.score,
             raised: [Side::Left, Side::Right].map(|s| play.flipper_held(s)),
+            notice: motion.notice,
+            hit: motion.hit,
+            attack: status.attack_level,
         }
     }
 
     fn change(self, old: Self) -> Option<Cue> {
         match (self.live, old.live) {
             (true, false) => Some(Cue::Launch),
-            (false, true) => Some(Cue::Drain),
+            (false, true) => Some(if self.saved { Cue::Save } else { Cue::Drain }),
             _ if self.tilted && !old.tilted => Some(Cue::Tilt),
-            _ if self.mission != old.mission
-                && matches!(self.mission, MissionStatus::Complete { .. }) =>
-            {
-                Some(Cue::Win)
-            }
-            _ if self.shot.is_some() && self.shot != old.shot => Some(Cue::Ramp),
-            _ if self.live && self.score > old.score => Some(Cue::Impact),
+            _ if self.nudges > old.nudges => Some(Cue::Nudge),
+            _ if self.live && self.score > old.score => Some(self.score_cue(old)),
             _ if !self.tilted
                 && self
                     .raised
@@ -74,6 +70,66 @@ impl Snapshot {
             _ => None,
         }
     }
+
+    fn score_cue(self, old: Self) -> Cue {
+        if self.notice != old.notice
+            && let Some(n) = self.notice
+        {
+            return notice_cue(n);
+        }
+        if matches!(self.mission, MissionStatus::Active { .. })
+            && self.mission != old.mission
+            && !matches!(self.hit, Some(TableEvent::Shot(_)))
+        {
+            return Cue::Goal;
+        }
+        match self.hit {
+            Some(TableEvent::SkillShot(_)) => Cue::Skill,
+            Some(TableEvent::Shot(Shot::LaunchRamp)) => Cue::Ramp,
+            Some(TableEvent::Shot(Shot::Orbit)) => Cue::Orbit,
+            Some(TableEvent::Shot(Shot::Hyperspace)) => Cue::Hyper,
+            Some(TableEvent::Shot(_)) => Cue::Pocket,
+            Some(
+                TableEvent::Lane(_)
+                | TableEvent::Reentry(_)
+                | TableEvent::SpaceWarp
+                | TableEvent::Refuel(_),
+            ) => Cue::Lane,
+            Some(TableEvent::Spinner(_)) => Cue::Spinner,
+            Some(TableEvent::Slingshot) => Cue::Sling,
+            Some(TableEvent::Target(_)) => Cue::Target,
+            _ => Cue::Bumper,
+        }
+    }
+
+    fn pitch(self, cue: Cue) -> f32 {
+        match cue {
+            Cue::Bumper => 1. + f32::from(self.attack) * 0.15,
+            Cue::Goal => match self.mission {
+                MissionStatus::Active { remaining, .. } => {
+                    1. + f32::from(8 - remaining.min(8)) * 0.045
+                }
+                _ => 1.,
+            },
+            Cue::Flip if self.raised[1] => 1.09,
+            _ => 1.,
+        }
+    }
+}
+
+fn notice_cue(notice: Notice) -> Cue {
+    match notice {
+        Notice::Selected => Cue::Ready,
+        Notice::Started | Notice::Stage => Cue::Start,
+        Notice::Attack(_) | Notice::Launch(_) => Cue::Bank,
+        Notice::Multiplier(_) => Cue::Multiplier,
+        Notice::Combo => Cue::Combo,
+        Notice::Jackpot(_) => Cue::Jackpot,
+        Notice::Complete(_) => Cue::Win,
+        Notice::Promoted(_) => Cue::Promotion,
+        Notice::Kickback => Cue::Save,
+        _ => Cue::Reward,
+    }
 }
 
 impl Audio {
@@ -85,16 +141,8 @@ impl Audio {
         let sounds = Rc::new(RefCell::new(Vec::new()));
         let loaded = Rc::clone(&sounds);
         spawn(async move {
-            for cue in [
-                Cue::Launch,
-                Cue::Impact,
-                Cue::Flip,
-                Cue::Ramp,
-                Cue::Win,
-                Cue::Tilt,
-                Cue::Drain,
-            ] {
-                match load_sound(wave(cue)).await {
+            for cue in Cue::ALL {
+                match load_sound(cue.wave()).await {
                     Ok(clip) => loaded.borrow_mut().push((cue, clip)),
                     Err(_) => {
                         audio.unavailable.set(true);
@@ -116,12 +164,7 @@ impl Audio {
             if !untracked(|| audio.muted() || audio.unavailable())
                 && let Some((_, clip)) = sounds.borrow().iter().find(|(kind, _)| *kind == cue)
             {
-                let volume = match cue {
-                    Cue::Flip => 0.22,
-                    Cue::Impact => 0.29,
-                    _ => 0.52,
-                };
-                clip.play(volume, 1.);
+                clip.play(cue.volume(), next.pitch(cue));
             }
         });
         audio
@@ -138,47 +181,4 @@ impl Audio {
     pub(super) fn toggle(self) {
         self.records.toggle_sound();
     }
-}
-
-// Each note is an independent chirp, given by start and end Hz. The short
-// attack and decaying envelope keep the ends silent, even between notes.
-fn voice(cue: Cue) -> (u32, &'static [(f32, f32)]) {
-    match cue {
-        Cue::Launch => (150, &[(115., 600.)]),
-        Cue::Impact => (90, &[(1020., 820.)]),
-        Cue::Flip => (45, &[(240., 55.)]),
-        Cue::Ramp => (86, &[(395., 525.), (525., 790.)]),
-        Cue::Win => (
-            121,
-            &[(523., 523.), (659., 659.), (784., 784.), (1047., 1047.)],
-        ),
-        Cue::Tilt => (190, &[(165., 90.), (123., 75.)]),
-        Cue::Drain => (127, &[(392., 329.), (294., 196.), (196., 110.)]),
-    }
-}
-
-fn wave(cue: Cue) -> Vec<u8> {
-    const RATE: u32 = 24_000;
-    let (millis, notes) = voice(cue);
-    let samples = millis * (RATE / 1000);
-    let bytes = samples * notes.len() as u32 * 2;
-    let mut wav = Vec::with_capacity((44 + bytes) as usize);
-    wav.extend_from_slice(b"RIFF");
-    wav.extend_from_slice(&(36 + bytes).to_le_bytes());
-    wav.extend_from_slice(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
-    wav.extend_from_slice(&RATE.to_le_bytes());
-    wav.extend_from_slice(&(RATE * 2).to_le_bytes());
-    wav.extend_from_slice(b"\x02\0\x10\0data");
-    wav.extend_from_slice(&bytes.to_le_bytes());
-    for &(start, end) in notes {
-        for i in 0..samples {
-            let t = i as f32 / samples as f32;
-            let angle = TAU * (i as f32 / RATE as f32) * (start + (end - start) * t * 0.5);
-            let envelope = (i as f32 / 48.).min(1.) * (1. - t).powi(2);
-            let sample =
-                (angle.sin() + 0.2 * (angle * 2.01).sin() + 0.12 * (angle * 3.).sin()) * envelope;
-            wav.extend_from_slice(&((sample * 19_000.) as i16).to_le_bytes());
-        }
-    }
-    wav
 }

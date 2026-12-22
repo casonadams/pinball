@@ -1,5 +1,6 @@
 use crate::{
-    MissionStatus, Rank, Shot, Side, Spot, TICKS_PER_SECOND, Target, TargetBank, missions::Missions,
+    GateTarget, MissionStatus, Rank, Shot, Side, Spot, TICKS_PER_SECOND, Target, TargetBank,
+    mission_catalog::Goal, missions::Missions,
 };
 
 use crate::bonuses::Bonuses;
@@ -82,7 +83,8 @@ impl TableEvent {
             Self::SpaceWarp => 10_000,
             Self::SkillShot(level) => level.points(),
             Self::Shot(Shot::LaunchRamp) => 5_000,
-            Self::Shot(Shot::Hyperspace) => 10_000,
+            Self::Shot(Shot::Hyperspace) => crate::HyperspaceAward::Points.value(0),
+            Self::Shot(Shot::Orbit) => 15_000,
             Self::Shot(Shot::BlackHole) => 20_000,
             Self::Shot(Shot::GravityWell) => 50_000,
             Self::Shot(Shot::YellowWormhole | Shot::RedWormhole | Shot::GreenWormhole) => 2_500,
@@ -112,6 +114,7 @@ pub struct Status {
     pub nudges: u8,
     pub ball_save: bool,
     pub skill_shot: Option<SkillLevel>,
+    pub skill_available: bool,
     pub ramp_reflex_lit: bool,
     pub hyperspace_reflex_lit: bool,
     pub mission: MissionStatus,
@@ -132,26 +135,105 @@ pub struct Status {
     pub redeployed: bool,
     pub ball_return: Option<BallReturn>,
     pub jackpot_building: bool,
+    pub jackpot: u64,
+    pub next_hyperspace: crate::HyperspaceAward,
+    pub multiplier_targets: u8,
+    pub combo: crate::Combo,
+    dropped: u16,
+    lane_lights: [u16; 2],
+    kickbacks: [bool; 2],
     pub attack_level: u8,
     pub launch_level: u8,
 }
 
 impl Status {
+    /// A lowered plate leaves a clear path. A lit standing target still rebounds.
+    pub fn target_down(self, target: Target) -> bool {
+        target.is_down(self.dropped)
+    }
+
+    /// Ladder value at this instant, before a possible reflex or combo.
+    pub fn hyperspace_points(self) -> u64 {
+        let points = self.next_hyperspace.value(self.jackpot);
+        if self.next_hyperspace == crate::HyperspaceAward::Jackpot {
+            points
+        } else {
+            points * self.multiplier
+        }
+    }
+
+    pub fn lane_lit(self, event: TableEvent) -> bool {
+        match event {
+            TableEvent::Reentry(spot) => self.lane_lights[0] & spot.bit() != 0,
+            TableEvent::Lane(Lane::Launch(spot)) => self.lane_lights[1] & spot.bit() != 0,
+            TableEvent::Lane(Lane::Out(side)) => self.kickbacks[side.index()] && !self.tilted,
+            TableEvent::Lane(Lane::Bonus) => self.bonus_lane_lit,
+            _ => false,
+        }
+    }
+
+    fn goal(self) -> Option<Goal> {
+        let MissionStatus::Active { mission, .. } = self.mission else {
+            return None;
+        };
+        mission
+            .steps()
+            .get(usize::from(self.mission_stage))
+            .map(|step| step.0)
+    }
+
+    fn drop_gate(self) -> Option<GateTarget> {
+        use Spot::{Bottom, Middle, Top};
+        use TargetBank::{Medal, Multiplier};
+        if [Top, Middle, Bottom].into_iter().any(|spot| {
+            !self.target_down(Target {
+                bank: Multiplier,
+                spot,
+            })
+        }) {
+            return Some(GateTarget::Multiplier);
+        }
+        // Send Orbit through the upper lanes for the last medal. Once
+        // the way is clear, the orange exit reaches the pink targets.
+        self.target_down(Target {
+            bank: Medal,
+            spot: Bottom,
+        })
+        .then_some(GateTarget::Mission)
+    }
+
+    /// A route into the current objective. The physical contacts still
+    /// determine progress, even if a nudge changes the return.
+    pub fn suggested_gate(self) -> Option<GateTarget> {
+        if self.tilted || !matches!(self.ball, BallStatus::Live(_)) {
+            return None;
+        }
+        match self.goal() {
+            Some(Goal::Drop) => self.drop_gate(),
+            Some(Goal::Target) => Some(GateTarget::Multiplier),
+            Some(Goal::Spot) => Some(GateTarget::Mission),
+            Some(Goal::Refuel) => Some(GateTarget::Refuel),
+            Some(Goal::Bank(TargetBank::RightHazard)) => Some(GateTarget::RightHazard),
+            _ => None,
+        }
+    }
+
     pub fn guides_shot(self, shot: Shot) -> bool {
-        use crate::mission_catalog::Goal;
         if shot == Shot::GravityWell {
             return self.gravity_well;
         }
         if self.tilted || self.fuel_seconds == 0 {
             return false;
         }
+        if let Some(gate) = self.suggested_gate() {
+            return gate.shot() == shot;
+        }
         match self.mission {
             MissionStatus::Ready(_) => shot == Shot::LaunchRamp,
-            MissionStatus::Active { mission, .. } => match mission
-                .steps()
-                .get(usize::from(self.mission_stage))
-                .map(|step| step.0)
-            {
+            MissionStatus::Active { .. } => match self.goal() {
+                Some(
+                    Goal::Drop | Goal::Reentry | Goal::ReentryBank | Goal::Bump | Goal::Satellite,
+                ) => shot == Shot::Orbit,
                 Some(Goal::Shot(expected)) => shot == expected,
                 Some(Goal::Wormhole) => matches!(
                     shot,
@@ -209,12 +291,14 @@ impl Run {
             nudges: self.nudges,
             ball_save: self.scoring() && self.bonuses.deployment_lit(),
             skill_shot: self.skill_shot,
+            skill_available: !self.bonuses.skill_spent,
             ramp_reflex_lit: self.scoring() && self.bonuses.ramp_reflex_lit(),
             hyperspace_reflex_lit: self.scoring() && self.bonuses.hyperspace_reflex_lit(),
             mission: self.missions.status,
             rank_cells: self.missions.rank_cells,
             rank: self.missions.rank,
             mission_stage: self.missions.stage,
+            dropped: self.missions.dropped,
             fuel_seconds: self.fuel.div_ceil(TICKS_PER_SECOND),
             multiplier: self.bonuses.multiplier(),
             extra_balls: self.bonuses.extra_balls,
@@ -229,6 +313,12 @@ impl Run {
             redeployed: self.ball_return == Some(BallReturn::Save),
             ball_return: self.ball_return,
             jackpot_building: self.bonuses.jackpot_building(),
+            jackpot: self.bonuses.jackpot,
+            next_hyperspace: self.bonuses.next_hyperspace(),
+            multiplier_targets: self.bonuses.multiplier_bank.count_ones() as u8,
+            combo: self.bonuses.chain.status(),
+            lane_lights: self.bonuses.lane_lights(),
+            kickbacks: self.bonuses.kickbacks,
             attack_level: self.bonuses.attack_level(),
             launch_level: self.bonuses.launch_level(),
         }
@@ -283,7 +373,7 @@ impl Run {
         }
         match event {
             TableEvent::SkillShot(level) => {
-                if self.skill_shot.is_some() {
+                if self.bonuses.skill_spent {
                     return;
                 }
                 self.skill_shot = Some(level);
@@ -305,12 +395,22 @@ impl Run {
             TableEvent::Lane(Lane::Bonus) => self.fuel = FUEL_TICKS,
             _ => {}
         }
+        if let TableEvent::Shot(shot) = event {
+            self.score += self.bonuses.chain.link(shot);
+        }
+        let old_stage = self.missions.stage;
         let (mission_points, accepted) = self.missions.on(event, self.fuel > 0);
         self.score += mission_points;
         if accepted {
             return;
         }
         self.score += self.bonuses.on(event, event.points());
+        if old_stage == 0
+            && self.missions.stage == 1
+            && let MissionStatus::Active { mission, .. } = self.missions.status
+        {
+            self.bonuses.qualify_bank(mission);
+        }
         if mission_points > 0
             && !matches!(
                 (self.missions.status, event),
@@ -357,9 +457,16 @@ impl Run {
         self.nudge_window = NUDGE_RESET_TICKS;
         if self.nudges == 3 {
             self.tilted = true;
+            self.bonuses.chain = Default::default();
             self.missions.expire();
         }
         !self.tilted
+    }
+
+    pub fn shift_lanes(&mut self, side: Side) {
+        if self.scoring() {
+            self.bonuses.shift_lanes(side);
+        }
     }
 
     /// Preview the next useful contact without consuming a target or award.
@@ -403,7 +510,7 @@ impl Run {
     }
 
     pub(crate) fn target_down(self, target: Target) -> bool {
-        target.science_mask() != 0 && self.missions.lit(target)
+        target.is_down(self.missions.dropped)
     }
 
     pub(crate) fn arm_deployment(&mut self) {

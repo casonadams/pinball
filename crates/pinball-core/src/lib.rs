@@ -1,37 +1,40 @@
 mod bonuses;
 mod clock;
+mod combo;
 mod fixtures;
 mod flippers;
+mod launcher;
 mod mission_catalog;
 mod missions;
 mod rules;
+mod search;
 mod sensors;
 mod shots;
 
+pub use bonuses::HyperspaceAward;
 pub use clock::FrameClock;
-pub use fixtures::{FIXTURES, Fixture, FixtureKind, Spot, Target, TargetBank};
+pub use combo::Combo;
+pub use fixtures::{FIXTURES, Fixture, FixtureKind, SLING_BACKS, Spot, Target, TargetBank};
 pub use flippers::Flipper;
 use flippers::{Bats, FLIPPER_PIVOTS, Sweep};
+pub use launcher::{LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y, SKILL_SWITCHES};
 pub use mission_catalog::{Mission, Rank};
 pub use missions::MissionStatus;
 pub use rules::{BallReturn, BallStatus, FuelRollover, Lane, Run, SkillLevel, Status, TableEvent};
+use search::Search;
 pub use sensors::{SENSORS, Sensor};
 use shots::Transit;
-pub use shots::{SHOT_PATHS, Shot, ShotPath};
+pub use shots::{Gate, GateTarget, HYPER_GATE, ORBIT_GATE, RAMP_GATE, SHOT_PATHS, Shot, ShotPath};
 
 pub const WIDTH: f32 = 300.0;
 pub const HEIGHT: f32 = 500.0;
 pub const CENTER_POST: (f32, f32) = (WIDTH / 2.0, 447.0);
 pub const CENTER_POST_RADIUS: f32 = 8.0;
 pub const RADIUS: f32 = 6.0;
-pub const LAUNCH_X: f32 = WIDTH - 24.0;
 const BASE_Y: f32 = HEIGHT - 24.0;
 const TOP: f32 = 20.0;
 pub const TICKS_PER_SECOND: u32 = 120;
 pub const FLIPPER_RADIUS: f32 = 7.0;
-pub const LANE_EXIT_Y: f32 = 156.0;
-pub const SKILL_SWITCHES: [f32; 6] = [225.0, 211.0, 198.0, 185.0, 173.0, 161.0];
-pub const SKILL_EXIT_Y: f32 = 278.0;
 pub const REENTRY_LANES: [(f32, f32); 3] = [(139.0, 54.0), (199.0, 54.0), (250.0, 54.0)];
 pub const REENTRY_HALF_WIDTH: f32 = 12.0;
 const _: () = assert!(FIXTURES.len() <= u64::BITS as usize);
@@ -53,7 +56,7 @@ impl Side {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Nudge {
     Left,
     Right,
@@ -75,12 +78,15 @@ struct Ball {
     dy: f32,
     route: Route,
     contacts: u64,
-    rest: Rest,
+    rest: Search,
+    region: Search,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Route {
     Launcher(Option<SkillLevel>),
+    Gate(Option<SkillLevel>),
+    Recall,
     Free,
     Shot(Transit),
 }
@@ -108,9 +114,19 @@ impl Table {
 
     pub fn skill_level(&self) -> Option<SkillLevel> {
         match self.ball?.route {
-            Route::Launcher(level) => level,
+            Route::Launcher(level) | Route::Gate(level) => level,
             _ => None,
         }
+    }
+
+    pub fn recovering(&self) -> bool {
+        matches!(
+            self.ball,
+            Some(Ball {
+                route: Route::Recall,
+                ..
+            })
+        )
     }
 
     pub fn active_shot(&self) -> Option<Shot> {
@@ -120,22 +136,37 @@ impl Table {
         }
     }
 
+    /// The next gate a flipper can still divert during this shot.
+    pub fn upcoming_gate(&self) -> Option<Gate> {
+        match self.ball?.route {
+            Route::Shot(transit) => transit.upcoming_gate(self.bats.raised()),
+            _ => None,
+        }
+    }
+
+    /// A single held flipper selects one of the two shorter plunger stops.
+    /// The center setting is the normal, unrestricted stroke.
+    pub fn launch_aim(&self) -> Option<Side> {
+        match self.bats.positions().map(|bat| bat.raised) {
+            [true, false] => Some(Side::Left),
+            [false, true] => Some(Side::Right),
+            _ => None,
+        }
+    }
+
     pub fn launch(&mut self, charge: f32) {
         if self.rules.start_ball() {
-            self.ball = Some(Ball {
-                x: LAUNCH_X,
-                y: BASE_Y,
-                dx: 0.0,
-                dy: -charge.clamp(0.0, 1.0).mul_add(350.0, 620.0),
-                route: Route::Launcher(None),
-                contacts: 0,
-                rest: Rest::default(),
-            });
+            self.ball = Some(Ball::at_plunger(launcher::stroke(
+                charge,
+                self.launch_aim(),
+            )));
         }
     }
 
     pub fn set_flipper(&mut self, side: Side, held: bool) {
-        self.bats.hold(side, held);
+        if self.bats.hold(side, held) {
+            self.rules.shift_lanes(side);
+        }
         if !self.is_live() {
             self.bats.settle();
         }
@@ -167,13 +198,16 @@ impl Table {
         }
     }
 
-    pub fn tick(&mut self) {
-        let Some(mut ball) = self.ball else { return };
+    /// Advance one fixed step. All contacts are applied in order. Return
+    /// the most recent switch or impact for synchronized light and sound.
+    pub fn tick(&mut self) -> Option<TableEvent> {
+        let mut ball = self.ball?;
+        let mut last = None;
         if self.rules.tilted() {
             self.release_flippers();
         }
         for _ in 0..SUBSTEPS {
-            ball.step(self.bats.step(), &mut self.rules);
+            last = ball.step(self.bats.step(), &mut self.rules).or(last);
         }
         if ball.y < HEIGHT + RADIUS {
             ball.recover_if_stuck();
@@ -184,13 +218,8 @@ impl Table {
             self.bats.settle();
             self.rules.drain();
         }
+        last
     }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Rest {
-    anchor: (f32, f32),
-    ticks: u32,
 }
 
 struct Capsule {
@@ -205,35 +234,41 @@ enum Surface {
 }
 
 impl Ball {
-    fn step(&mut self, sweep: Sweep, rules: &mut Run) {
+    fn step(&mut self, sweep: Sweep, rules: &mut Run) -> Option<TableEvent> {
+        if self.route == Route::Recall {
+            self.recall();
+            return None;
+        }
         if let Route::Shot(transit) = self.route {
-            self.follow_shot(transit);
+            self.follow_shot(transit, sweep);
             if self.route == Route::Free && transit.path().shot == Shot::LaunchRamp {
                 rules.arm_ramp_reflex();
             }
-            return;
+            return None;
         }
-        self.advance_field(rules);
-        if self.route == Route::Free {
-            self.free_contacts(sweep, rules);
-            if rules.center_post() {
-                self.contact(
-                    Capsule {
-                        start: CENTER_POST,
-                        end: CENTER_POST,
-                        radius: CENTER_POST_RADIUS,
-                    },
-                    Surface::Rebound { kick: 160.0 },
-                );
-            }
+        let event = self.advance_field(rules);
+        if self.route != Route::Free {
+            return event;
         }
+        let contact = self.free_contacts(sweep, rules);
+        if rules.center_post() {
+            self.contact(
+                Capsule {
+                    start: CENTER_POST,
+                    end: CENTER_POST,
+                    radius: CENTER_POST_RADIUS,
+                },
+                Surface::Rebound { kick: 160.0 },
+            );
+        }
+        contact.or(event)
     }
 
-    fn advance_field(&mut self, rules: &mut Run) {
+    fn advance_field(&mut self, rules: &mut Run) -> Option<TableEvent> {
         if self.route == Route::Free && rules.gravity_well() {
             self.pull_toward_well();
         }
-        let launching = matches!(self.route, Route::Launcher(_));
+        let launching = matches!(self.route, Route::Gate(_));
         let event = self.advance();
         if launching && self.route == Route::Free {
             rules.arm_deployment();
@@ -243,15 +278,16 @@ impl Ball {
             if let TableEvent::Lane(Lane::Out(side)) = event
                 && rules.kickback(side)
             {
-                self.dx = if side == Side::Left { 165.0 } else { -165.0 };
+                self.dx = if side == Side::Left { 26.0 } else { -26.0 };
                 self.dy = -640.0;
             }
         }
+        event
     }
 
-    fn follow_shot(&mut self, mut transit: Transit) {
+    fn follow_shot(&mut self, mut transit: Transit, sweep: Sweep) {
         let mut position = (self.x, self.y);
-        self.route = if let Some(velocity) = transit.step(&mut position, STEP) {
+        self.route = if let Some(velocity) = transit.step(&mut position, sweep) {
             (self.dx, self.dy) = velocity;
             Route::Free
         } else {
@@ -282,7 +318,11 @@ impl Ball {
         self.x += self.dx * STEP;
         self.y += self.dy * STEP;
         let event = match self.route {
-            Route::Launcher(level) => self.advance_launcher(level, previous_y),
+            Route::Launcher(level) => {
+                self.advance_launcher(level, previous_y);
+                None
+            }
+            Route::Gate(level) => self.clear_gate(level),
             Route::Free => sensors::crossed((self.x, previous_y, self.y), self.dy),
             _ => None,
         };
@@ -291,79 +331,53 @@ impl Ball {
             self.dy = self.dy.abs() * 0.55;
         }
         self.bounce_side_rails();
+        if self.route == Route::Free && self.x > LAUNCH_RAIL[1].0 - RADIUS - 2.0 {
+            for rail in LAUNCH_RAIL.windows(2) {
+                self.contact(
+                    Capsule {
+                        start: rail[0],
+                        end: rail[1],
+                        radius: 1.5,
+                    },
+                    Surface::Rebound { kick: 0.0 },
+                );
+            }
+        }
         event
     }
 
-    fn advance_launcher(
-        &mut self,
-        level: Option<SkillLevel>,
-        previous_y: f32,
-    ) -> Option<TableEvent> {
-        if self.y <= LANE_EXIT_Y {
-            self.route = Route::Free;
-            self.dx = -105.0;
-            self.dy *= 0.38;
-        } else if self.dy < 0.0 {
-            if let Some(index) = SKILL_SWITCHES.iter().rposition(|&y| self.y <= y) {
-                self.route = Route::Launcher(Some(SkillLevel::ALL[index]));
-            }
-        } else if previous_y < SKILL_EXIT_Y
-            && self.y >= SKILL_EXIT_Y
-            && let Some(level) = level
-        {
-            self.route = Route::Free;
-            self.x = LAUNCH_X - 27.0;
-            self.dx = -235.0;
-            return Some(TableEvent::SkillShot(level));
-        }
-        None
-    }
-
-    fn free_contacts(&mut self, sweep: Sweep, run: &mut Run) {
+    fn free_contacts(&mut self, sweep: Sweep, run: &mut Run) -> Option<TableEvent> {
         if let Some(mut transit) = Transit::enter((self.x, self.y), self.dy, run.gravity_well()) {
             let path = transit.path();
             if let Some(destination) = run.wormhole_exit(path.shot) {
                 transit.redirect_to(destination);
             }
-            (self.x, self.y) = path.mouth;
             self.route = Route::Shot(transit);
             self.contacts = 0;
-            run.hit(TableEvent::Shot(path.shot));
-            return;
+            let event = TableEvent::Shot(path.shot);
+            run.hit(event);
+            return Some(event);
         }
+        let mut impact = None;
         for fixture in FIXTURES.iter().enumerate() {
-            self.fixture_contact(fixture, run);
+            if let Some(event) = self.fixture_contact(fixture, run) {
+                run.hit(event);
+                impact = Some(event);
+            }
         }
         sweep.collide(self);
+        impact
     }
 
-    fn recover_if_stuck(&mut self) {
-        // Do not disturb a cradle at the flippers or a timed pocket capture.
-        if self.route != Route::Free || self.y >= 390.0 {
-            self.rest.ticks = 0;
-            return;
-        }
-        let (x, y) = self.rest.anchor;
-        if (self.x - x).powi(2) + (self.y - y).powi(2) > 4.0 {
-            self.rest = Rest {
-                anchor: (self.x, self.y),
-                ticks: 0,
-            };
-            return;
-        }
-        self.rest.ticks += 1;
-        if self.rest.ticks == 3 * TICKS_PER_SECOND {
-            self.rest.ticks = 0;
-            self.dx = if self.x < WIDTH / 2.0 { 100.0 } else { -100.0 };
-            self.dy = -245.0;
-        }
-    }
-
-    fn fixture_contact(&mut self, (index, fixture): (usize, &Fixture), run: &mut Run) {
+    fn fixture_contact(
+        &mut self,
+        (index, fixture): (usize, &Fixture),
+        run: &Run,
+    ) -> Option<TableEvent> {
         let bit = 1 << index;
         if matches!(fixture.kind, FixtureKind::Target(target) if run.target_down(target)) {
             self.contacts &= !bit;
-            return;
+            return None;
         }
         let fresh = self.contacts & bit == 0;
         let shape = Capsule {
@@ -385,12 +399,11 @@ impl Ball {
             Contact::Clear => self.contacts &= !bit,
             Contact::Impact if fresh => {
                 self.contacts |= bit;
-                if let Some(event) = fixture.kind.event() {
-                    run.hit(event);
-                }
+                return fixture.kind.event();
             }
             _ => {}
         }
+        None
     }
 
     fn bounce_side_rails(&mut self) {

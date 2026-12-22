@@ -7,10 +7,10 @@ The public name and artwork are specific to this project. The historical specifi
 | Material | Source | Packaging |
 | --- | --- | --- |
 | Playfield, cabinet and space backdrop | [Cabinet](../app/src/art/cabinet.rs), [cosmos](../app/src/art/cosmos.rs) and [drawing primitives](../app/src/art/ink.rs) | Original Rust geometry, gradients and deterministic star positions |
-| Ramps, moving ball, flippers, lamps and point effects | [Fixtures](../app/src/art/fixtures.rs), [tracks](../app/src/art/rails.rs) and [moving parts](../app/src/art/live.rs) | Rust drawing code reads table coordinates from the simulation |
+| Raised tracks, gates, ball, flippers, lamps and awards | [Fixtures](../app/src/art/fixtures.rs), [tracks](../app/src/art/rails.rs), [inserts](../app/src/art/inserts.rs), [effects](../app/src/art/effects.rs) and [moving parts](../app/src/art/live.rs) | Rust drawing code reads table coordinates from the simulation |
 | Wordmark, controls and HUD | [Vector symbols](../app/src/art/symbols.rs) and [theme](../app/src/theme.rs) | The logo uses custom letter paths. Interface text uses the runtime's system font selection |
 | Browser and home-screen icon | [Project icon](../app/icon.png) | The project's ball-and-flipper drawing, resized by NSH to 32, 180, 192 and 512 pixels |
-| Launch, impact, flipper, ramp, mission, tilt and drain cues | [Sound synthesis](../app/src/sound.rs) | Original generated waveforms. No recordings or streaming audio |
+| Launch, impact, flipper, nudge, route, mission, promotion, tilt and drain cues | [Sound selection](../app/src/sound.rs) and [synthesizer](../app/src/sound/synth.rs) | 26 original waveform sequences generated as 24 kHz mono PCM. No recordings or streaming audio |
 | [Desktop](table.webp), [portrait](phone.webp) and [landscape](landscape.webp) documentation images | Captures of the packaged game in Chromium at 2× pixel density | Repository only |
 
 ## Runtime and notices

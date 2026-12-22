@@ -1,3 +1,7 @@
+mod guide;
+
+pub(super) use guide::{active, charging};
+
 use nsh_core::prelude::*;
 use pinball_core::{BallReturn, BallStatus, MissionStatus, Rank, Status};
 
@@ -70,13 +74,32 @@ fn objective(s: Status, brief: bool) -> String {
         MissionStatus::Ready(_) if s.fuel_seconds == 0 => "Refuel at the green targets.".to_owned(),
         MissionStatus::Ready(_) => "Shoot the blue ramp to start.".to_owned(),
         MissionStatus::Active { mission, remaining } => {
-            format!("{remaining} × {}", mission.stage_objective(s.mission_stage))
+            let goal = mission.stage_objective(s.mission_stage);
+            if remaining == 1 {
+                // Single destinations such as Hyperspace already stand alone.
+                goal.trim_start_matches("different ")
+                    .strip_suffix('s')
+                    .map_or_else(|| goal.to_owned(), |item| format!("1 {item} left"))
+            } else {
+                format!("{remaining} {goal} left")
+            }
         }
         MissionStatus::Complete { points, .. } => {
             format!("+{}  ·  {}", number(points), rank_progress(s))
         }
         MissionStatus::Expired => "Mission ended. Refuel at the green targets.".to_owned(),
     }
+}
+
+fn rank_label(s: Status) -> String {
+    if s.rank == Rank::FleetAdmiral {
+        return s.rank.name().into();
+    }
+    let name = match s.rank {
+        Rank::LieutenantCommander => "Lt. Cmdr",
+        _ => s.rank.name(),
+    };
+    format!("{name}  {}/{}", s.rank_cells, s.rank.required())
 }
 
 fn rank_progress(s: Status) -> String {
@@ -109,7 +132,7 @@ fn lit_feature(s: Status) -> Option<String> {
         return Some("Gravity Well lit".to_owned());
     }
     s.wormhole_destination
-        .map(|shot| format!("Aim for the {}", shot.name().to_lowercase()))
+        .map(|shot| format!("Replay · {}", shot.name()))
 }
 
 fn bonus(s: Status) -> String {
@@ -232,7 +255,7 @@ pub(super) fn instruments(status: Memo<Status>) -> View {
                 .child(icon(Icon::Medal, CYAN))
                 .child(label("RANK").flex_1())
                 .child(
-                    typeface(move || status.get().rank.name(), 15., ICE)
+                    typeface(move || rank_label(status.get()), 14., ICE)
                         .font_weight(FontWeight::BOLD),
                 ),
         )
@@ -275,7 +298,28 @@ pub(super) fn mission(status: Memo<Status>) -> View {
             row()
                 .gap_2()
                 .child(icon(Icon::Aim, PEACH))
-                .child(label("MISSION").text_color(rgb(PEACH))),
+                .child(label("MISSION").text_color(rgb(PEACH)).flex_1())
+                .child(
+                    digits(
+                        move || {
+                            let s = status.get();
+                            match s.mission {
+                                MissionStatus::Active { mission, remaining }
+                                    if mission.stages() == 1 =>
+                                {
+                                    let total = mission.stage_total(s.mission_stage);
+                                    format!("{}/{}", total.saturating_sub(remaining), total)
+                                }
+                                MissionStatus::Active { mission, .. } => {
+                                    format!("Stage {}/{}", s.mission_stage + 1, mission.stages())
+                                }
+                                _ => String::new(),
+                            }
+                        },
+                        13.,
+                    )
+                    .text_color(rgb(PEACH)),
+                ),
         )
         .child(
             typeface(move || mission_title(status.get()), 20., ICE).font_weight(FontWeight::BOLD),
@@ -286,17 +330,16 @@ pub(super) fn mission(status: Memo<Status>) -> View {
 pub(super) fn messages(session: Session) -> View {
     let status = session.status;
     let skill = computed(move || session.play.motion.get().skill_ticks > 0);
-    let shot = computed(move || session.play.table.get().active_shot());
+    let headline = computed(move || guide::message(session, false));
     view()
         .min_h(px(45.))
         .gap_1()
         .child(
             typeface(
                 move || {
-                    if let Some(shot) = shot.get() {
-                        return shot.name().to_owned();
-                    }
-                    award(status.get(), skill.get())
+                    headline
+                        .get()
+                        .unwrap_or_else(|| award(status.get(), skill.get()))
                 },
                 14.,
                 PEACH,
@@ -330,7 +373,7 @@ fn compact_fuel(status: Status) -> String {
 fn stats(status: Memo<Status>, view: View, stacked: bool) -> View {
     view.child(digits(move || ball_label(status.get()), 14.))
         .child(
-            typeface(move || status.get().rank.name(), 14., ICE).font_weight(FontWeight::SEMIBOLD),
+            typeface(move || rank_label(status.get()), 13., ICE).font_weight(FontWeight::SEMIBOLD),
         )
         .child((!stacked).then(|| {
             digits(move || format!("×{}", status.get().multiplier), 14.).text_color(rgb(CYAN))
@@ -347,12 +390,29 @@ pub(super) fn side_stats(status: Memo<Status>) -> View {
     stats(status, view().gap_1(), true)
 }
 
+fn nudge_hint(portrait: bool) -> View {
+    let hint =
+        typeface("Tap table to nudge   ←  ↑  →", 12., CYAN).font_weight(FontWeight::SEMIBOLD);
+    if portrait {
+        row()
+            .gap_2()
+            .child(logo(112.))
+            .child(rule().flex_1())
+            .child(hint)
+    } else {
+        view().child(hint)
+    }
+}
+
 pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
     let status = session.status;
     let skill = computed(move || session.play.motion.get().skill_ticks > 0);
-    let show_title = computed(move || {
+    let opening = computed(move || {
         let s = status.get();
-        portrait && s.ball == BallStatus::Ready(3) && s.score == 0 && !s.redeployed
+        session.play.pull().is_none()
+            && s.ball == BallStatus::Ready(3)
+            && s.score == 0
+            && !s.redeployed
     });
     view()
         .gap_1()
@@ -360,7 +420,9 @@ pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
             typeface(
                 move || {
                     let s = status.get();
-                    if matches!(s.mission, MissionStatus::Choose) && !live_tilt(s) {
+                    if session.play.pull().is_some() {
+                        guide::plunger(session.play)
+                    } else if matches!(s.mission, MissionStatus::Choose) && !live_tilt(s) {
                         objective(s, true)
                     } else {
                         format!("{} · {}", mission_title(s), objective(s, true))
@@ -372,16 +434,18 @@ pub(super) fn compact_mission(session: Session, portrait: bool) -> View {
             .font_weight(FontWeight::SEMIBOLD),
         )
         .child(dynamic(move || {
-            if show_title.get() {
-                return row()
-                    .gap_3()
-                    .child(rule().flex_1())
-                    .child(logo(129.))
-                    .child(rule().flex_1());
+            if opening.get() {
+                return nudge_hint(portrait);
             }
             view().child(typeface(
                 move || {
                     let s = status.get();
+                    if session.play.pull().is_some() {
+                        return "At 100%, hold a flipper to aim.".to_owned();
+                    }
+                    if let Some(message) = guide::message(session, true) {
+                        return message;
+                    }
                     [award(s, skill.get()), reflex(s).to_owned()]
                         .into_iter()
                         .filter(|line| !line.is_empty())

@@ -1,3 +1,6 @@
+#[path = "missions/rally.rs"]
+mod rally;
+
 use pinball_core::{
     Mission, MissionStatus, Run, Shot, Spot, TICKS_PER_SECOND, TableEvent, Target, TargetBank,
 };
@@ -180,10 +183,10 @@ fn an_expired_mission_points_to_fuel_then_back_to_the_selector() {
 #[test]
 fn ball_selects_a_mission_at_the_target_bank_then_accepts_it_on_the_ramp() {
     let mut table = pinball_core::Table::default();
-    table.launch(0.481);
+    table.launch(0.700 / 0.85);
     let mut selected = false;
     for tick in 0..420 {
-        if tick == 194 {
+        if tick == 314 {
             table.set_flipper(pinball_core::Side::Right, true);
         }
         table.tick();
@@ -245,4 +248,87 @@ fn a_spent_science_target_no_longer_has_a_guide_light() {
     run.hit(first);
     assert!(!run.guides(first));
     assert!(run.guides(target(TargetBank::Booster, Spot::Bottom)));
+}
+
+#[test]
+fn three_played_cadet_missions_promote_to_ensign_without_nudging() {
+    use pinball_core::{Rank, Side, Table};
+
+    let mut table = Table::default();
+    for (aim, mission, strokes, cells) in [
+        (Some(Side::Left), Mission::TargetPractice, 2, 6),
+        (None, Mission::ReentryTraining, 3, 12),
+        (Some(Side::Right), Mission::LaunchTraining, 3, 0),
+    ] {
+        if let Some(side) = aim {
+            table.set_flipper(side, true);
+        }
+        assert_eq!(table.status().rank.opening(table.launch_aim()), mission);
+        table.launch(1.0);
+        assert_eq!(table.status().mission, MissionStatus::Choose);
+        table.set_flipper(Side::Left, false);
+        table.set_flipper(Side::Right, true);
+        catch_at_right_pivot(&mut table);
+        assert_eq!(table.status().mission, MissionStatus::Ready(mission));
+
+        // Roll down the middle of the arm to start, then catch the return.
+        shoot_from_catch(&mut table, Shot::LaunchRamp);
+        assert!(matches!(table.status().mission,
+            MissionStatus::Active { mission: current, .. } if current == mission));
+        let shot = if mission == Mission::LaunchTraining {
+            Shot::LaunchRamp
+        } else {
+            Shot::Orbit
+        };
+        for _ in 0..strokes {
+            shoot_from_catch(&mut table, shot);
+        }
+        let status = table.status();
+        assert_eq!(
+            status.mission,
+            MissionStatus::Complete {
+                mission,
+                points: 500_000
+            }
+        );
+        assert_eq!(status.rank_cells, cells);
+        assert!(status.bonus_lane_lit && !status.tilted);
+        table.set_flipper(Side::Right, false);
+        for _ in 0..180 {
+            table.tick();
+        }
+        assert!(!table.is_live());
+    }
+    assert_eq!(table.status().rank, Rank::Ensign);
+    assert!(table.status().score > 1_500_000);
+}
+
+fn catch_at_right_pivot(table: &mut pinball_core::Table) {
+    for _ in 0..460 {
+        table.tick();
+    }
+    let (x, y) = table.position();
+    assert!(
+        table.is_live() && (211.0..222.0).contains(&x) && (410.0..417.0).contains(&y),
+        "missed catch at ({x}, {y})"
+    );
+}
+
+fn shoot_from_catch(table: &mut pinball_core::Table, shot: Shot) {
+    use pinball_core::Side;
+
+    table.set_flipper(Side::Right, false);
+    let roll = if shot == Shot::LaunchRamp { 43 } else { 66 };
+    for _ in 0..roll {
+        table.tick();
+    }
+    table.set_flipper(Side::Right, true);
+    assert!(
+        (0..60).any(|_| {
+            table.tick();
+            table.active_shot() == Some(shot)
+        }),
+        "missed {shot:?}"
+    );
+    catch_at_right_pivot(table);
 }

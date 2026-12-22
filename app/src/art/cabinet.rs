@@ -1,5 +1,5 @@
 use nsh_core::prelude::*;
-use pinball_core::{HEIGHT, LANE_EXIT_Y, LAUNCH_X, SKILL_EXIT_Y};
+use pinball_core::{HEIGHT, LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y};
 
 use super::{
     cosmos,
@@ -73,10 +73,10 @@ fn bed(ink: &mut Ink) {
         ink.restore();
     }
     cosmos::stars(ink, (300., 475.), 240);
-    cosmos::planet(ink, (83., 53.), 27.);
-    ink.spark(((125., 72.), 5.), 0xffde97);
+    cosmos::planet(ink, screen((92., 57.)), 20.);
+    ink.spark(((121., 70.), 4.), 0xffde97);
     ink.spark(((186., 253.), 3.8), 0xa1e9ff);
-    ink.spark(((25., 293.), 4.2), 0xffeedd);
+    ink.spark(((26., 299.), 3.7), 0xffeedd);
     ink.spark(((223., 305.), 3.1), 0xc0f7ff);
     // The printed flight path curves behind the center well.
     ink.add(|p| {
@@ -153,20 +153,39 @@ fn launcher(ink: &mut Ink) {
     ink.line(&[head, foot], (25., rgba(0x030915c9)));
     ink.line(&[head, foot], (18., rgb(0x183357)));
     ink.line(&[head, foot], (12., rgb(0x10203a)));
-    for x in [LAUNCH_X - 11., LAUNCH_X + 11.] {
-        for (a, b) in [
-            (LANE_EXIT_Y, SKILL_EXIT_Y - 7.),
-            (SKILL_EXIT_Y + 7., HEIGHT),
-        ] {
-            let rail = [screen((x, a)), screen((x, b))];
-            ink.line(&rail, (2.6, rgb(0x334b72)));
-            ink.line(&rail, (0.7, rgb(0x9bbad5)));
-        }
+    let wall = LAUNCH_RAIL[1].0;
+    let outer = LAUNCH_X + (LAUNCH_X - wall);
+    let gate = |y| screen((wall, y));
+    let top = screen(LAUNCH_RAIL[0]);
+    for rail in [
+        [top, screen(LAUNCH_RAIL[1])],
+        [gate(LANE_EXIT_Y), gate(SKILL_EXIT_Y - 10.)],
+        [gate(SKILL_EXIT_Y + 4.), screen(LAUNCH_RAIL[2])],
+        [screen((outer, LANE_EXIT_Y - 13.)), screen((outer, HEIGHT))],
+    ] {
+        ink.line(&rail, (3.6, rgb(0x040d23)));
+        ink.line(&rail, (2.6, rgb(0x6880a2)));
+        ink.line(&rail, (0.8, rgb(0xcbe6fe)));
     }
-    let (x, y) = screen((LAUNCH_X, SKILL_EXIT_Y));
+    for y in [LANE_EXIT_Y - 1., SKILL_EXIT_Y + 4.] {
+        let (x, y) = gate(y);
+        let angle = if y < 200. { -0.64 } else { -1.6 };
+        let hinge = (x, y);
+        ink.local(hinge, angle);
+        let bar = [(0., 0.), (13., 0.)];
+        ink.line(&bar, (3.8, rgb(0x122342)));
+        ink.line(&bar, (2., rgb(0xffb753)));
+        ink.line(&[(4., -0.65), (12., -0.65)], (0.6, rgb(0xffefc5)));
+        ink.disc(
+            ((0., 0.), 2.6),
+            sphere((0., 0.), 2.6, &[0xffffff, 0xc09252, 0x4e3958]),
+        );
+        ink.restore();
+    }
+    let (x, y) = screen((LAUNCH_X, SKILL_EXIT_Y - 3.));
     ink.line(
-        &[(x - 15., y + 4.), (x - 20., y), (x - 15., y - 4.)],
-        (1.8, rgb(0xffba67)),
+        &[(x + 2., y - 4.), (x - 3., y), (x + 2., y + 4.)],
+        (2., rgb(0xffba67)),
     );
     for y in [365., 380., 395.] {
         let (x, y) = screen((LAUNCH_X, y));
@@ -205,21 +224,14 @@ fn apron(ink: &mut Ink) {
             linear((0., 444.), (0., 500.), &[0x314969, 0x121e35, 0x0f1930]),
         );
         ink.line(&edge[..4], (1.6, rgb(0x627b9e)));
-        ink.line(
-            &[(-134., 449.), (-81., 469.), (-43., 477.)],
-            (2., rgb(0x163050)),
-        );
-        ink.line(
-            &[(-99., 461.), (-81., 469.), (-43., 477.)],
-            (0.8, rgb(0x699fbc)),
-        );
-        for x in [-55., -66., -77.] {
-            ink.line(&[(x, 491.), (x + 3., 487.)], (2.1, rgb(0x47c4ce)));
+        let bevel = [(-141., 434.), (-78., 462.), (-43., 470.)];
+        ink.line(&bevel, (1.5, rgb(0x132844)));
+        ink.line(&bevel, (0.65, rgb(0x5e8bad)));
+        for x in [-134., -129., -124.] {
+            ink.line(&[(x, 491.), (x + 3., 487.)], (1.6, rgb(0x47c4ce)));
         }
         ink.restore();
     }
-    ink.word(("I O N", (53., 482.)), (10, 0xd9f1ff));
-    ink.word(("H A R B O R", (223., 484.)), (8, 0xd9f1ff));
     for i in 0..3 {
         let y = 471. + 7. * i as f32;
         ink.line(

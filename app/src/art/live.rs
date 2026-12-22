@@ -3,14 +3,18 @@ use std::f32::consts::TAU;
 use nsh_core::{canvas::CanvasTextAlign, prelude::*};
 use pinball_core::{
     BallStatus, CENTER_POST, CENTER_POST_RADIUS, FLIPPER_RADIUS, Flipper, LAUNCH_X, RADIUS,
-    SKILL_SWITCHES, Table,
+    SKILL_SWITCHES, SkillLevel, Table,
 };
 
+use super::effects;
 use super::ink::{Ink, Pos, linear, screen, sphere};
-use crate::play::Motion;
+use crate::feedback::Motion;
 
-pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<u32>, Motion)) {
+pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motion)) {
     let status = table.status();
+    if table.is_live() {
+        effects::highlights(ink, table, motion);
+    }
     if status.center_post {
         let c = screen(CENTER_POST);
         ink.glow((c, 18.), 0xff9e57ae);
@@ -22,7 +26,11 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<u32>, Motion)
     for bat in table.flippers() {
         flipper(ink, bat, table.is_live() && status.tilted);
     }
-    let lit = table.skill_level().map_or(0, |s| s as usize + 1);
+    let preview = charge.and_then(SkillLevel::for_charge);
+    let lit = preview
+        .or_else(|| table.skill_level())
+        .filter(|_| status.skill_available)
+        .map_or(0, |s| s as usize + 1);
     for (i, y) in SKILL_SWITCHES.into_iter().enumerate() {
         let (x, y) = screen((LAUNCH_X, y));
         ink.line(
@@ -30,13 +38,20 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<u32>, Motion)
             (3., rgb(if i < lit { 0xffca4c } else { 0x4d6d90 })),
         );
     }
-    if let Some(percent) = charge {
-        let height = 154. * percent as f32 / 100.;
+    if let Some(strength) = charge {
+        let height = 178. * strength;
         let meter = [screen((LAUNCH_X, 461.)), screen((LAUNCH_X, 461. - height))];
         ink.line(&meter, (9., rgb(0x084763)));
         ink.line(
             &meter,
-            (5., rgb(if percent < 91 { 0x62fbe6 } else { 0xffd164 })),
+            (
+                5.,
+                rgb(if preview.is_some() {
+                    0xffd164
+                } else {
+                    0x62fbe6
+                }),
+            ),
         );
     }
     if status.ball == BallStatus::GameOver {
@@ -54,10 +69,14 @@ pub fn draw(ink: &mut Ink, table: Table, (charge, motion): (Option<u32>, Motion)
 }
 
 fn trail(ink: &mut Ink, motion: Motion) {
+    let accent = effects::accent(motion.hit);
     for (i, points) in motion.tail.windows(2).enumerate() {
         let (a, b) = (screen(points[0]), screen(points[1]));
         if (a.0 - b.0).hypot(a.1 - b.1) < 16. {
-            ink.line(&[a, b], (2. + i as f32, rgba(0x65fbff14 + 12 * i as u32)));
+            ink.line(
+                &[a, b],
+                (2. + i as f32, rgba((accent << 8) | (20 + 12 * i as u32))),
+            );
         }
     }
     if motion.flash > 0 {
@@ -82,7 +101,7 @@ fn trail(ink: &mut Ink, motion: Motion) {
     if motion.flash > 28 {
         let t = f32::from(motion.flash - 28) / 20.;
         let c = screen(motion.contact);
-        ink.glow((c, 25.), 0xffc43300 | (t * 136.) as u32);
+        ink.glow((c, 25.), (accent << 8) | (t * 150.) as u32);
         ink.local(c, 0.);
         for n in 0..8 {
             let angle = n as f32 * TAU / 8.;
@@ -90,7 +109,7 @@ fn trail(ink: &mut Ink, motion: Motion) {
             let r = 23. - 15. * t;
             ink.line(
                 &[offset(r), offset(r + 5. * t)],
-                (1.6, rgba(0xffec9d00 | (t * 255.) as u32)),
+                (1.6, rgba((accent << 8) | (t * 255.) as u32)),
             );
         }
         ink.restore();
@@ -152,6 +171,9 @@ fn flipper(ink: &mut Ink, bat: Flipper, tilted: bool) {
     );
     ink.line(&[(9., 0.), (len - 4., 0.)], (2.6, rgb(0x264e70)));
     ink.line(&[(10., -0.4), (len - 5., -0.4)], (1.1, rgb(edge)));
+    if !tilted {
+        effects::inserts(ink, len, d.0 < 0.);
+    }
     ink.disc(((0., 0.), 4.6), rgb(0x203853));
     ink.disc(
         ((0., 0.), 3.3),

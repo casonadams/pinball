@@ -45,6 +45,9 @@ run = ["python3 tools/check_web.py", "python3 tools/archive.py"]
 [tasks.test-browser]
 run = "python3 tools/check_web.py --browser"
 
+[tasks.test-missions]
+run = "python3 tools/check_web.py --missions"
+
 [tasks.test-timing]
 run = "python3 tools/check_web.py --timing"
 
@@ -68,6 +71,7 @@ mkdir -p "$out"
 export PINBALL_TRACE="$(cd "$out" && pwd)/native.txt"
 rustfmt --edition 2024 --check "$src"
 cargo build --release -p pinball-core --locked
+clippy-driver --edition=2024 -D warnings --emit=metadata "$src" --extern pinball_core="$target_dir/release/libpinball_core.rlib" -o "$out/compare.rmeta"
 rustc --edition=2024 -D warnings -O "$src" --extern pinball_core="$target_dir/release/libpinball_core.rlib" -o "$out/native"
 "$out/native" > "$PINBALL_TRACE"
 cargo build --release -p pinball-core --locked --target "$wasm"

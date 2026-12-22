@@ -2,32 +2,24 @@ use std::f32::consts::TAU;
 
 use nsh_core::prelude::*;
 use pinball_core::{
-    FIXTURES, Fixture, FixtureKind, Lane, SENSORS, Spot, TableEvent, Target, TargetBank,
+    FIXTURES, Fixture, FixtureKind, Lane, SENSORS, SLING_BACKS, Spot, TableEvent, Target,
+    TargetBank,
 };
 
 use super::{
     Lights,
     ink::{Ink, Pos, linear, screen, sphere},
+    rails,
 };
 
 pub fn draw(ink: &mut Ink, lights: Lights) {
-    for (index, sensor) in SENSORS.iter().enumerate() {
-        let lit = lights.sensors & (1 << index) != 0;
-        let pos = screen(sensor.center);
-        let w = sensor.half_width - 2.;
-        let color = match sensor.event {
-            TableEvent::Refuel(_) => 0x5bf8a9,
-            TableEvent::Spinner(_) => 0xf69765,
-            TableEvent::SpaceWarp => 0xf09fef,
-            TableEvent::Lane(Lane::Bonus) if lights.bonus => 0xffdb65,
-            TableEvent::Lane(Lane::Out(_)) if lights.extra => 0xff7548,
-            _ => 0x77bada,
-        };
-        gate(ink, (pos, w), if lit { 0xffdf7c } else { color });
-        if lit {
-            arrow(ink, (pos.0, pos.1 + 7.), 0xffdf7c);
-        }
+    for guide in FIXTURES
+        .iter()
+        .filter(|f| matches!(f.kind, FixtureKind::Guide))
+    {
+        guide_rail(ink, guide);
     }
+    switches(ink, lights);
     for (index, fixture) in FIXTURES.iter().enumerate() {
         let lit = lights.lit & (1 << index) != 0;
         let guide = lights.fixtures & (1 << index) != 0;
@@ -47,12 +39,110 @@ pub fn draw(ink: &mut Ink, lights: Lights) {
                 bumper(ink, fixture, level);
             }
             FixtureKind::Slingshot => sling(ink, fixture, guide),
-            FixtureKind::Guide => guide_rail(ink, fixture),
+            FixtureKind::Guide => {}
+            FixtureKind::Target(_) if lights.down & (1 << index) != 0 => lowered(ink, fixture),
             FixtureKind::Target(target) => switch(ink, fixture, (target, lit, guide)),
         }
     }
 }
 
+fn switches(ink: &mut Ink, lights: Lights) {
+    for (index, sensor) in SENSORS.iter().enumerate() {
+        let guide = lights.sensors & (1 << index) != 0;
+        let lit = lights.lanes & (1 << index) != 0;
+        let pos = screen(sensor.center);
+        let w = sensor.half_width - 2.;
+        let color = match sensor.event {
+            TableEvent::Reentry(_) | TableEvent::Lane(Lane::Launch(_)) => {
+                rollover(ink, (pos, w), (lit, guide));
+                continue;
+            }
+            TableEvent::Lane(Lane::Out(_)) => {
+                kickback(ink, pos, (lit, lights.extra));
+                if guide {
+                    arrow(ink, (pos.0, pos.1 + 6.), 0xffdf7c);
+                }
+                continue;
+            }
+            TableEvent::Refuel(_) => 0x5bf8a9,
+            TableEvent::Spinner(_) => 0xf69765,
+            TableEvent::SpaceWarp => 0xf09fef,
+            TableEvent::Lane(Lane::Bonus) if lit => {
+                ink.glow((pos, 19.), 0xffcb34b0);
+                ink.word(("BONUS", (pos.0, pos.1 - 5.)), (6, 0xffed96));
+                0xffdb65
+            }
+            _ => 0x77bada,
+        };
+        gate(ink, (pos, w), color);
+        if guide {
+            arrow(ink, (pos.0, pos.1 + 7.), 0xffdf7c);
+        }
+    }
+}
+
+fn rollover(ink: &mut Ink, ((x, y), width): (Pos, f32), (lit, guide): (bool, bool)) {
+    let color = if lit { 0x60ffe1 } else { 0x7a9cbe };
+    let bed = [(x - width, y), (x + width, y)];
+    ink.line(&bed, (6.2, rgb(0x070f25)));
+    ink.line(&bed, (3.9, rgb(0x28425f)));
+    ink.line(&bed, (1.3, rgb(color)));
+    let c = (x, y);
+    ink.disc((c, 5.6), rgb(0x07162b));
+    ink.ring((c, 4.5), (1.25, rgb(color)));
+    if lit {
+        ink.glow((c, 17.), 0x2fffdac0);
+        ink.disc((c, 3.4), sphere(c, 3.4, &[0xffffff, 0x8affea, 0x14cba4]));
+        ink.line(
+            &[(x - 2., y), (x - 0.4, y + 1.5), (x + 2.2, y - 1.5)],
+            (1.2, rgb(0x044659)),
+        );
+    }
+    if guide {
+        arrow(ink, (x, y + 7.8), 0xffdf7c);
+        arrow(ink, (x, y + 11.4), 0xffdf7c);
+    }
+}
+
+fn kickback(ink: &mut Ink, (x, y): Pos, (lit, extra): (bool, bool)) {
+    let accent = if extra {
+        0xffbc56
+    } else if lit {
+        0x67f5bf
+    } else {
+        0x587394
+    };
+    let center = (x, y - 15.);
+    ink.line(&[(x, y - 24.), (x, y - 7.)], (14., rgb(0x051326)));
+    let glass = linear(
+        (x - 5., y - 14.),
+        (x + 5., y - 14.),
+        &[0x142744, 0x1a3d5a, 0x152f45],
+    );
+    ink.line(&[(x, y - 24.), (x, y - 7.)], (12., glass));
+    if extra {
+        ink.word(("+", (x, y - 17.)), (12, accent));
+        ink.disc(
+            ((x, y - 10.), 3.5),
+            sphere((x, y - 10.), 3.5, &[0xffffff, 0xffce83, 0xed703a]),
+        );
+    } else if lit {
+        ink.glow((center, 16.), 0x18ffad6a);
+        for dy in [-22., -16., -10.] {
+            arrow(ink, (x, y + dy), accent);
+        }
+    } else {
+        ink.line(
+            &[(x - 2.8, y - 18.), (x + 2.8, y - 12.)],
+            (1.65, rgb(accent)),
+        );
+        ink.line(
+            &[(x - 2.8, y - 12.), (x + 2.8, y - 18.)],
+            (1.65, rgb(accent)),
+        );
+    }
+    gate(ink, ((x, y), 7.5), accent);
+}
 fn gate(ink: &mut Ink, ((x, y), half): (Pos, f32), color: u32) {
     let line = [(x - half, y), (x + half, y)];
     ink.line(&line, (5.5, rgb(0x050e20)));
@@ -68,6 +158,19 @@ pub fn arrow(ink: &mut Ink, (x, y): Pos, color: u32) {
     );
 }
 
+fn lowered(ink: &mut Ink, f: &Fixture) {
+    // A narrow, recessed slot shows where the ball can now roll through.
+    let a = screen(f.start);
+    let b = screen(f.end);
+    ink.line(&[a, b], (4.8, rgb(0x365273)));
+    ink.line(&[a, b], (3.3, rgb(0x030d20)));
+    let (x, y) = ((a.0 + b.0) / 2., (a.1 + b.1) / 2.);
+    ink.line(
+        &[(x - 2.4, y), (x - 0.6, y + 1.75), (x + 2.5, y - 1.65)],
+        (1.15, rgb(0x74ecd6)),
+    );
+}
+
 fn switch(ink: &mut Ink, f: &Fixture, (target, lit, guide): (Target, bool, bool)) {
     use TargetBank::*;
     let color = match target.bank {
@@ -78,9 +181,9 @@ fn switch(ink: &mut Ink, f: &Fixture, (target, lit, guide): (Target, bool, bool)
         Medal => 0xfac258,
         LeftHazard | RightHazard => 0xf57476,
         Destination => match target.spot {
-            Spot::Top => 0xffd447,
-            Spot::Middle => 0xff6271,
-            Spot::Bottom => 0x70eda1,
+            Spot::Top => rails::YELLOW,
+            Spot::Middle => rails::RED,
+            Spot::Bottom => rails::GREEN,
         },
     };
     let a = screen(f.start);
@@ -147,15 +250,31 @@ fn bumper(ink: &mut Ink, f: &Fixture, level: u8) {
 fn guide_rail(ink: &mut Ink, f: &Fixture) {
     let a = screen(f.start);
     let b = screen(f.end);
-    ink.line(&[(a.0, a.1 + 3.), (b.0, b.1 + 3.)], (15., rgba(0x030a18eb)));
-    ink.line(&[a, b], (14., rgb(0x607fa0)));
-    ink.line(&[a, b], (11., rgb(0x1b3858)));
-    ink.line(&[a, b], (6., rgb(0x0c1b35)));
-    ink.line(&[a, b], (2., rgb(0x3fdaca)));
+    let width = f.radius * 2.;
+    ink.line(
+        &[(a.0, a.1 + 2.5), (b.0, b.1 + 2.5)],
+        (width + 2., rgba(0x020816de)),
+    );
+    ink.line(&[a, b], (width + 1., rgb(0x061226)));
+    ink.line(
+        &[a, b],
+        (
+            width,
+            linear(
+                (a.0 - f.radius, a.1),
+                (a.0 + f.radius, a.1),
+                &[0x627697, 0xb0dded, 0x4f7195],
+            ),
+        ),
+    );
+    ink.line(&[a, b], (width * 0.79, rgb(0x17314f)));
+    ink.line(&[a, b], (width * 0.48, rgb(0x0c1b35)));
+    ink.line(&[a, b], (1.65, rgb(0x3fdaca)));
+    let r = 0.68 * f.radius;
     for center in [a, b] {
         ink.disc(
-            (center, 4.2),
-            sphere(center, 4.2, &[0xfaffff, 0x8aa1bc, 0x163052]),
+            (center, r),
+            sphere(center, r, &[0xfaffff, 0x8aa1bc, 0x163052]),
         );
     }
 }
@@ -164,7 +283,7 @@ fn sling(ink: &mut Ink, f: &Fixture, guide: bool) {
     let a = screen(f.start);
     let b = screen(f.end);
     let sign = if a.0 < 150. { 1. } else { -1. };
-    let c = (a.0 - 7. * sign, b.1 + 2.);
+    let c = screen(SLING_BACKS[usize::from(sign < 0.)]);
     let color = if guide { 0xffde67 } else { 0xff6589 };
     ink.glow((b, 24.), 0xff3e6838);
     ink.shape(&[a, b, c], linear(a, c, &[0x4c1a42, 0x9a3357, 0x301a40]));

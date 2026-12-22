@@ -1,5 +1,5 @@
 use nsh_core::prelude::*;
-use pinball_core::{Nudge, Side};
+use pinball_core::Side;
 
 use crate::{
     Session, art, controls, hud, menu,
@@ -45,7 +45,7 @@ fn desktop(session: Session, (w, h): (f32, f32)) -> View {
             view()
                 .gap_3()
                 .child(controls::launch(session.play, session.records, false))
-                .child(keyboard_guide(session)),
+                .child(shot_guide(session)),
         )
         .child(
             view()
@@ -69,6 +69,20 @@ fn desktop(session: Session, (w, h): (f32, f32)) -> View {
         .child(right)
 }
 
+fn shot_guide(session: Session) -> impl IntoElement {
+    let live = computed(move || session.play.table.get().is_live());
+    let charging = computed(move || session.play.pull().is_some());
+    dynamic(move || {
+        if live.get() {
+            hud::active(session)
+        } else if charging.get() {
+            hud::charging(session)
+        } else {
+            keyboard_guide(session)
+        }
+    })
+}
+
 fn keyboard_guide(session: Session) -> View {
     let mut panel = tile().p_4().gap_3().child(label("CONTROLS"));
     for (title, keys) in [
@@ -86,10 +100,14 @@ fn keyboard_guide(session: Session) -> View {
         }
         panel = panel.child(group);
     }
-    panel
+    panel.child(rule()).child(typeface(
+        "At full charge, hold a flipper to aim.",
+        13.,
+        MUTED,
+    ))
 }
 
-fn portrait(session: Session, (_w, h): (f32, f32)) -> View {
+fn portrait(session: Session, (_, h): (f32, f32)) -> View {
     let play = session.play;
     let status = session.status;
     let margin = if h >= 700. { 12. } else { 6. };
@@ -99,16 +117,12 @@ fn portrait(session: Session, (_w, h): (f32, f32)) -> View {
         .child(menu::link(session, Section::Guide, true))
         .child(controls::sound_button(session.audio, true))
         .child(controls::pause_button(play).flex_grow(0.).min_w(px(105.)));
-    let nudges = row()
-        .gap(px(6.))
-        .child(controls::nudge(play, Nudge::Left))
-        .child(controls::nudge(play, Nudge::Up))
-        .child(controls::nudge(play, Nudge::Right));
+    let pad_height = (h * 0.09).clamp(58., 76.);
     let pads = row()
         .gap(px(6.))
-        .child(controls::flipper(play, Side::Left))
-        .child(controls::launch(play, session.records, true).h(px(58.)))
-        .child(controls::flipper(play, Side::Right));
+        .child(controls::flipper(play, Side::Left).h(px(pad_height)))
+        .child(controls::launch(play, session.records, true).h(px(pad_height)))
+        .child(controls::flipper(play, Side::Right).h(px(pad_height)));
     view().flex_1().items_center().child(
         view()
             .flex_1()
@@ -121,7 +135,6 @@ fn portrait(session: Session, (_w, h): (f32, f32)) -> View {
             .child(hud::compact_mission(session, true).min_h(px(54.)))
             .child(hud::warning(session.records))
             .child(table(session).flex_1())
-            .child(nudges)
             .child(pads),
     )
 }
@@ -130,6 +143,7 @@ fn landscape(session: Session, (w, h): (f32, f32)) -> View {
     let play = session.play;
     let status = session.status;
     let side = ((w - h * art::ASPECT - 30.) * 0.5).clamp(151., 255.);
+    let pad_height = (h * 0.22).clamp(64., 96.);
     let left = view()
         .w(px(side))
         .gap(px(6.))
@@ -152,13 +166,7 @@ fn landscape(session: Session, (w, h): (f32, f32)) -> View {
         )
         .child(hud::warning(session.records))
         .child(view().flex_1())
-        .child(
-            row()
-                .gap_1()
-                .child(controls::nudge(play, Nudge::Left))
-                .child(controls::nudge(play, Nudge::Up)),
-        )
-        .child(row().child(controls::flipper(play, Side::Left)));
+        .child(row().child(controls::flipper(play, Side::Left).h(px(pad_height))));
     let right = view()
         .w(px(side))
         .gap(px(6.))
@@ -173,8 +181,7 @@ fn landscape(session: Session, (w, h): (f32, f32)) -> View {
         .child(hud::compact_mission(session, false))
         .child(view().flex_1())
         .child(row().child(controls::launch(play, session.records, true)))
-        .child(row().child(controls::nudge(play, Nudge::Right)))
-        .child(row().child(controls::flipper(play, Side::Right)));
+        .child(row().child(controls::flipper(play, Side::Right).h(px(pad_height))));
     row()
         .flex_1()
         .p_2()
@@ -196,7 +203,7 @@ fn table(session: Session) -> View {
     view()
         .min_h(px(0.))
         .relative()
-        .child(art::table(play))
+        .child(controls::playfield(play))
         .child(dynamic(move || {
             (over.get() || play.paused()).then(|| {
                 let game_over = over.get();

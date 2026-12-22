@@ -2,6 +2,8 @@
 
 ## Current implementation
 
+See the [Ion Harbor gameplay improvement plan](../harbor-playfield/plan.md) for the follow-up work on table paths, lane control, awards and presentation.
+
 The shipped design is **Ion Harbor Pinball**, an independent space pinball game built on the Rust table in this workspace. The historical brief and research below describe the project's starting point. Use the [current verification record](../../docs/verification.md) and [asset inventory](../../docs/provenance.md) for this build. The original art, motion, layout, sound and automatic save limit are specific to Ion Harbor. This project makes no compatibility or parity claim.
 
 ## Research

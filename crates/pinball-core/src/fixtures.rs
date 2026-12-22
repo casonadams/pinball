@@ -42,6 +42,10 @@ pub struct Target {
 }
 
 impl Target {
+    pub(crate) fn is_down(self, dropped: u16) -> bool {
+        self.science_mask() & dropped != 0
+    }
+
     pub(crate) fn science_mask(self) -> u16 {
         match self.bank {
             TargetBank::Booster => self.spot.bit(),
@@ -74,6 +78,15 @@ pub struct Fixture {
     pub start: (f32, f32),
     pub end: (f32, f32),
     pub radius: f32,
+}
+
+pub const SLING_BACKS: [(f32, f32); 2] = [(51.0, 369.0), (224.0, 369.0)];
+
+const DIVIDERS: [(f32, f32); 2] = [(27., 379.), (248., 379.)];
+
+const fn inlane(side: usize) -> Fixture {
+    let ends = [DIVIDERS[side], FLIPPER_PIVOTS[side]];
+    segment(FixtureKind::Guide, ends, FLIPPER_RADIUS)
 }
 
 pub const FIXTURES: &[Fixture] = &[
@@ -112,10 +125,10 @@ pub const FIXTURES: &[Fixture] = &[
         Spot::Bottom,
         [(272.0, 109.0), (277.0, 116.0)],
     ),
-    segment(FixtureKind::Slingshot, [(34.0, 325.0), (65.0, 370.0)], 6.0),
+    segment(FixtureKind::Slingshot, [(55.0, 325.0), (80.0, 370.0)], 6.0),
     segment(
         FixtureKind::Slingshot,
-        [(256.0, 325.0), (231.0, 370.0)],
+        [(220.0, 325.0), (201.0, 370.0)],
         6.0,
     ),
     target(
@@ -131,7 +144,7 @@ pub const FIXTURES: &[Fixture] = &[
     target(
         TargetBank::Mission,
         Spot::Bottom,
-        [(97.0, 238.0), (105.0, 250.0)],
+        [(93.0, 239.0), (97.0, 251.0)],
     ),
     target(TargetBank::Fuel, Spot::Top, [(140.0, 25.0), (152.0, 25.0)]),
     target(
@@ -147,17 +160,17 @@ pub const FIXTURES: &[Fixture] = &[
     target(
         TargetBank::Booster,
         Spot::Top,
-        [(250.0, 265.0), (253.0, 273.0)],
+        [(218.0, 247.0), (221.0, 255.0)],
     ),
     target(
         TargetBank::Booster,
         Spot::Middle,
-        [(254.0, 285.0), (257.0, 293.0)],
+        [(222.0, 267.0), (225.0, 275.0)],
     ),
     target(
         TargetBank::Booster,
         Spot::Bottom,
-        [(258.0, 305.0), (261.0, 313.0)],
+        [(226.0, 287.0), (229.0, 295.0)],
     ),
     target(
         TargetBank::Medal,
@@ -177,17 +190,17 @@ pub const FIXTURES: &[Fixture] = &[
     target(
         TargetBank::Multiplier,
         Spot::Top,
-        [(53.0, 97.0), (61.0, 94.0)],
+        [(59.0, 89.0), (67.0, 86.0)],
     ),
     target(
         TargetBank::Multiplier,
         Spot::Middle,
-        [(70.0, 90.0), (78.0, 87.0)],
+        [(75.0, 83.0), (83.0, 80.0)],
     ),
     target(
         TargetBank::Multiplier,
         Spot::Bottom,
-        [(87.0, 83.0), (95.0, 80.0)],
+        [(91.0, 77.0), (99.0, 74.0)],
     ),
     target(
         TargetBank::Destination,
@@ -204,16 +217,15 @@ pub const FIXTURES: &[Fixture] = &[
         Spot::Bottom,
         [(132.0, 272.0), (138.0, 277.0)],
     ),
-    segment(
-        FixtureKind::Guide,
-        [(9.0, 383.0), FLIPPER_PIVOTS[0]],
-        FLIPPER_RADIUS,
-    ),
-    segment(
-        FixtureKind::Guide,
-        [(257.0, 391.0), FLIPPER_PIVOTS[1]],
-        FLIPPER_RADIUS,
-    ),
+    // The back of each sling and the divider form a rolling feed.
+    segment(FixtureKind::Guide, [(55.0, 325.0), SLING_BACKS[0]], 2.0),
+    segment(FixtureKind::Guide, [SLING_BACKS[0], (80.0, 370.0)], 2.0),
+    segment(FixtureKind::Guide, [(220.0, 325.0), SLING_BACKS[1]], 2.0),
+    segment(FixtureKind::Guide, [SLING_BACKS[1], (201.0, 370.0)], 2.0),
+    segment(FixtureKind::Guide, [(23.0, 323.0), DIVIDERS[0]], 4.0),
+    segment(FixtureKind::Guide, [(252.0, 323.0), DIVIDERS[1]], 4.0),
+    inlane(0),
+    inlane(1),
 ];
 
 const fn target(bank: TargetBank, spot: Spot, ends: [(f32, f32); 2]) -> Fixture {

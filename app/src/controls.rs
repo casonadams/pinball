@@ -1,5 +1,7 @@
+use std::collections::BTreeMap;
+
 use nsh_core::{
-    TouchPhase,
+    TouchPhase, TouchPoint,
     element::TouchEvent,
     keyboard::{KeyCapture, KeyEvent},
     keymap::{Key, Keystroke, Modifiers},
@@ -8,7 +10,7 @@ use nsh_core::{
 use pinball_core::{Nudge, Side};
 
 use crate::{
-    art::{Icon, icon},
+    art::{self, Icon, icon},
     play::{Action, Play, Release, Source},
     records::{Records, key_name, valid_key},
     sound::Audio,
@@ -24,7 +26,7 @@ const ACTIONS: [Action; 6] = [
     Action::Nudge(Nudge::Up),
 ];
 
-pub(super) fn keyboard(play: Play, records: Records, view: View) -> View {
+pub(super) fn input(play: Play, records: Records, view: View) -> View {
     let active =
         computed(move || capture(records.keys().into_iter().map(binding).chain([Key::Escape])));
     let editing = capture(
@@ -63,17 +65,19 @@ pub(super) fn keyboard(play: Play, records: Records, view: View) -> View {
         }
     })
     .on_key_up(move |event: &KeyEvent| {
-        let source = key_source(event);
-        let release = Release {
-            source: &source,
+        play.release(Release {
+            source: &key_source(event),
             canceled: event.cancelled,
-        };
-        for action in [
-            Action::Flip(Side::Left),
-            Action::Flip(Side::Right),
-            Action::Launch,
-        ] {
-            play.release(action, release);
+        });
+    })
+    .on_touch(move |event: &TouchEvent| {
+        if matches!(event.phase, TouchPhase::End | TouchPhase::Cancel) {
+            for point in event.points.iter().filter(|point| point.changed) {
+                play.release(Release {
+                    source: &Source::Touch(point.id),
+                    canceled: event.phase == TouchPhase::Cancel,
+                });
+            }
         }
     })
 }
@@ -210,7 +214,6 @@ pub(super) fn flipper(play: Play, side: Side) -> View {
         "Right flipper"
     };
     hold_pad(play, Action::Flip(side))
-        .h(px(58.))
         .flex_1()
         .label(name)
         .bg(move || {
@@ -230,21 +233,78 @@ pub(super) fn flipper(play: Play, side: Side) -> View {
         .child(typeface(name, 15., ICE).font_weight(FontWeight::BOLD))
 }
 
-pub(super) fn nudge(play: Play, direction: Nudge) -> View {
-    let title = match direction {
-        Nudge::Left => "Nudge left",
-        Nudge::Up => "Nudge up",
-        Nudge::Right => "Nudge right",
-    };
-    button()
-        .flex_1()
-        .disabled(move || play.paused() || play.game_over())
-        .on_press(move || play.nudge(direction))
-        .child(
-            typeface(title, 13., ICE)
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_center(),
-        )
+// Use the fitted table, excluding the empty space around it on wide screens.
+fn nudge_zone((w, h): (f32, f32), at: Point<Points>) -> Option<Nudge> {
+    let (width, height) = art::table_size((w, h));
+    let x = at.x.0 - w / 2.;
+    let y = at.y.0 - h / 2.;
+    if width <= 0. || x.abs() > width / 2. || y.abs() > height / 2. {
+        return None;
+    }
+    Some(if x < -width / 6. {
+        Nudge::Left
+    } else if x > width / 6. {
+        Nudge::Right
+    } else {
+        Nudge::Up
+    })
+}
+
+fn finish_tap(
+    starts: &mut BTreeMap<u32, Point<Points>>,
+    phase: TouchPhase,
+    point: &TouchPoint,
+) -> Option<Point<Points>> {
+    match phase {
+        TouchPhase::Start => {
+            starts.insert(point.id, point.location);
+        }
+        TouchPhase::Cancel => {
+            starts.remove(&point.id);
+        }
+        TouchPhase::Move | TouchPhase::End => {
+            let start = *starts.get(&point.id)?;
+            let dx = point.location.x.0 - start.x.0;
+            let dy = point.location.y.0 - start.y.0;
+            if dx.hypot(dy) > nsh_core::input::PRESS_SLOP.0 {
+                starts.remove(&point.id);
+            } else if phase == TouchPhase::End {
+                return starts.remove(&point.id);
+            }
+        }
+    }
+    None
+}
+
+pub(super) fn playfield(play: Play) -> View {
+    let area = signal((0., 0.));
+    let field = element_ref();
+    let taps = stored(BTreeMap::new());
+    let live = computed(move || !play.paused() && play.table.get().is_live());
+    effect(move || {
+        if !live.get() {
+            taps.with(BTreeMap::clear);
+        }
+    });
+    art::table(play, area)
+        .element_ref(&field)
+        .on_touch(move |event: &TouchEvent| {
+            if !live.get() {
+                return;
+            }
+            // Only a completed tap that started on the table can nudge.
+            // A thumb sliding in from a flipper still owns just its pad.
+            for p in event
+                .points
+                .iter()
+                .filter(|p| p.changed && Some(p.target) == field.node())
+            {
+                let tap = taps.with(|pending| finish_tap(pending, event.phase, p));
+                if let Some(direction) = tap.and_then(|at| nudge_zone(area.get(), at)) {
+                    play.press(Action::Nudge(direction), Source::Touch(p.id));
+                }
+            }
+        })
 }
 
 fn launch_label(play: Play, records: Records, compact: bool) -> String {
@@ -313,7 +373,11 @@ pub(super) fn launch(play: Play, records: Records, compact: bool) -> View {
 }
 
 fn hold_pad(play: Play, action: Action) -> View {
-    button()
+    let pad = element_ref();
+    // A generic pressed style can outlive a lost pointer release. Both
+    // the pad and the painted arm take their pressed state from Play.
+    pad_button()
+        .element_ref(&pad)
         .disabled(move || {
             play.paused()
                 || play.game_over()
@@ -321,18 +385,11 @@ fn hold_pad(play: Play, action: Action) -> View {
         })
         .role(AccessibilityRole::Button)
         .on_touch(move |event: &TouchEvent| {
-            for point in event.points.iter().filter(|p| p.changed) {
-                let source = Source::Touch(point.id);
-                match event.phase {
-                    TouchPhase::Start => play.press(action, source),
-                    TouchPhase::End | TouchPhase::Cancel => play.release(
-                        action,
-                        Release {
-                            source: &source,
-                            canceled: event.phase == TouchPhase::Cancel,
-                        },
-                    ),
-                    TouchPhase::Move => {}
+            if event.phase == TouchPhase::Start {
+                for point in event.points.iter().filter(|point| point.changed) {
+                    if Some(point.target) == pad.node() {
+                        play.press(action, Source::Touch(point.id));
+                    }
                 }
             }
         })

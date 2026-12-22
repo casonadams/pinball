@@ -15,10 +15,26 @@ On Windows, use py -m http.server 4173 --bind 127.0.0.1
 Open http://127.0.0.1:4173/pinball/ in a browser.
 Keep the terminal running while loading the table. Press Ctrl+C to stop it.
 
-Hold and release Space or the launch pad to start.
-Flip with Z and / or the two flipper pads.
-Use X, Up and . to nudge. Esc pauses and resumes play.
-See How to play for the missions and shot guide.
+Hold and release Space or the launch pad to start. Flip with Z and / or
+the two flipper pads. Use the pads together or lift either thumb first.
+Tap the left or right third of the playfield to nudge in that direction.
+Tap the middle to nudge up. The keys are X, Up and . for left, up and right.
+Three quick nudges tilt the table. Esc pauses and resumes play.
+
+Try Target Practice
+
+1. Charge to 100%, hold left, then release the launcher.
+2. Let go of left and hold right to catch the return.
+3. Release right. Flip again as the ball rolls across the blue mark.
+   Hold right through the ramp return.
+4. Release right, wait for the green tip, then flip and hold.
+   Leave left released so Orbit feeds the bumpers. Repeat for eight hits.
+
+Try the ramp gate after a mission. Once the ball enters the blue ramp,
+press left. Hold left alone for orange targets or both for red hazards.
+Catch either return on the left. Leave left released for a right catch.
+
+Open How to play for other missions, combos and alternate returns.
 
 The app needs a web server for WebAssembly and project-relative paths.
 It can finish a game offline once loaded.

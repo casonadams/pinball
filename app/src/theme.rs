@@ -39,31 +39,33 @@ pub fn rule() -> View {
     view().h(px(1.)).bg(rgba(0x779ed339))
 }
 
-pub fn button() -> View {
-    view()
+pub fn pad_button() -> View {
+    row()
         .min_h(px(44.))
         .min_w(px(44.))
         .flex_shrink(0.)
-        .flex_row()
-        .items_center()
         .justify_center()
         .gap_2()
         .rounded(px(12.))
         .border_2()
-        .border_color(rgb(0x2b415f))
-        .bg(rgb(0x162943))
         .cursor_pointer()
-        .hover(|s| s.bg(rgb(0x223b59)).border_color(rgb(0x507393)))
-        .active(|s| s.bg(rgb(0x305672)))
         .focus_visible(|s| s.border_color(rgb(0xffd277)))
 }
 
+fn menu_button(rest: (u32, u32), hover: (u32, u32), pressed: u32) -> View {
+    pad_button()
+        .bg(rgb(rest.0))
+        .border_color(rgb(rest.1))
+        .hover(move |s| s.bg(rgb(hover.0)).border_color(rgb(hover.1)))
+        .active(move |s| s.bg(rgb(pressed)))
+}
+
+pub fn button() -> View {
+    menu_button((0x162943, 0x2b415f), (0x223b59, 0x507393), 0x305672)
+}
+
 pub fn accent() -> View {
-    button()
-        .bg(rgb(CYAN))
-        .border_color(rgb(CYAN))
-        .hover(|s| s.bg(rgb(0x96ffec)).border_color(rgb(0xaefff1)))
-        .active(|s| s.bg(rgb(0x3ac8bf)))
+    menu_button((CYAN, CYAN), (0x96ffec, 0xaefff1), 0x3ac8bf)
         .focus_visible(|s| s.border_color(rgb(0xffbe63)))
 }
 

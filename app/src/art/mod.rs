@@ -1,29 +1,43 @@
 mod cabinet;
 mod cosmos;
+mod effects;
 mod fixtures;
 mod ink;
+mod inserts;
 mod live;
 mod rails;
 mod symbols;
 pub use symbols::{Icon, balls, icon, logo};
 
 use nsh_core::prelude::*;
-use pinball_core::{FIXTURES, SENSORS, SHOT_PATHS, Shot, Table, TableEvent};
+use pinball_core::{
+    Combo, FIXTURES, HyperspaceAward, MissionStatus, Rank, SENSORS, SHOT_PATHS, Shot, Table,
+    TableEvent,
+};
 
 use crate::play::Play;
 use ink::{Ink, Pos};
 
-pub const ASPECT: f32 = 332. / 524.;
+const FRAME: Pos = (332., 524.);
+pub const ASPECT: f32 = FRAME.0 / FRAME.1;
 
 #[derive(Default, Clone, Copy, PartialEq)]
 struct Lights {
     lit: u64,
+    down: u64,
     fixtures: u64,
     sensors: u32,
     paths: u8,
+    remaining: Option<u8>,
     attack: u8,
     launch: u8,
-    bonus: bool,
+    lanes: u32,
+    rank: Rank,
+    cells: u8,
+    combo: u8,
+    ladder: HyperspaceAward,
+    hyper_value: u64,
+    multiplier: u64,
     extra: bool,
     ramp: bool,
     hyper: bool,
@@ -34,9 +48,17 @@ impl Lights {
     fn from_table(table: Table) -> Self {
         let s = table.status();
         let mut result = Self {
+            remaining: match s.mission {
+                MissionStatus::Active { remaining, .. } => Some(remaining),
+                _ => None,
+            },
             attack: s.attack_level,
             launch: s.launch_level,
-            bonus: s.bonus_lane_lit,
+            rank: s.rank,
+            cells: s.rank_cells,
+            ladder: s.next_hyperspace,
+            hyper_value: s.hyperspace_points(),
+            multiplier: s.multiplier,
             extra: s.extra_ball_lit,
             ramp: s.ramp_reflex_lit,
             hyper: s.hyperspace_reflex_lit,
@@ -49,11 +71,16 @@ impl Lights {
             };
             if let TableEvent::Target(t) = event {
                 result.lit |= u64::from(table.target_lit(t)) << i;
+                result.down |= u64::from(s.target_down(t)) << i;
             }
             result.fixtures |= u64::from(table.guides(event)) << i;
         }
         for (i, sensor) in SENSORS.iter().enumerate() {
+            result.lanes |= u32::from(s.lane_lit(sensor.event)) << i;
             result.sensors |= u32::from(table.guides(sensor.event)) << i;
+        }
+        for shot in Combo::ROUTES {
+            result.combo |= u8::from(s.combo.includes(shot)) << (shot as u8);
         }
         for path in SHOT_PATHS {
             result.paths |= u8::from(s.guides_shot(path.shot)) << (path.shot as u8);
@@ -62,8 +89,17 @@ impl Lights {
     }
 }
 
+fn table_scale((w, h): Pos) -> f32 {
+    (w / FRAME.0).min(h / FRAME.1)
+}
+
+pub(super) fn table_size(area: Pos) -> Pos {
+    let scale = table_scale(area);
+    (FRAME.0 * scale, FRAME.1 * scale)
+}
+
 fn stage((w, h): Pos) -> Ink {
-    let scale = (w / 332.).min(h / 524.).max(0.001);
+    let scale = table_scale((w, h)).max(0.001);
     let mut ink = Ink::new();
     ink.add(|p| {
         p.translate(w / 2. - 150. * scale, h / 2. - 255. * scale)
@@ -86,36 +122,34 @@ pub fn background(area: Signal<Pos>) -> impl IntoElement {
     layer(move || cosmos::sky(area.get()))
 }
 
-pub fn table(play: Play) -> impl IntoElement {
-    let area = signal((0., 0.));
+pub fn table(play: Play, area: Signal<Pos>) -> View {
     let lights = computed(move || Lights::from_table(play.table.get()));
     view()
         .flex_1()
         .relative()
         .min_h(px(0.))
         .min_w(px(0.))
-        .label("Ion Harbor pinball table")
+        .label("Ion Harbor pinball table. Tap the left, middle or right third to nudge left, up or right.")
         .on_layout(move |frame: &Bounds<Points>| {
             area.set((frame.size.width.0, frame.size.height.0))
         })
         .child(layer(move || {
             let mut ink = stage(area.get());
             cabinet::draw(&mut ink);
+            rails::tracks(&mut ink);
             ink.0
         }))
         .child(layer(move || {
             let mut ink = stage(area.get());
-            fixtures::draw(&mut ink, lights.get());
-            rails::draw(&mut ink, lights.get());
+            let state = lights.get();
+            fixtures::draw(&mut ink, state);
+            rails::draw(&mut ink, state);
+            inserts::instruments(&mut ink, state);
             ink.0
         }))
         .child(layer(move || {
             let mut ink = stage(area.get());
-            live::draw(
-                &mut ink,
-                play.table.get(),
-                (play.charge_percent(), play.motion.get()),
-            );
+            live::draw(&mut ink, play.table.get(), (play.pull(), play.motion.get()));
             ink.0
         }))
 }

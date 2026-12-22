@@ -1,7 +1,11 @@
-use std::{cell::Cell, time::Duration};
+#[cfg(target_arch = "wasm32")]
+mod pointers;
+
+use crate::feedback::Motion;
+use std::cell::Cell;
 
 use nsh_core::{platform::Lifecycle, prelude::*, time::Instant};
-use pinball_core::{BallStatus, FrameClock, Nudge, Side, Status, TICKS_PER_SECOND, Table};
+use pinball_core::{BallStatus, FrameClock, Nudge, Side, Table};
 
 #[derive(Clone, Copy)]
 pub(super) enum Action {
@@ -26,18 +30,18 @@ pub(super) struct Release<'a> {
 #[derive(Clone, Default, PartialEq)]
 struct Hold {
     key: Option<SharedString>,
-    touch: Option<u32>,
+    touches: Vec<u32>,
 }
 
 impl Hold {
     fn active(&self) -> bool {
-        self.key.is_some() || self.touch.is_some()
+        self.key.is_some() || !self.touches.is_empty()
     }
 
     fn press(&mut self, source: Source) {
         match source {
             Source::Key(key) if self.key.is_none() => self.key = Some(key),
-            Source::Touch(id) if self.touch.is_none() => self.touch = Some(id),
+            Source::Touch(id) if !self.touches.contains(&id) => self.touches.push(id),
             _ => {}
         }
     }
@@ -45,7 +49,7 @@ impl Hold {
     fn release(&mut self, source: &Source) {
         match source {
             Source::Key(key) if self.key.as_ref() == Some(key) => self.key = None,
-            Source::Touch(id) if self.touch == Some(*id) => self.touch = None,
+            Source::Touch(id) => self.touches.retain(|other| other != id),
             _ => {}
         }
     }
@@ -57,33 +61,6 @@ struct Charge {
     started: Instant,
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
-pub(super) struct Motion {
-    pub(super) tail: [(f32, f32); 6],
-    pub(super) flash: u8,
-    pub(super) points: u64,
-    pub(super) contact: (f32, f32),
-    pub(super) skill_ticks: u32,
-}
-
-impl Motion {
-    fn sample(&mut self, state: &Table, previous: Status) {
-        let current = state.status();
-        self.tail.rotate_left(1);
-        self.tail[5] = state.position();
-        self.flash = self.flash.saturating_sub(1);
-        self.skill_ticks = self.skill_ticks.saturating_sub(1);
-        if current.skill_shot != previous.skill_shot {
-            self.skill_ticks = 2 * TICKS_PER_SECOND;
-        }
-        if current.score > previous.score {
-            self.points = current.score - previous.score;
-            self.flash = 48;
-            self.contact = state.position();
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 pub(super) struct Play {
     pub(super) motion: Signal<Motion>,
@@ -91,7 +68,7 @@ pub(super) struct Play {
     paused: Signal<bool>,
     flippers: Signal<[Hold; 2]>,
     charge: Signal<Option<Charge>>,
-    charge_percent: Signal<u32>,
+    pull: Signal<f32>,
 }
 
 impl Play {
@@ -102,8 +79,10 @@ impl Play {
             paused: signal(false),
             flippers: signal([Hold::default(), Hold::default()]),
             charge: signal(None),
-            charge_percent: signal(0),
+            pull: signal(0.),
         };
+        #[cfg(target_arch = "wasm32")]
+        pointers::watch(play);
         play.watch_lifecycle();
         play.watch_charge();
         play.drive_table();
@@ -120,7 +99,11 @@ impl Play {
     }
 
     pub(super) fn charge_percent(self) -> Option<u32> {
-        self.charge_started().map(|_| self.charge_percent.get())
+        self.pull().map(|pull| (pull * 100.) as u32)
+    }
+
+    pub(super) fn pull(self) -> Option<f32> {
+        self.charge_started().map(|_| self.pull.get())
     }
 
     fn charge_started(self) -> Option<Instant> {
@@ -175,17 +158,23 @@ impl Play {
         }
     }
 
-    pub(super) fn release(self, action: Action, release: Release<'_>) {
-        match action {
-            Action::Flip(side) => self.change_flipper(side, |hold| hold.release(release.source)),
-            Action::Launch => self.release_charge(release),
-            Action::Nudge(_) | Action::Pause => {}
+    // A source owns its press even if the pad has moved, been replaced
+    // by a resize, or another pad is receiving the last event of the gesture.
+    pub(super) fn release(self, release: Release<'_>) {
+        for side in [Side::Left, Side::Right] {
+            self.change_flipper(side, |hold| hold.release(release.source));
         }
+        self.release_charge(release);
     }
 
-    pub(super) fn nudge(self, direction: Nudge) {
-        if !self.paused() {
-            self.table.update(|table| table.nudge(direction));
+    fn nudge(self, direction: Nudge) {
+        // Only the table knows whether the ball can move on this tap.
+        let previous = self.table.get_untracked().status().nudges;
+        self.table.update(|table| table.nudge(direction));
+        let status = self.table.get_untracked().status();
+        if status.nudges > previous && !status.tilted {
+            self.motion
+                .update(|motion| motion.nudge = Some((direction, Motion::NUDGE_TICKS)));
         }
     }
 
@@ -224,16 +213,16 @@ impl Play {
 
     fn watch_charge(self) {
         effect(move || {
-            self.charge_percent.set(0);
+            self.pull.set(0.);
             if let Some(started) = self.charge_started() {
                 let task = spawn(async move {
                     loop {
-                        let percent = (charge_strength(started) * 100.0) as u32;
-                        self.charge_percent.set(percent);
-                        if percent == 100 {
+                        let strength = charge_strength(started);
+                        self.pull.set(strength);
+                        if strength >= 1.0 {
                             break;
                         }
-                        timer(Duration::from_millis(32)).await;
+                        next_frame().await;
                     }
                 });
                 cleanup(move || task.cancel());
@@ -275,7 +264,6 @@ fn charge_strength(start: Instant) -> f32 {
 
 async fn tick_table(play: Play) {
     let table = play.table;
-    let mut motion = play.motion.get();
     let mut last = Instant::now();
     let mut clock = FrameClock::default();
     while table.get().is_live() {
@@ -287,17 +275,22 @@ async fn tick_table(play: Play) {
         let ticks = clock.advance(now - last);
         last = now;
         if ticks != 0 {
-            table.update(|state| {
-                for _ in 0..ticks {
-                    if !state.is_live() {
-                        break;
+            let mut motion = play.motion.get_untracked();
+            // A score change and the contact that caused it must reach the
+            // HUD and sound together, even on a frame containing several hits.
+            batch(|| {
+                table.update(|state| {
+                    for _ in 0..ticks {
+                        if !state.is_live() {
+                            break;
+                        }
+                        let previous = state.status();
+                        let hit = state.tick();
+                        motion.sample(state, (previous, hit));
                     }
-                    let previous = state.status();
-                    state.tick();
-                    motion.sample(state, previous);
-                }
+                });
+                play.motion.set(motion);
             });
-            play.motion.set(motion);
         }
     }
 }

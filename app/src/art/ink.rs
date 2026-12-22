@@ -81,23 +81,26 @@ impl Ink {
         self.add(Painter::restore);
     }
 
-    pub fn disc(&mut self, ((x, y), r): (Pos, f32), fill: impl Into<CanvasPaint>) {
-        self.add(|p| {
-            p.fill_style(fill)
-                .begin_path()
-                .arc(x, y, r, 0.0, TAU)
-                .fill()
-        });
+    fn curve(&mut self, ((x, y), r, from, to): (Pos, f32, f32, f32)) {
+        self.add(|p| p.begin_path().arc(x, y, r, from, to));
     }
 
-    pub fn ring(&mut self, ((x, y), r): (Pos, f32), (width, paint): (f32, impl Into<CanvasPaint>)) {
-        self.add(|p| {
-            p.stroke_style(paint)
-                .line_width(width)
-                .begin_path()
-                .arc(x, y, r, 0.0, TAU)
-                .stroke()
-        });
+    pub fn disc(&mut self, (center, r): (Pos, f32), fill: impl Into<CanvasPaint>) {
+        self.curve((center, r, 0., TAU));
+        self.add(|p| p.fill_style(fill).fill());
+    }
+
+    pub fn ring(&mut self, (center, r): (Pos, f32), style: (f32, impl Into<CanvasPaint>)) {
+        self.arc((center, r, 0., TAU), style);
+    }
+
+    pub fn arc(
+        &mut self,
+        segment: (Pos, f32, f32, f32),
+        (width, paint): (f32, impl Into<CanvasPaint>),
+    ) {
+        self.curve(segment);
+        self.add(|p| p.stroke_style(paint).line_width(width).stroke());
     }
 
     pub fn glow(&mut self, (center, radius): (Pos, f32), color: u32) {

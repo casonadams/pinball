@@ -149,17 +149,24 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", action="store_true")
     parser.add_argument("--timing", action="store_true")
+    parser.add_argument("--missions", action="store_true")
     args = parser.parse_args()
     pipe = os.environ.get("PINBALL_TEST_PIPE") == "1"
     with serve(pipe) as url:
         check_package(url, pipe)
-        if args.browser or args.timing:
-            # Keep page freezes and simulated failures out of the touch profile.
-            modes = ["--timing", "--timing-touch"] if args.timing else ["--desktop", "--touch"]
-            for mode in modes:
-                with tempfile.TemporaryDirectory() as profile:
-                    command = ["node", "tools/check_browser.mjs", url, profile, mode]
-                    subprocess.run(command, check=True, timeout=95)
+        # Keep page freezes, virtual clocks and simulated failures isolated.
+        modes = []
+        if args.browser:
+            modes.extend(["--desktop", "--touch"])
+        if args.missions:
+            modes.extend(["--missions", "--missions-touch"])
+            modes.extend(["--missions-science", "--missions-science-touch"])
+        if args.timing:
+            modes.extend(["--timing", "--timing-touch"])
+        for mode in modes:
+            with tempfile.TemporaryDirectory() as profile:
+                command = ["node", "tools/check_browser.mjs", url, profile, mode]
+                subprocess.run(command, check=True, timeout=95)
 
 
 if __name__ == "__main__":

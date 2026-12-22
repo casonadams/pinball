@@ -1,6 +1,13 @@
 mod support;
+
+#[path = "bonuses/lanes.rs"]
+mod lanes;
+#[path = "bonuses/links.rs"]
+mod links;
+
 use pinball_core::{
-    BallReturn, BallStatus, Lane, Run, Shot, Spot, TICKS_PER_SECOND, TableEvent, Target, TargetBank,
+    BallReturn, BallStatus, HyperspaceAward, Lane, Run, Shot, Spot, TICKS_PER_SECOND, TableEvent,
+    Target, TargetBank,
 };
 use support::{complete_bank, shot_award};
 
@@ -47,7 +54,11 @@ fn booster_bank_enables_jackpot_growth_and_hyperspace_resets_the_pot() {
         run.hit(TableEvent::AttackBumper);
         let jackpot = |run: &mut Run| {
             let first = shot_award(run, Shot::Hyperspace);
+            assert_eq!(run.status().next_hyperspace, HyperspaceAward::Jackpot);
+            let pot = run.status().jackpot;
             let second = shot_award(run, Shot::Hyperspace);
+            assert_eq!(second, pot + 25_000);
+            assert_eq!(run.status().jackpot, 20_000);
             (first, second)
         };
         assert_eq!(jackpot(&mut run), (10_000, expected + 25_000));
@@ -66,11 +77,14 @@ fn hyperspace_reflex_stacks_with_the_ladder_without_multiplying() {
         let mut run = Run::default();
         run.start_ball();
         complete_bank(&mut run, TargetBank::Multiplier);
+        assert_eq!(run.status().hyperspace_points(), 20_000);
         assert_eq!(shot_award(&mut run, Shot::Hyperspace), 20_000);
         for _ in 0..ticks {
             run.tick();
         }
+        assert_eq!(run.status().hyperspace_points(), 20_000);
         assert_eq!(shot_award(&mut run, Shot::Hyperspace), 20_000 + reflex);
+        assert_eq!(run.status().hyperspace_points(), 40_000);
         assert_eq!(shot_award(&mut run, Shot::Hyperspace), 40_000 + 25_000);
     }
 }
@@ -332,4 +346,41 @@ fn a_mission_lights_one_bonus_lane_collection_and_refuels_on_crossing() {
     run.hit(TableEvent::Lane(Lane::Bonus));
     assert_eq!(run.status().score - collected.score, 20_000);
     assert!(!run.status().bonus_lane_lit);
+}
+
+#[test]
+fn hyperspace_preview_follows_each_award_and_counts_back_after_a_minute() {
+    let mut run = Run::default();
+    run.start_ball();
+    for award in HyperspaceAward::LADDER {
+        assert_eq!(run.status().next_hyperspace, award);
+        shot_award(&mut run, Shot::Hyperspace);
+    }
+    assert_eq!(run.status().next_hyperspace, HyperspaceAward::Points);
+    shot_award(&mut run, Shot::Hyperspace);
+    for _ in 1..60 * TICKS_PER_SECOND {
+        run.tick();
+    }
+    assert_eq!(run.status().next_hyperspace, HyperspaceAward::Jackpot);
+    run.tick();
+    assert_eq!(run.status().next_hyperspace, HyperspaceAward::Points);
+}
+
+#[test]
+fn multiplier_lamps_count_only_newly_dropped_targets() {
+    let mut run = Run::default();
+    run.start_ball();
+    for (spot, lamps) in [
+        (Spot::Top, 1),
+        (Spot::Top, 1),
+        (Spot::Bottom, 2),
+        (Spot::Middle, 0),
+    ] {
+        run.hit(TableEvent::Target(Target {
+            bank: TargetBank::Multiplier,
+            spot,
+        }));
+        assert_eq!(run.status().multiplier_targets, lamps);
+    }
+    assert_eq!(run.status().multiplier, 2);
 }
