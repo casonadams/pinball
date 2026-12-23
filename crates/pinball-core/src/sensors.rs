@@ -57,7 +57,8 @@ pub const SENSORS: &[Sensor] = &[
     gate((151.0, 356.0), 12.0, TableEvent::Lane(Lane::Bonus)),
     // Keep Space Warp in the open just left of the center ramp.
     gate((147.0, 260.0), 14.0, TableEvent::SpaceWarp),
-    // Keep the whole strip below the mission bank.
+    // A continuous row below the mission bank. Each half-width meets
+    // the next at the midpoint, so one pass trips the nearest switch.
     fuel_gate(53.0, FuelRollover::Full),
     fuel_gate(65.0, FuelRollover::FiveSixths),
     fuel_gate(77.0, FuelRollover::TwoThirds),
@@ -69,7 +70,7 @@ pub const SENSORS: &[Sensor] = &[
 ];
 
 const fn fuel_gate(x: f32, level: FuelRollover) -> Sensor {
-    gate((x, 254.0), 5.0, TableEvent::Refuel(level))
+    gate((x, 254.0), 6.0, TableEvent::Refuel(level))
 }
 
 const fn gate(center: (f32, f32), half_width: f32, event: TableEvent) -> Sensor {
@@ -90,7 +91,10 @@ impl Sensor {
             && to <= y
             && matches!(
                 self.event,
-                TableEvent::Spinner(_) | TableEvent::Lane(Lane::Launch(_)) | TableEvent::SpaceWarp
+                TableEvent::Spinner(_)
+                    | TableEvent::Refuel(_)
+                    | TableEvent::Lane(Lane::Launch(_))
+                    | TableEvent::SpaceWarp
             )
     }
 }

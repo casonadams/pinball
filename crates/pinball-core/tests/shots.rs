@@ -16,9 +16,10 @@ fn advance(table: &mut Table, ticks: usize) {
 
 fn from_catch(side: Side, roll: usize) -> Table {
     let mut table = Table::default();
-    table.launch(if side == Side::Left { 0.442 / 0.85 } else { 0. });
+    table.launch(if side == Side::Left { 0.200 / 0.85 } else { 0. });
     table.set_flipper(side, true);
-    advance(&mut table, 600);
+    // Let the five-second skill reflex expire before the test shot.
+    advance(&mut table, 840);
     let held = table.position();
     advance(&mut table, 12);
     assert_eq!(table.position(), held);
@@ -35,7 +36,7 @@ fn sideways_deflection_past_hyperspace_can_reach_the_boosters() {
         .iter()
         .find(|p| p.shot == Shot::Hyperspace)
         .unwrap();
-    let mut table = launch(0.445 / 0.85, (382, Side::Left));
+    let mut table = launch(0.200 / 0.85, (371, Side::Left));
     let mut passed = false;
     for _ in 0..42 {
         let hit = table.tick();
@@ -54,8 +55,8 @@ fn sideways_deflection_past_hyperspace_can_reach_the_boosters() {
 #[test]
 fn playable_shots_capture_once_and_release_to_their_exit() {
     for (shot, ms, delay, side, points) in [
-        (Shot::LaunchRamp, 423, 568, Side::Right, 5_000),
-        (Shot::Hyperspace, 445, 384, Side::Left, 10_000),
+        (Shot::LaunchRamp, 425, 324, Side::Right, 5_000),
+        (Shot::Hyperspace, 423, 480, Side::Left, 10_000),
         (Shot::BlackHole, 0, 268, Side::Right, 20_000),
         (Shot::YellowWormhole, 0, 269, Side::Right, 2_500),
         (Shot::RedWormhole, 0, 241, Side::Right, 2_500),
@@ -96,7 +97,7 @@ fn playable_shots_capture_once_and_release_to_their_exit() {
 
 #[test]
 fn an_unmatched_wormhole_shot_uses_the_lit_pockets_exit() {
-    let mut table = launch(1., (455, Side::Right));
+    let mut table = launch(0.460 / 0.85, (531, Side::Right));
     let mut awarded = None;
     for _ in 0..400 {
         let before = table.status();
@@ -132,7 +133,7 @@ fn an_unmatched_wormhole_shot_uses_the_lit_pockets_exit() {
 
 #[test]
 fn raised_ramp_crosses_a_bumper_without_contact_or_nudge() {
-    let mut table = launch(0.423 / 0.85, (568, Side::Right));
+    let mut table = from_catch(Side::Right, 56);
     enter(&mut table, Shot::LaunchRamp);
     let path = SHOT_PATHS
         .iter()
@@ -198,7 +199,7 @@ fn all_six_fuel_switches_are_reachable_and_score_at_the_drawn_strip() {
 
     for (level, ms, flip) in [
         (Full, 70, 270),
-        (FiveSixths, 5, 260),
+        (FiveSixths, 15, 261),
         (TwoThirds, 3, 259),
         (Half, 0, 263),
         (OneThird, 0, 260),
@@ -228,9 +229,9 @@ fn all_six_fuel_switches_are_reachable_and_score_at_the_drawn_strip() {
 
 #[test]
 fn ramp_reflex_lights_on_exit_and_pays_on_a_quick_return() {
-    let mut table = launch(0.423 / 0.85, (568, Side::Right));
+    let mut table = from_catch(Side::Right, 56);
     enter(&mut table, Shot::LaunchRamp);
-    for _ in 0..150 {
+    for _ in 0..200 {
         if table.active_shot().is_none() {
             break;
         }

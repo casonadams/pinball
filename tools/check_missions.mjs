@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
 import {
-    aboveFlippers, catchLights, click, cueLights, expectBats, flipperPixels, greenExit, key, leftTip, liveCanvas,
-    missionLights, orbitRing, point, shotMarks, tap, touch,
+    aboveFlippers, ballAtHinge, catchLights, click, cueLights, expectBats, flipperPixels, greenExit, key, leftTip, liveCanvas,
+    missionLights, orbitRing, point, shotMarks, tap, touch, upperPlay,
 } from './play.mjs';
 
 const openings = [
@@ -51,13 +51,13 @@ async function until(page, pattern) {
     assert.fail(`Did not see ${pattern} in ${text}`);
 }
 
-async function input(page, pending) {
+async function input(page, pending, hz = 120) {
     // A touch can arrive after the compositor's current frame. Keep the
     // virtual clock running until Chrome acknowledges this same input.
     await delay(25);
     const delivered = pending.then(() => true);
     for (let frame = 0; frame < 6; frame++) {
-        await advance(page, 120);
+        await advance(page, hz);
         if (await Promise.race([delivered, delay(10, false)])) return;
     }
     assert.fail('No input acknowledgement in six frames');
@@ -113,7 +113,7 @@ async function pocketReturn(page, hold) {
     await lowerArm(page, hold, 'right', 15);
     await input(page, hold('right', true));
     const cue = await until(page, /Pocket 3 exit · Hold left to catch/);
-    assert.match(cue, /21,?250/);
+    assert.match(cue, /24,?250/);
     assert.equal(await page.evaluate(greenExit), true);
     await input(page, hold('left', true));
     await input(page, hold('right', false));
@@ -215,6 +215,53 @@ async function skillReturn(page, hold) {
     const caught = await until(page, /LEFT CATCH|Purple tip, then hold right/);
     assert.equal(await page.evaluate(flipperPixels), 'ud', caught);
     console.log('Third skill switch +75,000 and a left catch');
+}
+
+async function upperCorner(page, hold) {
+    async function watch(path) {
+        for (let frame = 0; frame < 112; frame++) {
+            await advance(page, 60);
+            if (await page.evaluate(upperPlay[path])) return;
+        }
+        assert.fail(`Ball missed ${path} in ${await page.text()}`);
+    }
+    await input(page, hold('launch', true));
+    await until(page, /Charge 100%/);
+    for (const probe of Object.values(upperPlay)) assert.equal(await page.evaluate(probe), false);
+    await input(page, hold('launch', false));
+    await advance(page, 240);
+    await input(page, hold('right', true));
+    await watch('bend');
+    await watch('exit');
+    assert.match(await catchRight(page), /16,?750/);
+    assert.equal(await page.evaluate(ballAtHinge), '01');
+
+    // The regular plunge lit the top red plate. Shoot the lower and
+    // middle plates from opposite catches without using the ramp.
+    for (const [side, other, ticks, plate, score] of [
+        ['right', 'left', 39, 'lowRed', /22,?250/],
+        ['left', 'right', 65, 'middleRed', /37,?000/],
+        ['right', 'left', 38, 'lowTip', /41,?250/],
+        ['left', 'right', 64, 'highRed', /48,?500/],
+    ]) {
+        await lowerArm(page, hold, side, Math.floor(ticks / 2));
+        if (ticks % 2) await advance(page, 120);
+        // Give the browser the same frame to deliver the press as the
+        // release. A half frame less can turn a middle hit into a top hit.
+        await input(page, hold(side, true), 60);
+        await watch(plate);
+        await input(page, hold(other, true));
+        // Short screens show the next shot in place of the catch heading.
+        // Check the ball itself because both arms are up at this point.
+        const prompt = new RegExp(other.toUpperCase() + ' (CATCH|FLIPPER)|Release, then flip on blue');
+        const caught = await until(page, prompt);
+        assert.equal(await page.evaluate(ballAtHinge), other === 'left' ? '10' : '01');
+        assert.match(caught, score);
+        assert.match(caught, /Re-entry Training/);
+        assert.equal(await page.evaluate(flipperPixels), 'uu');
+        await input(page, hold(side, false));
+    }
+    console.log('Full plunge around the bend, four red corner shots and opposite catches passed');
 }
 
 async function shortRamps(page, hold) {
@@ -496,6 +543,11 @@ export async function checkMissions(mode) {
         ? { width: 320, height: 568, mobile }
         : { width: 390, height: 844, mobile };
     const page = await newPage(mobile ? phone : { height: 800 });
+    if (mode === '--missions-corner-touch') {
+        await page('Emulation.setDeviceMetricsOverride', {
+            width: 390, height: 759, mobile: true, deviceScaleFactor: 2,
+        });
+    }
     if (mode.startsWith('--missions-fuel')) {
         await page('Emulation.setEmulatedMedia', {
             features: [{ name: 'prefers-reduced-motion', value: mobile ? 'no-preference' : 'reduce' }],
@@ -525,6 +577,10 @@ export async function checkMissions(mode) {
 async function playMissions(page, hold, mode) {
     if (mode.startsWith('--missions-fuel')) {
         await refuel(page, hold, mode.endsWith('-touch'));
+        return;
+    }
+    if (mode.startsWith('--missions-corner')) {
+        await upperCorner(page, hold);
         return;
     }
     if (mode === '--missions-rollbacks') {

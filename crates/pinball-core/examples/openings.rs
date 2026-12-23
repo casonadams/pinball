@@ -1,6 +1,7 @@
 //! Reproducible balance diagnostic. Use the same varied-height controller
 //! across revisions. These outcomes describe the script, not human players.
 //! Run with cargo run --release -p pinball-core --example openings
+//! Add -- --plunges to sweep the shooter lane and all skill returns.
 //! Add -- --routes for first-ball shot frequency and time on tracks.
 //! Add -- --steady to look for loops when flipping at the same height.
 //! Add -- --full for the same hands starting with a full, unaimed plunge.
@@ -9,6 +10,8 @@
 mod aimed;
 #[path = "openings/balance.rs"]
 mod balance;
+#[path = "openings/plunges.rs"]
+mod plunges;
 #[path = "openings/routes.rs"]
 mod routes;
 
@@ -128,6 +131,7 @@ impl Results {
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
+        Some("--plunges") => return plunges::report(),
         Some("--routes") => return routes::varied(false),
         Some("--steady") => return routes::steady(),
         Some("--full") => return routes::varied(true),

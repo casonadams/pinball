@@ -1,5 +1,5 @@
 use nsh_core::prelude::*;
-use pinball_core::{CENTER_X, HEIGHT, LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y, WIDTH};
+use pinball_core::{CENTER_X, HEIGHT, WIDTH};
 
 use super::{
     cosmos,
@@ -42,7 +42,7 @@ pub fn draw(ink: &mut Ink) {
     bed(ink);
     side_rails(ink);
     apron(ink);
-    launcher(ink);
+    super::shooter::draw(ink);
     ink.restore();
     edging(ink);
 }
@@ -153,13 +153,10 @@ fn spacecraft(ink: &mut Ink) {
 fn side_rails(ink: &mut Ink) {
     let toe = screen((0., 515.));
     let bank = [screen((0., 32.)), toe];
-    let guard = [screen((WIDTH, 32.)), screen(LAUNCH_RAIL[0])];
-    for wall in [&bank[..], &guard[..]] {
-        ink.line(wall, (5., rgb(0x040d23)));
-        ink.line(wall, (3., rgb(0x536f96)));
-        ink.line(wall, (0.85, rgb(0xcee5ff)));
-    }
-    for center in [toe, guard[0], guard[1]] {
+    ink.line(&bank, (5., rgb(0x040d23)));
+    ink.line(&bank, (3., rgb(0x536f96)));
+    ink.line(&bank, (0.85, rgb(0xcee5ff)));
+    for center in bank {
         ink.disc((center, 3.9), rgb(0x06132a));
         ink.disc(
             (center, 2.9),
@@ -184,67 +181,6 @@ pub(super) fn power(ink: &mut Ink, charge: f32, color: u32) {
             let (x, y) = screen((x, 508. - i as f32 * 10.));
             ink.line(&[(x - 2.6, y + 1.), (x + 2.6, y - 1.)], (2.4, rgb(color)));
         }
-    }
-}
-
-fn launcher(ink: &mut Ink) {
-    let foot = screen((LAUNCH_X, HEIGHT));
-    let head = screen((LAUNCH_X, LANE_EXIT_Y));
-    ink.line(&[head, foot], (25., rgba(0x030915c9)));
-    ink.line(&[head, foot], (18., rgb(0x183357)));
-    ink.line(&[head, foot], (12., rgb(0x10203a)));
-    let wall = LAUNCH_RAIL[1].0;
-    let outer = LAUNCH_X + (LAUNCH_X - wall);
-    let gate = |y| screen((wall, y));
-    let top = screen(LAUNCH_RAIL[0]);
-    for rail in [
-        [top, screen(LAUNCH_RAIL[1])],
-        [gate(LANE_EXIT_Y), gate(SKILL_EXIT_Y - 10.)],
-        [gate(SKILL_EXIT_Y + 4.), screen(LAUNCH_RAIL[2])],
-        [screen((outer, LANE_EXIT_Y - 13.)), screen((outer, HEIGHT))],
-    ] {
-        ink.line(&rail, (3.6, rgb(0x040d23)));
-        ink.line(&rail, (2.6, rgb(0x6880a2)));
-        ink.line(&rail, (0.8, rgb(0xcbe6fe)));
-    }
-    for y in [LANE_EXIT_Y - 1., SKILL_EXIT_Y + 4.] {
-        let (x, y) = gate(y);
-        let angle = if y < SKILL_EXIT_Y - 20. { -0.64 } else { -1.6 };
-        let hinge = (x, y);
-        ink.local(hinge, angle);
-        let bar = [(0., 0.), (13., 0.)];
-        ink.line(&bar, (3.8, rgb(0x122342)));
-        ink.line(&bar, (2., rgb(0xffb753)));
-        ink.line(&[(4., -0.65), (12., -0.65)], (0.6, rgb(0xffefc5)));
-        ink.disc(
-            ((0., 0.), 2.6),
-            sphere((0., 0.), 2.6, &[0xffffff, 0xc09252, 0x4e3958]),
-        );
-        ink.restore();
-    }
-    let (x, y) = screen((LAUNCH_X, SKILL_EXIT_Y - 3.));
-    ink.line(
-        &[(x + 2., y - 4.), (x - 3., y), (x + 2., y + 4.)],
-        (2., rgb(0xffba67)),
-    );
-    for y in [455., 470., 485.] {
-        let (x, y) = screen((LAUNCH_X, y));
-        ink.line(
-            &[(x - 4., y + 4.), (x, y), (x + 4., y + 4.)],
-            (2.5, rgb(0x4bdcdf)),
-        );
-    }
-    ink.local(screen((LAUNCH_X, 415.)), 1.54);
-    ink.word(("L A U N C H", (0., 2.5)), (7, 0xa1daec));
-    ink.restore();
-    for i in 0..4 {
-        let y = 576. + 4. * i as f32;
-        let (x, _) = screen((LAUNCH_X, y));
-        ink.line(
-            &[(x - 6., y + 1.5), (x + 6., y - 1.5)],
-            (2.4, rgb(0x708eac)),
-        );
-        ink.line(&[(x - 6., y), (x + 6., y - 2.)], (0.8, rgb(0xceecff)));
     }
 }
 

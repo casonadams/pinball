@@ -125,12 +125,14 @@ pub const FIXTURES: &[Fixture] = &[
     target(
         TargetBank::RightHazard,
         Spot::Middle,
-        [(348.0, 90.0), (353.0, 99.0)],
+        [(352.0, 88.0), (357.0, 97.0)],
     ),
+    // The lower end reaches the apex of an earlier right backhand.
+    // Keep the high end clear of the traveling ramp bank shot.
     target(
         TargetBank::RightHazard,
         Spot::Bottom,
-        [(350.0, 112.0), (355.0, 121.0)],
+        [(351.0, 111.0), (346.0, 129.25)],
     ),
     target(
         TargetBank::Mission,
@@ -158,21 +160,26 @@ pub const FIXTURES: &[Fixture] = &[
         Spot::Bottom,
         [(254.0, 25.0), (266.0, 25.0)],
     ),
+    // Leave a shooting lane between the cyan bumper and the pink bank.
+    // A progressively later cross-table flip can pick off each red plate.
     target(
         TargetBank::Booster,
         Spot::Top,
-        [(300.0, 173.0), (308.0, 161.0)],
+        [(342.0, 172.0), (336.0, 162.0)],
     ),
     target(
         TargetBank::Booster,
         Spot::Middle,
-        [(308.0, 197.0), (316.0, 185.0)],
+        [(342.0, 196.0), (336.0, 186.0)],
     ),
     target(
         TargetBank::Booster,
         Spot::Bottom,
-        [(316.0, 221.0), (324.0, 209.0)],
+        [(342.0, 220.0), (336.0, 210.0)],
     ),
+    // Keep the seams narrower than a ball can settle into. On the
+    // uphill side of each bank a slow ball can now roll over the joint
+    // without balancing on two rounded ends.
     target(
         TargetBank::Medal,
         Spot::Top,
@@ -181,28 +188,16 @@ pub const FIXTURES: &[Fixture] = &[
     target(
         TargetBank::Medal,
         Spot::Middle,
-        [(180.0, 176.0), (190.0, 172.0)],
+        [(175.0, 178.0), (190.0, 172.0)],
     ),
     target(
         TargetBank::Medal,
         Spot::Bottom,
-        [(201.0, 167.0), (211.0, 163.0)],
+        [(196.0, 169.0), (211.0, 163.0)],
     ),
-    target(
-        TargetBank::Multiplier,
-        Spot::Top,
-        [(101.0, 89.0), (109.0, 86.0)],
-    ),
-    target(
-        TargetBank::Multiplier,
-        Spot::Middle,
-        [(117.0, 83.0), (125.0, 80.0)],
-    ),
-    target(
-        TargetBank::Multiplier,
-        Spot::Bottom,
-        [(133.0, 77.0), (141.0, 74.0)],
-    ),
+    multiplier(Spot::Top, (101.0, 89.0), 9.75),
+    multiplier(Spot::Middle, (117.0, 83.0), 9.75),
+    multiplier(Spot::Bottom, (133.0, 77.0), 8.0),
     target(
         TargetBank::Destination,
         Spot::Top,
@@ -242,6 +237,12 @@ pub const FIXTURES: &[Fixture] = &[
 
 const fn target(bank: TargetBank, spot: Spot, ends: [(f32, f32); 2]) -> Fixture {
     segment(FixtureKind::Target(Target { bank, spot }), ends, 4.0)
+}
+
+const fn multiplier(spot: Spot, (x, y): (f32, f32), span: f32) -> Fixture {
+    // All three faces lie on the same incline, rising three units in eight.
+    let end = (x + span, y - span * 3. / 8.);
+    target(TargetBank::Multiplier, spot, [(x, y), end])
 }
 
 const fn bumper(center: (f32, f32)) -> Fixture {

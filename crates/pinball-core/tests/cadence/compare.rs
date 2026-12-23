@@ -36,12 +36,12 @@ fn main() {
     let mut trace = String::new();
     for (charge, flip) in [
         (0.0, Some((265, Right))),
-        (0.445 / 0.85, Some((384, Left))),
+        (0.423 / 0.85, Some((480, Left))),
         (0.0, Some((253, Right))),
         (0.831 / 0.85, None),
-        (0.729 / 0.85, Some((0, Right))),
+        (0.507 / 0.85, Some((0, Right))),
         (0.071, Some((0, Right))),
-        (0.475 / 0.85, Some((477, Left))),
+        (0.760 / 0.85, Some((383, Left))),
         (1.0, None),
     ] {
         let baseline = play(CADENCES[0], charge, flip);

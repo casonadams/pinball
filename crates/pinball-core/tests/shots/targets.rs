@@ -164,15 +164,86 @@ fn both_flippers_have_unobstructed_lines_to_the_launch_switches_and_space_warp()
 }
 
 #[test]
+fn the_fuel_strip_registers_each_pass_including_between_the_lamps() {
+    use FuelRollover::{Half, OneSixth, OneThird};
+    // The outer timings at 42 and 67 pass within a unit of an edge.
+    for (level, left, right) in [
+        (Half, 35..=36, 67..=69),
+        (OneThird, 37..=39, 66..=66),
+        (OneSixth, 40..=42, 64..=65),
+    ] {
+        for (side, window) in [(Left, left), (Right, right)] {
+            for roll in window {
+                assert_eq!(first_shot(side, roll), Hit::Refuel(level));
+            }
+        }
+    }
+    // A shot toward pocket 3 crosses the same switch on the return.
+    // Let the clock run low enough to see the first top-up.
+    let mut t = Table::default();
+    t.launch(0.2 / 0.85);
+    t.set_flipper(Left, true);
+    advance(&mut t, 28 * TICKS_PER_SECOND as usize);
+    t.set_flipper(Left, false);
+    advance(&mut t, 35);
+    t.set_flipper(Left, true);
+    let mut crossings = Vec::new();
+    for _ in 0..2 * TICKS_PER_SECOND {
+        let (y, score) = (t.position().1, t.status().score);
+        if let Some(Hit::Refuel(level)) = t.tick() {
+            assert_eq!(t.status().score - score, 500);
+            assert_eq!(t.status().fuel_seconds, 17);
+            crossings.push((level, t.position().1 < y));
+        }
+    }
+    assert_eq!(crossings, [(Half, true), (Half, false)]);
+}
+
+#[test]
 fn the_black_hole_has_a_line_from_each_arm_and_a_catchable_exit() {
     for (arm, roll) in [(Left, 41), (Left, 42), (Right, 62)] {
         let mut t = from_catch(arm, roll);
         let first = (0..120)
             .filter_map(|_| t.tick())
-            .find(|e| !matches!(e, Hit::Spinner(_) | Hit::SpaceWarp));
+            .find(|e| !matches!(e, Hit::Spinner(_) | Hit::SpaceWarp | Hit::Refuel(_)));
         assert_eq!(first, Some(Hit::Shot(Shot::BlackHole)));
         t.set_flipper(Left, true);
         advance(&mut t, 480);
         assert!((t.position().0 - t.flippers()[0].pivot.0).abs() < 6.);
+    }
+}
+
+#[test]
+fn the_far_corner_and_boosters_are_direct_shots_with_catchable_returns() {
+    use TargetBank::{Booster, RightHazard};
+    for (arm, roll, bank, spot, catch) in [
+        (Left, 64, RightHazard, Top, Right),
+        (Left, 65, RightHazard, Middle, Right),
+        (Left, 66, RightHazard, Bottom, Left),
+        (Right, 38, RightHazard, Bottom, Left),
+        (Right, 39, RightHazard, Bottom, Left),
+        (Left, 67, Booster, Top, Right),
+        (Left, 68, Booster, Middle, Right),
+        (Left, 69, Booster, Bottom, Left),
+        (Right, 35, Booster, Bottom, Right),
+        (Right, 36, Booster, Middle, Right),
+        (Right, 37, Booster, Top, Right),
+    ] {
+        let hit = Hit::Target(Target { bank, spot });
+        assert_eq!(first_shot(arm, roll), hit, "{arm:?} at {roll}");
+        let mut t = from_catch(arm, roll);
+        t.set_flipper(catch, true);
+        for _ in 0..6 * TICKS_PER_SECOND {
+            assert!(
+                !matches!(t.tick(), Some(Hit::Lane(Lane::Out(_)))),
+                "{arm:?} at {roll} needed a kickback"
+            );
+            assert!(!t.recovering());
+        }
+        let pivot = t.flippers()[catch as usize].pivot;
+        assert!(
+            (t.position().0 - pivot.0).abs() < 6.,
+            "{arm:?} at {roll} missed {catch:?}"
+        );
     }
 }

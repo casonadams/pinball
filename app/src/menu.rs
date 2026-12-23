@@ -123,7 +123,7 @@ fn heading(name: &'static str) -> Text {
         .role(AccessibilityRole::Header)
 }
 
-const SHOT_TIPS: [(&str, &str, u32); 10] = [
+const SHOT_TIPS: [(&str, &str, u32); 11] = [
     (
         "Read the table",
         "Look below the flippers for the next shot and your progress. Catch the ball to see a dotted gold path. Release, then flip as the ball reaches the gold ring on the flipper. Earlier or later flips change the shot.",
@@ -133,6 +133,11 @@ const SHOT_TIPS: [(&str, &str, u32); 10] = [
         "Make the shot",
         "From a catch, release and flip on blue just under half a second later for the ramp. For the upper bumpers, flip before blue on the right or just past it on the left. Wait for the green tip for Orbit or purple for Hyperspace.",
         CYAN,
+    ),
+    (
+        "Upper right",
+        "From a left catch, flip between blue and purple. Aim between the cyan bumper and the pink plates to reach red. Flip a little later to hit pink. From the right, flip just past red for pink, then a little later for the low red plate.",
+        PEACH,
     ),
     (
         "Missions",
@@ -184,7 +189,7 @@ const TABLE_TIPS: [(&str, &str, u32); 8] = [
     ),
     (
         "Fuel",
-        "From either catch, release and flip on blue. Hit the green spinner at the top of the ramp for a full 33 seconds. Any exit works. At 11 seconds, green arrows light the ramp. The small green switches on the left still give top-ups.",
+        "From either catch, flip on blue. Clear the green spinner at the ramp crest for 33 seconds. Any exit works. At 11 seconds, green arrows light the ramp. The small green switches on the left top up in both directions.",
         0x77f6b3,
     ),
     (
@@ -272,7 +277,7 @@ fn instructions(records: Records) -> View {
     let mut list = view().gap_3();
     let [left, right, launch, nudge_left, nudge_right, up] = records.keys().map(key_name);
     let launch_tip = format!(
-        "Hold {launch}, the launch pad or the ball in the shooter lane. Release to launch. A tap or switches 1–2 return right. Switches 3–6 return left. Try the third skill switch for 75,000 once per ball."
+        "Hold {launch}, the launch pad or the ball in the shooter lane. Release to launch. A strong pull carries the ball around the top bend. Short pulls roll back. Switches 1–2 return right and 3–6 return left. Try switch 3 for 75,000 once per ball."
     );
     let flip_tip = format!(
         "Use {left} and {right} or the flipper pads. Only the upstroke drives a shot. Hold to catch a return. Release to let it roll, then flip as the ball crosses a colored mark."

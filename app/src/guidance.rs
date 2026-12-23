@@ -50,7 +50,7 @@ pub const LEFT_HOLE: Aim = aim(42, "Past yellow", "Flip past yellow for the blac
 pub const RIGHT_HOLE: Aim = aim(62, "Past blue", "Flip past blue for the black hole.");
 pub const LEFT_WARP: Aim = aim(47, "Before blue", "Flip before blue for Space Warp.");
 pub const RIGHT_WARP: Aim = aim(61, "Past blue", "Flip past blue for Space Warp.");
-pub const RIGHT_FLAG: Aim = aim(39, "Past red", "Flip past red through the orange flag.");
+pub const RIGHT_FLAG: Aim = aim(37, "Past red", "Flip past red through the orange flag.");
 
 // A third of a tank leaves time to catch, aim and retry a missed shot.
 pub fn needs_fuel(s: Status) -> bool {
@@ -264,7 +264,7 @@ fn pink_targets(s: Status) -> Aim {
         })
     };
     if !open(Spot::Middle) {
-        aim(37, "Past red", "Flip past red for the middle pink target.")
+        aim(36, "Past red", "Flip past red for the middle pink target.")
     } else if !open(Spot::Bottom) {
         aim(
             35,
@@ -273,7 +273,7 @@ fn pink_targets(s: Status) -> Aim {
         )
     } else {
         aim(
-            39,
+            37,
             "Past red",
             "Flip between red and blue for the top pink target.",
         )
@@ -281,7 +281,7 @@ fn pink_targets(s: Status) -> Aim {
 }
 
 const REBOUND: Aim = aim(
-    18,
+    14,
     "At hinge",
     "Flip close to the hinge for a slingshot rebound.",
 );

@@ -49,7 +49,7 @@ impl Selection {
 
     fn setup(self) -> Table {
         let mut table = Table::default();
-        table.launch(if self.side == Right { 0. } else { 0.442 / 0.85 });
+        table.launch(if self.side == Right { 0. } else { 0.200 / 0.85 });
         table.set_flipper(self.side, true);
         for _ in 0..5 * TICKS_PER_SECOND {
             table.tick();

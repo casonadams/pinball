@@ -2,8 +2,8 @@
 //! playfield, including the trail, score burst and illuminated apron.
 use crate::guidance::{self, Aim};
 use pinball_core::{
-    GateTarget, HyperspaceAward, Lane, MissionStatus, Nudge, Rank, Shot, Side, Status,
-    TICKS_PER_SECOND, Table, TableEvent,
+    GateTarget, HyperspaceAward, LAUNCH_RAIL, Lane, MissionStatus, Nudge, Rank, SKILL_EXIT_Y, Shot,
+    Side, Status, TICKS_PER_SECOND, Table, TableEvent,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +110,7 @@ pub(super) struct Motion {
     pub aiming: Option<(Side, Aim)>,
     pub cue_ticks: u32,
     pub spinner_ticks: u32,
+    pub shooter_gates: [f32; 2],
     pub tail: [(f32, f32); 6],
     pub heights: [f32; 6],
     pub contact_height: f32,
@@ -162,6 +163,7 @@ impl Motion {
             self.aiming = Some((side, guidance::from_catch(side, current)));
         }
         self.follow_return(*state);
+        self.follow_launcher(state);
         self.nudge = self
             .nudge
             .and_then(|(dir, left)| left.checked_sub(1).map(|n| (dir, n)));
@@ -199,6 +201,25 @@ impl Motion {
         {
             self.notice_ticks = Self::DURATION;
             self.notice = Some(new);
+        }
+    }
+
+    // Swing each flap ahead of the ball. Let it close only once the
+    // ball has cleared the sweep, even on a very slow exit.
+    fn follow_launcher(&mut self, state: &Table) {
+        let (x, y) = state.position();
+        let [top, wall, _] = LAUNCH_RAIL;
+        let approach = [top.0 + 18. - x, y - (SKILL_EXIT_Y - 24.)];
+        let clear = [
+            x < top.0 - 36. || y > top.1 + 38.,
+            x < wall.0 - 42. || y > SKILL_EXIT_Y + 26.,
+        ];
+        for (i, gate) in self.shooter_gates.iter_mut().enumerate() {
+            if state.skill_level().is_some() && approach[i] > 0. {
+                *gate = (approach[i] / 12.).min(1.);
+            } else if clear[i] || *gate < 1. {
+                *gate = (*gate - 1. / 12.).max(0.);
+            }
         }
     }
 

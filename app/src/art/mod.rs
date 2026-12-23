@@ -10,6 +10,7 @@ mod inserts;
 mod live;
 mod mission;
 mod rails;
+mod shooter;
 mod spinner;
 mod symbols;
 pub(super) use aim::shot_map;
@@ -112,12 +113,12 @@ pub(super) fn table_size(area: Pos) -> Pos {
     (FRAME.0 * scale, FRAME.1 * scale)
 }
 
-// The ball and the full length of the shooter lane are also a launch
+// The ball and the straight part of the shooter lane are also a launch
 // control until the ball is in play. Keep the target usable on small phones.
 pub(super) fn on_launcher((w, h): Pos, at: Point<Points>) -> bool {
     let scale = table_scale((w, h));
     let right = w / 2. + FRAME.0 * scale / 2.;
-    let top = h / 2. + (pinball_core::LANE_EXIT_Y - FOCUS.1) * scale;
+    let top = h / 2. + (pinball_core::LAUNCH_BEND.1 - FOCUS.1) * scale;
     let bottom = h / 2. + FRAME.1 * scale / 2.;
     let left = w / 2. + (ink::screen(pinball_core::LAUNCH_RAIL[1]).0 - FOCUS.0) * scale;
     scale > 0.

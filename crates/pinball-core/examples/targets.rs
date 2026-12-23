@@ -42,7 +42,7 @@ fn wait(table: &mut Table, ticks: u32) {
 fn caught(side: Side, well: bool) -> Table {
     let mut t = Table::default();
     let start = if well { Left } else { side };
-    t.launch(if start == Left { 0.442 / 0.85 } else { 0. });
+    t.launch(if start == Left { 0.200 / 0.85 } else { 0. });
     t.set_flipper(start, true);
     wait(&mut t, 5 * TICKS_PER_SECOND);
     if well {

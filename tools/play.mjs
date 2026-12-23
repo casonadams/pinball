@@ -78,6 +78,8 @@ const painted = (check, layer = liveCanvas) => `(() => {
 })()`;
 
 export const plunger = painted('ink(394, 566)');
+// Just above each raised arm, where the center of a settled ball rests.
+export const ballAtHinge = painted("[125, 259].map(x => Number(ink(x - 3, 501, 6, 6))).join('')");
 export const aboveFlippers = painted('ink(125, 359, 157, 87)');
 // The moving ring at the top of the green exit, above the static rim.
 export const greenExit = painted('ink(59, 190, 10, 6)');
@@ -148,6 +150,16 @@ export const nudgePixels = painted(`[
     ink(-19, 292, 20, 16), ink(197, 0, 16, 19), ink(410, 292, 20, 16)
 ].map(Number).join('')`);
 
+// Keep probes off the hinges, lit switch bars and score labels.
+export const upperPlay = {
+    bend: painted('ink(363, 70, 18, 25)'),
+    exit: painted('ink(277, 30, 32, 16)'),
+    lowRed: painted('ink(325, 100, 14, 13)'),
+    lowTip: painted('ink(318, 123, 15, 16)'),
+    highRed: painted('ink(322, 74, 14, 11)'),
+    middleRed: painted('ink(324, 89, 14, 13)'),
+};
+
 // The ball is above the lowered rubber at each mark. Check the visible
 // ball across a frame of travel, including on a 1x narrow display.
 export const shotMarks = {
@@ -216,7 +228,7 @@ export async function offlineGame(page, mobile) {
     const text = await page.text();
     assert.match(text, /Game over/);
     const score = text.match(/Final score\s+([1-9][\d,]*)/)?.[1];
-    assert.equal(score, '112,500', text);
+    assert.equal(score, '130,500', text);
     await (mobile ? tap : click)(page, 'New game');
     await page.shows(fresh);
     await page('Network.setBlockedURLs', { urls: [] });

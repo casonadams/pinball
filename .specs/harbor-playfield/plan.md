@@ -212,6 +212,26 @@ New tables, multiplayer, imported game resources, a new renderer, remote service
 
 **Acceptance** — REQ-001, REQ-004 and AC-002. Compare reachable windows, fuel starvation, shot mix and hand balance with the same control inputs. Verify all 17 missions, including difficult lane and bank objectives, and exercise the shot map in the package.
 
+### Launch and upper-right review
+
+#### Task 3.13 · Follow the shooter rail [5]
+
+**Goal** — Keep the wide lower field. Carry a full plunge around the visible upper arch. Return short pulls through the lower flap. Give each pop bumper time to reset.
+
+**Acceptance** — REQ-001 and AC-002. Check velocity changes at the entrance and exit, independent bumper contacts, all three full-charge selections, all six skill catches and clearance through the bend. Sweep the full pull range and compare native and Wasm replays.
+
+#### Task 3.14 · Open the upper right [5]
+
+**Goal** — Provide a clear line from each flipper to the red bank, retain the pink shots and make the fuel strip register a crossing in either direction.
+
+**Acceptance** — REQ-001, REQ-002 and REQ-004. Exclude the plunge and forced returns from upper-right shot counts. Compare the same start conditions with `139af38`. Verify bank shots, catches, fuel, mission routes and the shot map in the packaged game. Record timing limits in the [target guide](../../docs/target-audit.md).
+
+#### Task 3.15 · Clear slow returns [2]
+
+**Goal** — Keep the medal and multiplier faces on their inclines and close the gaps where a slow ball can balance between two plates.
+
+**Acceptance** — REQ-001 and AC-002. Replay the four affected pulls and the multiplier rally. Check that each ball rolls free and can be caught. Count automatic lifts in the first-ball comparison and confirm that all 59 contacts remain reachable.
+
 ## 4. Playtest and package
 
 **Goal** — Verify the release players can open.

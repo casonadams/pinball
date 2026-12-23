@@ -86,7 +86,7 @@ pub(super) const RIGHT: &[Example] = &[
         "Flip at the red mark near the hinge for a short backhand.",
     ),
     shot(
-        37,
+        36,
         "Boosters",
         "Flip past red to hit the middle pink plate.",
     ),
@@ -96,6 +96,11 @@ pub(super) const RIGHT: &[Example] = &[
         "Flip past red. The rebound can spin the flag again.",
     )
     .until(End::Flag),
+    shot(
+        39,
+        "Red corner",
+        "Shoot past pink. Hold both for a left catch.",
+    ),
     shot(
         42,
         "Right launch lane",
@@ -123,7 +128,7 @@ pub(super) const RIGHT: &[Example] = &[
     RAMP,
     shot(
         58,
-        "Right hazards",
+        "Red bank",
         "Press left on the ramp. Hold both for the right red bank.",
     )
     .until(End::Both(Bank::RightHazard)),
@@ -202,8 +207,13 @@ pub(super) const LEFT: &[Example] = &[
     .until(End::Switch(Hit::AttackBumper)),
     shot(
         65,
+        "Red corner",
+        "Shoot between cyan and pink. Hold both to catch right.",
+    ),
+    shot(
+        68,
         "Boosters",
-        "Reach the pink targets with a late cross-table shot.",
+        "Flip a little later for the middle pink plate.",
     ),
     shot(
         TIP,

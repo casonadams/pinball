@@ -27,7 +27,7 @@ fn each_drain_awards_one_crash_bonus_and_the_last_ends_the_run() {
 fn quick_deployment_drain_refeeds_without_awarding_a_crash_bonus() {
     for (charge, ball, bonus) in [
         (0.5, BallStatus::Ready(3), 0),
-        (0.443 / 0.85, BallStatus::Ready(2), 10_000),
+        (0.431 / 0.85, BallStatus::Ready(2), 10_000),
     ] {
         let mut table = Table::default();
         table.launch(charge);
@@ -45,22 +45,28 @@ fn quick_deployment_drain_refeeds_without_awarding_a_crash_bonus() {
 }
 
 #[test]
-fn grounded_bumper_contact_awards_points_once() {
+fn adjacent_pops_fire_independently_but_a_fast_return_needs_a_reset() {
     let mut table = Table::default();
-    table.launch(1.0);
-    let initial_hit = (0..130).find(|_| {
-        table.tick();
-        table.status().score > 0
-    });
-    assert!(initial_hit.is_some());
-    assert_eq!(table.status().score, 500);
-    // Three ticks later a second attack bumper fires.
-    for _ in 0..2 {
-        table.tick();
-        assert_eq!(table.status().score, 500);
+    table.launch(0.506 / 0.85);
+    let mut fired = vec![];
+    for tick in 1..=198 {
+        let before = table.status().score;
+        if table.tick() == Some(TableEvent::AttackBumper) {
+            assert_eq!(table.status().score, before + 500);
+            let (x, y) = table.position();
+            let lower = (x - 234.).hypot(y - 111.) < 23.;
+            fired.push((tick, lower));
+        } else {
+            assert_eq!(table.status().score, before);
+        }
+        // The ball touches the upper bumper again after just seven ticks.
+        if tick == 193 {
+            let (x, y) = table.position();
+            assert!((x - 214.).hypot(y - 62.) < 21.);
+            assert_eq!(table.status().score, 1_500);
+        }
     }
-    table.tick();
-    assert_eq!(table.status().score, 1_000);
+    assert_eq!(fired, [(182, true), (186, false), (190, true), (198, true)]);
 }
 
 #[test]
@@ -246,7 +252,7 @@ fn repeating_a_full_launch_can_save_each_ball_only_once() {
         assert_eq!(status.redeployed, saved);
         assert_eq!(status.crash_bonus, if saved { 0 } else { 10_000 });
     }
-    assert_eq!(table.status().score, 112_500);
+    assert_eq!(table.status().score, 130_500);
 }
 
 #[test]
@@ -277,7 +283,7 @@ fn all_six_switches_are_reachable_with_the_plunger() {
     ] {
         let mut table = Table::default();
         table.launch(ms as f32 / 1_000.0 / 0.85);
-        let award = (0..300).find_map(|_| {
+        let award = (0..420).find_map(|_| {
             table.tick();
             table.status().skill_shot
         });
@@ -314,7 +320,7 @@ fn the_charge_preview_matches_the_award_on_both_sides_of_each_gate() {
         let strength = ms as f32 / 1000. / 0.85;
         let mut table = Table::default();
         table.launch(strength);
-        for _ in 0..240 {
+        for _ in 0..420 {
             table.tick();
             if table.status().ball_save {
                 break;

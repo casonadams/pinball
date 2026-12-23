@@ -137,7 +137,7 @@ fn the_raised_return_passes_outside_the_shooter_then_feeds_the_right_arm() {
     let mut table = ride(56);
     assert!((0..100).any(|_| {
         table.tick();
-        table.position().0 > pinball_core::LAUNCH_RAIL[0].0 + pinball_core::RADIUS
+        table.position().0 > pinball_core::WIDTH + pinball_core::RADIUS
     }));
     assert_eq!(table.active_shot(), Some(Shot::LaunchRamp));
     advance(&mut table, 300);

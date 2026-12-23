@@ -196,7 +196,7 @@ fn an_expired_mission_points_to_the_ramp_and_stays_over_after_either_refill() {
 #[test]
 fn ball_selects_a_mission_at_the_target_bank_then_accepts_it_on_the_ramp() {
     let mut table = pinball_core::Table::default();
-    table.launch(0.729 / 0.85);
+    table.launch(0.507 / 0.85);
     table.set_flipper(pinball_core::Side::Right, true);
     let mut selected = false;
     for tick in 0..560 {

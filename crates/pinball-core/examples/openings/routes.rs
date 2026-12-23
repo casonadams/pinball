@@ -1,13 +1,14 @@
 //! Run the same flipper controller through the first drain or 60 seconds,
 //! even if a mission finishes. Normalize contacts by actual time in play.
 use super::{Player, balance};
-use pinball_core::{HEIGHT, Shot, TICKS_PER_SECOND, Table, TableEvent};
+use pinball_core::{FIELD_WIDTH, HEIGHT, Shot, TICKS_PER_SECOND, Table, TableEvent, TargetBank};
 
 #[derive(Default)]
 struct Totals {
     balance: balance::Balance,
     ticks: u32,
     riding: u32,
+    lifts: u32,
     ramp: u32,
     orbit: u32,
     hyper: u32,
@@ -22,6 +23,9 @@ struct Totals {
     low_ramps: u32,
     low_fills: u32,
     ran_dry: u32,
+    corner_balls: u32,
+    corner_shots: u32,
+    right_hazards: u32,
     distances: Vec<f32>,
 }
 
@@ -75,9 +79,9 @@ struct Ascent {
 }
 
 impl Ascent {
-    fn cross(&mut self, tick: u32, height: f32) {
+    fn cross(&mut self, tick: u32, (before, height): (f32, f32)) {
         // Only count a shot if it got clear of the bats within 26 ticks.
-        if self.pressed.is_some_and(|at| tick - at < 26) {
+        if before <= 44. && height > 44. && self.pressed.is_some_and(|at| tick - at < 26) {
             self.distance = Some(height);
             self.pressed = None;
         }
@@ -94,6 +98,40 @@ impl Ascent {
     }
 }
 
+// Count visits once per flip, but keep every red plate hit in a bank shot.
+// A forced ride ends the attempt so its exit cannot earn a visit.
+#[derive(Default)]
+struct UpperRight {
+    tracking: bool,
+    counted: bool,
+    shots: u32,
+    plates: u32,
+}
+
+impl UpperRight {
+    fn press(&mut self) {
+        self.tracking = true;
+        self.counted = false;
+    }
+
+    fn observe(&mut self, table: &Table, event: Option<TableEvent>) {
+        if table.active_shot().is_some() || table.recovering() {
+            self.tracking = false;
+        }
+        if !self.tracking {
+            return;
+        }
+        let (x, y) = table.position();
+        if !self.counted && x > FIELD_WIDTH * 0.75 && y < HEIGHT * 0.25 {
+            self.shots += 1;
+            self.counted = true;
+        }
+        if matches!(event, Some(TableEvent::Target(t)) if t.bank == TargetBank::RightHazard) {
+            self.plates += 1;
+        }
+    }
+}
+
 impl Totals {
     fn play(&mut self, ms: u32, mut player: Player) {
         let mut ball = balance::Ball::default();
@@ -102,6 +140,7 @@ impl Totals {
         table.launch(ms as f32 / 1000. / 0.85);
         let mut previous = None;
         let mut ascent = Ascent::default();
+        let mut corner = UpperRight::default();
         let mut fuel = table.status().fuel_seconds;
         let mut empty = false;
         for tick in 0..60 * TICKS_PER_SECOND {
@@ -109,6 +148,7 @@ impl Totals {
             let free = table.active_shot().is_none() && !table.recovering();
             if tick % 2 == 0 && player.react(&mut table, tick) && free {
                 ascent.pressed = Some(tick);
+                corner.press();
                 self.balance.press(&mut ball, table.position().0);
             }
             let event = table.tick();
@@ -121,11 +161,11 @@ impl Totals {
             fuel = remaining;
             empty |= fuel == 0;
             let height = player.pivot - table.position().1;
-            if free && before <= 44. && height > 44. {
-                ascent.cross(tick, height);
-            }
             let current = table.active_shot();
+            corner.observe(&table, event);
             if free {
+                ascent.cross(tick, (before, height));
+                self.lifts += u32::from(table.recovering());
                 self.balance.observe(&mut ball, (before, &table));
             }
             self.track(current, free);
@@ -135,6 +175,9 @@ impl Totals {
             }
         }
         self.ran_dry += u32::from(empty);
+        self.corner_balls += u32::from(corner.shots != 0);
+        self.corner_shots += corner.shots;
+        self.right_hazards += corner.plates;
     }
 
     fn observe_fuel(&mut self, event: Option<TableEvent>, (before, after): (u32, u32)) {
@@ -230,6 +273,11 @@ fn print_results(mut total: Totals) {
     let minutes = f64::from(total.ticks) / f64::from(60 * TICKS_PER_SECOND);
     let percent = 100. * f64::from(total.riding) / f64::from(total.ticks);
     println!("{games} first balls, {minutes:.2} minutes, {percent:.2}% on rails or in pockets");
+    println!("Automatic lifts: {}", total.lifts);
+    println!(
+        "Upper right after a flip: {} shots on {} balls, {} red target hits",
+        total.corner_shots, total.corner_balls, total.right_hazards
+    );
     println!(
         "Fuel: {} of {} switch crossings raised the timer, {} balls ran dry at least once",
         total.fuel_increases, total.fuel_switches, total.ran_dry

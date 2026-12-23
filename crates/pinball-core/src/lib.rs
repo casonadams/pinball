@@ -17,7 +17,9 @@ pub use combo::Combo;
 pub use fixtures::{FIXTURES, Fixture, FixtureKind, SLING_BACKS, Spot, Target, TargetBank};
 use flippers::{Bats, FLIPPER_PIVOTS, Sweep};
 pub use flippers::{FLIPPER_Y, Flipper};
-pub use launcher::{LANE_EXIT_Y, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y, SKILL_SWITCHES};
+pub use launcher::{
+    LANE_EXIT_Y, LAUNCH_BEND, LAUNCH_RAIL, LAUNCH_X, SKILL_EXIT_Y, SKILL_SWITCHES, launch_lip,
+};
 pub use mission_catalog::{Goal as MissionGoal, Mission, Rank};
 pub use missions::MissionStatus;
 pub use rules::{BallReturn, BallStatus, FuelRollover, Lane, Run, SkillLevel, Status, TableEvent};
@@ -38,12 +40,13 @@ const BASE_Y: f32 = HEIGHT - 24.0;
 const TOP: f32 = 20.0;
 pub const TICKS_PER_SECOND: u32 = 120;
 pub const FLIPPER_RADIUS: f32 = 7.0;
-pub const REENTRY_LANES: [(f32, f32); 3] = [(181.0, 54.0), (241.0, 54.0), (292.0, 54.0)];
+pub const REENTRY_LANES: [(f32, f32); 3] = [(181.0, 54.0), (241.0, 54.0), (305.0, 65.0)];
 pub const REENTRY_HALF_WIDTH: f32 = 12.0;
 const _: () = assert!(FIXTURES.len() <= u64::BITS as usize);
 const GRAVITY: f32 = 720.0;
 const SUBSTEPS: u32 = 4;
 const STEP: f32 = 1.0 / (TICKS_PER_SECOND * SUBSTEPS) as f32;
+const BUMPER_RESET_TICKS: u8 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -82,6 +85,7 @@ struct Ball {
     dy: f32,
     route: Route,
     contacts: u64,
+    coil_reset: [u8; FIXTURES.len()],
     rest: Search,
     region: Search,
 }
@@ -89,7 +93,7 @@ struct Ball {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Route {
     Launcher(Option<SkillLevel>),
-    Gate(Option<SkillLevel>),
+    Gate(SkillLevel),
     Recall,
     Free,
     Shot(Transit),
@@ -118,7 +122,8 @@ impl Table {
 
     pub fn skill_level(&self) -> Option<SkillLevel> {
         match self.ball?.route {
-            Route::Launcher(level) | Route::Gate(level) => level,
+            Route::Launcher(level) => level,
+            Route::Gate(level) => Some(level),
             _ => None,
         }
     }
@@ -189,10 +194,7 @@ impl Table {
 
     pub fn launch(&mut self, charge: f32) {
         if self.rules.start_ball() {
-            self.ball = Some(Ball::at_plunger(launcher::stroke(
-                charge,
-                self.launch_aim(),
-            )));
+            self.ball = Some(Ball::at_plunger(charge, self.launch_aim()));
         }
     }
 
@@ -235,6 +237,9 @@ impl Table {
     /// the most recent switch or impact for synchronized light and sound.
     pub fn tick(&mut self) -> Option<TableEvent> {
         let mut ball = self.ball?;
+        for remaining in &mut ball.coil_reset {
+            *remaining = remaining.saturating_sub(1);
+        }
         let mut last = None;
         if self.rules.tilted() {
             self.release_flippers();
@@ -304,7 +309,7 @@ impl Ball {
         if self.route == Route::Free && rules.gravity_well() {
             self.pull_toward_well();
         }
-        let launching = matches!(self.route, Route::Gate(_));
+        let launching = matches!(self.route, Route::Launcher(_) | Route::Gate(_));
         let event = self.advance();
         if launching && self.route == Route::Free {
             rules.arm_deployment();
@@ -397,18 +402,6 @@ impl Ball {
             self.dy = self.dy.abs() * 0.55;
         }
         self.bounce_side_rails();
-        if self.route == Route::Free && self.x > LAUNCH_RAIL[1].0 - RADIUS - 2.0 {
-            for rail in LAUNCH_RAIL.windows(2) {
-                self.contact(
-                    Capsule {
-                        start: rail[0],
-                        end: rail[1],
-                        radius: 1.5,
-                    },
-                    Surface::Rebound { kick: 0.0 },
-                );
-            }
-        }
         event
     }
 
@@ -436,6 +429,7 @@ impl Ball {
                 impact = Some(event);
             }
         }
+        self.bounce_launcher();
         sweep.collide(self);
         impact
     }
@@ -450,7 +444,9 @@ impl Ball {
             self.contacts &= !bit;
             return None;
         }
-        let fresh = self.contacts & bit == 0;
+        // Each pop coil needs time to reset. The skirt still rebounds
+        // during that interval, and neighboring coils fire independently.
+        let fresh = self.contacts & bit == 0 && self.coil_reset[index] == 0;
         let shape = Capsule {
             start: fixture.start,
             end: fixture.end,
@@ -465,11 +461,20 @@ impl Ball {
         };
         match self.contact(shape, surface) {
             Contact::Clear => self.contacts &= !bit,
-            Contact::Impact if fresh => {
+            Contact::Impact => {
                 self.contacts |= bit;
+                if !fresh {
+                    return None;
+                }
+                if matches!(
+                    fixture.kind,
+                    FixtureKind::Bumper | FixtureKind::Satellite | FixtureKind::LaunchBumper
+                ) {
+                    self.coil_reset[index] = BUMPER_RESET_TICKS;
+                }
                 return fixture.kind.event();
             }
-            _ => {}
+            Contact::Near => {}
         }
         None
     }

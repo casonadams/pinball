@@ -1,44 +1,7 @@
 use pinball_core::{CENTER_X, FLIPPER_RADIUS, LAUNCH_X, Nudge, RADIUS, Side, Table};
 
-#[test]
-fn stronger_launch_travels_farther() {
-    let mut soft = Table::default();
-    let mut hard = Table::default();
-    soft.launch(0.1);
-    hard.launch(0.9);
-    tick(&mut soft, 24);
-    tick(&mut hard, 24);
-    assert!(hard.position().1 + 40.0 < soft.position().1);
-}
-
-#[test]
-fn skill_switches_feed_the_near_or_far_arm_without_a_second_flip() {
-    use pinball_core::{Side::*, SkillLevel::*};
-    for (ms, level, arm) in [
-        (0, One, Right),
-        (120, Two, Right),
-        (160, Three, Left),
-        (230, Three, Left),
-        (290, Four, Left),
-        (350, Five, Left),
-        (420, Six, Left),
-    ] {
-        let mut table = Table::default();
-        table.launch(ms as f32 / 850.);
-        table.set_flipper(arm, true);
-        tick(&mut table, 450);
-        let held = table.position();
-        assert_eq!(table.status().skill_shot, Some(level));
-        assert_eq!(level.return_side(), arm);
-        let pivot = table.flippers()[arm as usize].pivot;
-        assert!(
-            (held.0 - pivot.0).abs() < 6. && (held.1 - pivot.1).abs() < 20.,
-            "{ms} {held:?}"
-        );
-        tick(&mut table, 40);
-        assert_eq!(table.position(), held);
-    }
-}
+#[path = "physics/launcher.rs"]
+mod launcher;
 
 #[test]
 fn launching_again_does_not_change_a_live_balls_trajectory() {
@@ -69,7 +32,7 @@ fn flippers_hold_and_release_independently() {
 fn aimed_return(side: Side, held: bool) -> Table {
     let mut table = Table::default();
     let (charge, arrival) = match side {
-        Side::Left => (0.442 / 0.85, 393),
+        Side::Left => (0.200 / 0.85, 325),
         Side::Right => (0.0, 253),
     };
     table.launch(charge);
@@ -138,7 +101,7 @@ fn nudging_changes_the_direction_of_a_live_ball_only() {
     assert!(!table.is_live());
     assert_eq!(table.status().nudges, 0);
     table.launch(1.0);
-    tick(&mut table, 230);
+    tick(&mut table, 255);
     assert!(table.position().0 < LAUNCH_X);
 
     let after_nudge = |direction| {
@@ -241,7 +204,7 @@ fn releasing_a_catch_allows_a_stronger_shot_farther_out_on_the_arm() {
 fn a_flip_after_the_ball_clears_the_tip_cannot_save_it() {
     let mut idle = Table::default();
     idle.launch(1.0);
-    tick(&mut idle, 481);
+    tick(&mut idle, 345);
     let (x, y) = idle.position();
     let tip = idle.flippers()[1].tip;
     assert!(idle.is_live() && x < tip.0 - FLIPPER_RADIUS - RADIUS && y > tip.1);
@@ -298,7 +261,7 @@ fn a_cradled_ball_waits_for_a_release_even_after_the_rescue_interval() {
 #[test]
 fn both_outlanes_kick_a_real_ball_back_up_once() {
     use pinball_core::{Lane, TableEvent};
-    for (side, ms, gate_tick) in [(Side::Left, 430, 371), (Side::Right, 442, 218)] {
+    for (side, ms, gate_tick) in [(Side::Left, 486, 409), (Side::Right, 434, 322)] {
         let mut table = Table::default();
         table.launch(ms as f32 / 1000. / 0.85);
         tick(&mut table, gate_tick - 1);
@@ -328,13 +291,29 @@ fn both_outlanes_kick_a_real_ball_back_up_once() {
 
 #[test]
 fn a_second_pass_through_the_spent_outlane_scores_then_drains() {
+    use Side::{Left, Right};
     use pinball_core::{Lane, TableEvent};
-    let out = TableEvent::Lane(Lane::Out(Side::Left));
+
+    // Alternate two short backhands. Each kickback feeds the other arm.
     let mut table = Table::default();
-    table.launch(0.430 / 0.85);
-    tick(&mut table, 574);
-    assert!(!table.status().lane_lit(out));
-    table.set_flipper(Side::Right, true);
+    table.launch(0.);
+    table.set_flipper(Right, true);
+    tick(&mut table, 420);
+    for (arm, catch) in [(Right, Left), (Left, Right)] {
+        table.set_flipper(arm, false);
+        tick(&mut table, 28);
+        table.set_flipper(arm, true);
+        tick(&mut table, 215);
+        table.set_flipper(arm, false);
+        table.set_flipper(catch, true);
+        tick(&mut table, 350);
+        assert_on_face(&table, catch);
+        assert!(!table.status().lane_lit(TableEvent::Lane(Lane::Out(arm))));
+    }
+    let out = TableEvent::Lane(Lane::Out(Right));
+    table.set_flipper(Right, false);
+    tick(&mut table, 28);
+    table.set_flipper(Right, true);
     for _ in 0..260 {
         let score = table.status().score;
         if table.tick() == Some(out) {
@@ -351,7 +330,7 @@ fn a_second_pass_through_the_spent_outlane_scores_then_drains() {
 #[test]
 fn free_ball_can_bank_wide_of_orbit_and_return_to_the_fuel_strip() {
     let mut table = Table::default();
-    table.launch(0.460 / 0.85);
+    table.launch(0.438 / 0.85);
     let mut banked = false;
     for _ in 0..750 {
         let hit = table.tick();
@@ -369,54 +348,81 @@ fn free_ball_can_bank_wide_of_orbit_and_return_to_the_fuel_strip() {
 }
 
 #[test]
-fn a_free_ball_cannot_reenter_the_plunger_channel() {
-    use pinball_core::{LANE_EXIT_Y, LAUNCH_RAIL};
-    let rail = LAUNCH_RAIL[1].0;
-    for ms in [0, 238, 421, 450, 529, 558, 610, 759, 780, 804, 831, 850] {
+fn slow_balls_roll_off_both_medal_seams_without_needing_a_lift() {
+    use Side::{Left, Right};
+    use pinball_core::{TableEvent, TargetBank};
+
+    // Each of these pulls previously left a stationary ball between
+    // two gold plates. Let it roll clear without any flipper or nudge.
+    for (ms, side, delay) in [
+        (541.3, Right, 0),
+        (669.7, Right, 0),
+        (772.1, Left, 14),
+        (810.7, Right, 0),
+    ] {
         let mut table = Table::default();
-        table.launch(ms as f32 / 1000. / 0.85);
-        let mut cleared = false;
-        for _ in 0..1800 {
-            table.tick();
-            if !table.is_live() {
+        table.launch(ms / 1000. / 0.85);
+        let mut hit = false;
+        for _ in 0..6 * pinball_core::TICKS_PER_SECOND {
+            if let Some(TableEvent::Target(target)) = table.tick() {
+                hit |= target.bank == TargetBank::Medal;
+            }
+            assert!(!table.recovering(), "{ms} ms");
+            if hit && table.position().1 > 416. {
                 break;
             }
-            cleared |= table.status().ball_save;
-            let (x, y) = table.position();
-            if cleared && table.active_shot().is_none() && !table.recovering() && y >= LANE_EXIT_Y {
-                assert!(x + RADIUS <= rail, "launch {ms} crossed at ({x}, {y})");
-            }
         }
-        assert!(cleared);
+        assert!(
+            hit && table.is_live() && table.position().1 > 416.,
+            "{ms} ms"
+        );
+        let mut catch = table;
+        tick(&mut table, 150);
+        assert!(!table.is_live());
+        tick(&mut catch, delay);
+        catch.set_flipper(side, true);
+        tick(&mut catch, 720);
+        assert!(catch.is_live());
+        assert_on_face(&catch, side);
     }
 }
 
 #[test]
-fn a_wedged_ball_is_lifted_without_points_and_the_return_is_catchable() {
-    // This opening stalls at the Medal bank. A quiet lift must not
-    // turn into repeated scoring kicks, and can still be caught.
+fn a_slow_bank_above_the_multiplier_rolls_back_to_the_left() {
+    use Side::{Left, Right};
+    use pinball_core::{Spot, TableEvent, TargetBank};
+
+    // The fifth shot banks off the left wall and used to stop above blue.
     let mut table = Table::default();
-    table.launch(0.7782 / 0.85);
-    tick(&mut table, 500);
-    let score = table.status().score;
-    assert!((0..390).any(|_| {
-        table.tick();
-        table.recovering()
-    }));
-    let mut catch = table;
-    catch.set_flipper(Side::Right, true);
-    for _ in 0..100 {
-        if !table.recovering() {
+    table.launch(0.016 / 0.85);
+    let mut now = 0;
+    for (at, arm) in [
+        (272, Right),
+        (632, Right),
+        (738, Left),
+        (1154, Left),
+        (1298, Left),
+    ] {
+        tick(&mut table, at - now);
+        table.set_flipper(arm, true);
+        tick(&mut table, 14);
+        table.set_flipper(arm, false);
+        now = at + 14;
+    }
+    let mut above_blue = false;
+    for _ in 0..540 {
+        if let Some(TableEvent::Target(target)) = table.tick() {
+            above_blue |= target.bank == TargetBank::Multiplier
+                && target.spot == Spot::Top
+                && table.position().1 < 80.;
+        }
+        assert!(!table.recovering());
+        if above_blue && table.position().1 > 416. {
             break;
         }
-        table.tick();
-        catch.tick();
-        assert_eq!(table.status().score, score);
     }
-    assert!(!table.recovering());
-    tick(&mut table, 300);
-    tick(&mut catch, 300);
-    assert!(!table.is_live());
-    assert!(catch.is_live());
-    assert_on_face(&catch, Side::Right);
+    assert!(above_blue && table.is_live() && table.position().1 > 416.);
+    table.set_flipper(Left, true);
+    tick(&mut table, 400);
+    assert_on_face(&table, Left);
 }

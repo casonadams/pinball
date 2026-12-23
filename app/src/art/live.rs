@@ -3,7 +3,7 @@ use std::f32::consts::TAU;
 use nsh_core::{canvas::CanvasTextAlign, prelude::*};
 use pinball_core::{
     BallStatus, CENTER_POST, CENTER_POST_RADIUS, FLIPPER_RADIUS, Flipper, GateTarget, LAUNCH_X,
-    RADIUS, SKILL_SWITCHES, Shot, Side, SkillLevel, Table,
+    RADIUS, Shot, Side, SkillLevel, Table,
 };
 
 use super::ink::{Ink, Pos, elevated, linear, screen, sphere};
@@ -74,13 +74,7 @@ fn indicators(ink: &mut Ink, table: Table, (charge, motion): (Option<f32>, Motio
         .or_else(|| table.skill_level())
         .filter(|_| table.status().skill_available)
         .map_or(0, |s| s as usize + 1);
-    for (i, y) in SKILL_SWITCHES.into_iter().enumerate() {
-        let (x, y) = screen((LAUNCH_X, y));
-        ink.line(
-            &[(x - 4., y), (x + 4., y)],
-            (3., rgb(if i < lit { 0xffca4c } else { 0x4d6d90 })),
-        );
-    }
+    super::shooter::indicators(ink, lit, motion.shooter_gates);
     if let Some(strength) = charge {
         let tint = if preview.is_some() {
             0xffd164

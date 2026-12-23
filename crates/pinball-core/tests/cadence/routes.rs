@@ -155,7 +155,7 @@ const MAELSTROM: &[Stroke] = &[
     Hazards,
     Flip(56),
     Flip(56),
-    Flip(39),
+    Flip(37),
     Flip(30),
     Hazards,
     Flip(72),
@@ -167,7 +167,7 @@ pub fn check(table: Table, trace: &mut String) {
     match table.status().rank {
         Rank::Cadet => win(Science, &[Transfer, Transfer, Orange, Transfer, orbit]),
         Rank::Ensign => {
-            win(AlienMenace, &[Push(72, Nudge::Left, 207), Flip(49)]);
+            win(AlienMenace, &[Push(72, Nudge::Up, 209), Flip(46)]);
             win(AlienMenace, &[orbit, TapTip, orbit, orbit]);
             win(Rescue, &[orbit, Transfer, Transfer]);
             win(Secret, &[Transfer, Flip(30), Transfer, Flip(30), Flip(69)]);
@@ -180,7 +180,7 @@ pub fn check(table: Table, trace: &mut String) {
             );
             win(SpaceRadiation, &[Flip(63), Flip(30)]);
             win(SpaceRadiation, &[Transfer, TapTip, Flip(30)]);
-            let mut fast_flags = vec![Flip(39); 6];
+            let mut fast_flags = vec![Flip(37); 7];
             fast_flags.push(Flip(61));
             win(CosmicPlague, &fast_flags);
             let mut flags = [Transfer, Transfer].repeat(8);
@@ -189,20 +189,21 @@ pub fn check(table: Table, trace: &mut String) {
             let spin = Push(69, Nudge::Up, 145);
             win(
                 CosmicPlague,
-                &[spin, spin, Push(69, Nudge::Left, 204), Flip(77)],
+                &[spin, spin, Push(69, Nudge::Left, 204), Flip(61)],
             );
         }
         Rank::Commander => {
             win(DoomsdayMachine, &[Flip(28), Flip(28), Flip(28)]);
             win(Recon, &[Hazards, Transfer].repeat(5));
-            // Refuel when the low-fuel cue appears at 11 seconds.
-            let mut rebounds = vec![Flip(18); 4];
-            rebounds.push(Flip(56));
-            let mut warp = rebounds.repeat(3);
-            warp.extend([Flip(18), Flip(56)]);
+            // Each short backhand scores a sling and comes back to the
+            // same arm. Refuel before the second set of rebounds.
+            let mut warp = vec![Flip(14); 16];
+            warp.push(Flip(56));
+            warp.extend([Flip(14); 9]);
+            warp.push(Flip(56));
             win(TimeWarp, &warp);
-            let sling = Push(38, Nudge::Up, 128);
-            win(TimeWarp, &[sling, sling, sling, Push(59, Nudge::Up, 84)]);
+            let sling = Push(78, Nudge::Left, 114);
+            win(TimeWarp, &[sling, sling, sling, sling, Flip(56)]);
         }
         Rank::Admiral => win(Maelstrom, MAELSTROM),
         _ => {}

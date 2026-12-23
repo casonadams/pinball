@@ -159,6 +159,7 @@ def main():
         if args.browser:
             modes.extend(["--desktop", "--touch", "--pads-touch"])
         if args.missions:
+            modes.extend(["--missions-corner", "--missions-corner-touch"])
             modes.extend(["--missions-fuel", "--missions-fuel-touch"])
             modes.extend(["--missions-rollbacks", "--missions-cross", "--missions-cross-touch"])
             modes.extend(["--missions-resume", "--missions-resume-touch"])

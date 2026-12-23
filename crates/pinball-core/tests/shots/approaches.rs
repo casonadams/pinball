@@ -66,7 +66,7 @@ fn either_catch_has_a_full_refill_before_expiry_and_again_when_empty() {
 fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
     for (shot, ms, delay, ticks) in [
         (YellowWormhole, 0, 268, 55),
-        (RedWormhole, 25, 255, 105),
+        (RedWormhole, 538, 350, 55),
         (GreenWormhole, 3, 259, 118),
     ] {
         let path = SHOT_PATHS.iter().find(|p| p.shot == shot).unwrap();
@@ -84,7 +84,16 @@ fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
             assert!(closest < pinball_core::RADIUS);
         }
         assert!((table.position().1 - path.mouth.1).abs() > 40.);
-        assert!(table.tick().is_some(), "no contact beyond {shot:?}");
+        let contact = table.tick().expect("no contact beyond the pocket");
+        if shot == RedWormhole {
+            assert_eq!(
+                contact,
+                TableEvent::Target(pinball_core::Target {
+                    bank: pinball_core::TargetBank::RightHazard,
+                    spot: pinball_core::Spot::Bottom,
+                })
+            );
+        }
     }
 }
 
@@ -92,7 +101,7 @@ fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
 fn a_ball_that_barely_clears_orbit_rolls_through_all_three_gate_settings() {
     // On this glancing backhand the ball used to stop between the crest
     // switch and the diverter, beyond the reach of a nudge.
-    let mut start = launch(0.4721 / 0.85, (269, Left));
+    let mut start = launch(0.565 / 0.85, (351, Left));
     enter(&mut start, Orbit);
     for (left, right) in [(false, true), (true, false), (false, false)] {
         let mut table = start;
@@ -158,12 +167,12 @@ fn a_late_flip_after_pocket_one_can_clear_two_and_reach_the_upper_bank() {
         let event = table.tick();
         assert_eq!(table.active_shot(), None);
         if let Some(TableEvent::Target(target)) = event {
-            assert_eq!(target.bank, pinball_core::TargetBank::RightHazard);
+            assert_eq!(target.bank, pinball_core::TargetBank::Booster);
             assert!(table.position().1 < HEIGHT / 3.);
             return;
         }
     }
-    panic!("The second shot did not reach the upper right targets");
+    panic!("The second shot missed the upper right boosters");
 }
 
 #[test]
@@ -198,7 +207,9 @@ fn both_flippers_can_reach_the_upper_third_without_a_capture_or_deflection() {
             assert!(matches!(
                 event,
                 None | Some(
-                    TableEvent::Spinner(_) | TableEvent::Lane(pinball_core::Lane::Launch(_))
+                    TableEvent::Spinner(_)
+                        | TableEvent::Refuel(_)
+                        | TableEvent::Lane(pinball_core::Lane::Launch(_))
                 )
             ));
             assert_eq!(table.active_shot(), None);

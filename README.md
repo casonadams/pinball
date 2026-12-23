@@ -8,7 +8,9 @@ A single-player space pinball table for the browser. Link three elevated shots, 
 
 Hold **Space**, the bright **Hold to launch** pad or the ball in the right-hand launch lane. Watch the charge climb and the lights fill along both sides of the table. Release to shoot. A quick tap works too.
 
-A short pull lights up to six skill switches. **Watch for gold chevrons under the receiving flipper.** A tap or switch 1–2 returns right. Switches 3–6 send the ball across the open field to the left. Aim for switch 3 for 75,000 points. You can collect one skill award per ball.
+**Try a full launch with both flippers down.** As the ball climbs the right lane, hold right. Watch it follow the bend, pass through the gold gate and bank off the top red plate. Keep holding to catch the return on the right flipper.
+
+A short pull rolls back down the lane and lights up to six skill switches. **Watch for gold chevrons under the receiving flipper.** A tap or switch 1–2 returns right. Switches 3–6 send the ball across the open field to the left. Aim for switch 3 for 75,000 points. You can collect one skill award per ball.
 
 When choosing a mission, charge to **100%** and hold a flipper while releasing the launcher to aim for a particular orange target. The plunger shows the expected opening. A nudge can change which target you hit.
 
@@ -44,22 +46,28 @@ At **11 seconds** the clock turns gold and green arrows light the ramp. Catch th
 
 Hold right for the usual return. If the Gravity Well is lit in front of the ramp, shoot blue to collect it, catch right and shoot blue again.
 
-The six green switches above Orbit still give top-ups, from full on the left to one-sixth on the right. The bonus lane and a complete set of green targets at the top also refill the tank. At zero, an active mission ends. You can select another and use one ramp shot to refill and start it.
+The six green switches above Orbit give top-ups in either direction, from full on the left to one-sixth on the right. The bonus lane and a complete set of green targets at the top also refill the tank. At zero, an active mission ends. You can select another and use one ramp shot to refill and start it.
 
 ### Aim past the ramp
 
 For a clear shot through to the **upper bumpers**, release a right catch and flip before blue. From a left catch, flip just past blue. A later right shot can bank off the outside wall beside pocket 3 and reach the blue targets at the top.
 
-Open **How to play → Shot map** from the table or the phone menu. Choose a catch and use the arrows to compare 30 shots. The gold line follows a simulated ball to the relevant switch, impact, crest or turnaround. Your live game stays paused. The [target guide](docs/target-audit.md) lists tested timing windows and which returns reach each bank.
+**To reach the [upper right](docs/corner.webp)**, aim through the gap between the cyan bumper and the pink plates. From a left catch, flip halfway between blue and the purple tip. For the middle red plate, hold both after the hit to catch on the right. A little earlier hits the top red plate and a little later hits the bottom. Flip later still for pink.
+
+From a right catch, a short backhand just past the red mark can reach the low red plate. Keep right raised and add left after the hit. Once the ball settles on the left, release right. For a wider timing window, shoot the blue ramp and hold both flippers during the climb to sweep all three red plates.
+
+Open **How to play → Shot map** from the table or the phone menu. Choose a catch and use the arrows to compare 32 shots. The gold line follows a simulated ball to the relevant switch, impact, crest or turnaround. Your live game stays paused. The [target guide](docs/target-audit.md) lists tested timing windows and which returns reach each bank.
 
 | Aim | From a left catch | From a right catch |
 | --- | --- | --- |
 | Side pocket | Yellow mark for 1, about 250 ms | Red mark for 2, about 250 ms |
 | Pocket 3 | Just past yellow | Just before the green tip |
-| Orange flag | Past yellow, about 333 ms | Past red, about 325 ms |
+| Orange flag | Past yellow, about 333 ms | Past red, about 308 ms |
 | Black hole | Past yellow, about 350 ms | Past blue, about 517 ms |
 | Space Warp | Before blue, about 392 ms | Past blue, about 508 ms |
 | Upper bumpers | Just past blue, about 500 ms | Before blue, about 375 ms |
+| Red corner | Between blue and purple, 533–550 ms | Low plate past red, 317–325 ms |
+| Pink boosters | Before the purple tip, 558–575 ms | Just past red, 292–308 ms |
 | Launch ramp | Blue, about 467 ms | Blue, about 467 ms |
 | Long rail | Purple tip for Hyperspace | Green tip for Orbit |
 
@@ -199,11 +207,12 @@ For a portable copy, run `mise run zip` with Node.js installed. Extract `dist/Io
 | `mise run test-traces` | Check for missing flipper routes, compare native and Wasm replays at three frame cadences and play all 17 missions across the climb to Fleet Admiral and alternate paths |
 | `mise run test-web` | Packaged entry, assets, project path and file inventory |
 | `mise run test-browser` | Desktop and touch playthroughs in fresh Chrome profiles, including missed pointer events and button-only controls |
-| `mise run test-missions` | Painted aim guides, both low-fuel shots, a mission spanning two balls, a pocket redirect, a rollback, four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
+| `mise run test-missions` | The full plunge and four red-corner shots, painted aim guides, both low-fuel shots, a mission spanning two balls, a pocket redirect, a rollback, four Cadet awards including Science, every gate, Ensign promotion and the start of Bug Hunt with keys and touch |
 | `mise run test-timing` | One minute of frame intervals and painted flipper response |
 | `cargo run --release --locked -p pinball-core --example targets` | Print the direct and follow-up windows for every playfield contact from each catch |
 | `cargo run --release -p pinball-core --example openings` | Compare 9,361 scripted openings without nudges |
-| `cargo run --release -p pinball-core --example openings -- --routes` | Compare flipper use, fuel gains, empty tanks, returns by route, shot height, pocket entries, repeated shots and time in open play |
+| `cargo run --release -p pinball-core --example openings -- --plunges` | Check the full range of pulls at 0.1 ms intervals, including rail clearance, scoring, drains and the indicated skill catches |
+| `cargo run --release -p pinball-core --example openings -- --routes` | Compare upper-right visits after a flip, automatic lifts, flipper use, fuel gains, empty tanks, returns by route, shot height, pocket entries, repeated shots and time in open play |
 | `cargo run --release -p pinball-core --example openings -- --full` | Check flipper balance across 1,177 full-power starts without a held flipper |
 | `cargo run --release -p pinball-core --example openings -- --steady` | Check for repeat loops when the player flips at the same height on every return |
 | `cargo run --release -p pinball-core --example openings -- --aimed` | Vary every shot timing in the three starter missions from a catch |

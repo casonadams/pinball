@@ -9,7 +9,7 @@ use pinball_core::{
 const RAMP: u32 = 56;
 const ORBIT: u32 = 72;
 
-fn catch(mut table: Table, side: pinball_core::Side) -> Option<Table> {
+pub(super) fn catch(mut table: Table, side: pinball_core::Side) -> Option<Table> {
     let (x, y) = table.flippers()[side as usize].pivot;
     let mut settled = 0;
     for _ in 0..6 * TICKS_PER_SECOND {

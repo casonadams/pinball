@@ -2,7 +2,23 @@
 
 ## Local candidate
 
-The 2026-12-22 UTC working tree is based on `0ea0136`. The checks used macOS 26.6.2 on arm64, Rust 1.100.1, NSH 0.10.1, Node 26.13.1 and Chromium headless shell 151.0.7922.34. The builds and measurements below are local. Public visibility, the live Pages deployment and physical phones still need verification.
+The 2026-12-22 UTC working tree is based on `139af38`. The checks used macOS 26.6.2 on arm64, Rust 1.100.1, NSH 0.10.1, Node 26.13.1 and Chromium headless shell 151.0.7922.34. The builds and measurements below are local. Public visibility, the live Pages deployment and physical phones still need verification.
+
+## Launch and upper-right shots
+
+The previous full plunge left its lane at y = 246 with an abrupt diagonal kick. The [new launch lane](../crates/pinball-core/src/launcher.rs) stays straight to y = 112, curves around a 76-unit radius and releases near y = 37. Gravity changes the speed throughout the bend. The rail removes radial motion in each of the four substeps per tick. A weak ball can roll back. The [painted rails and flaps](../app/src/art/shooter.rs) share the bend and gate positions with the simulation.
+
+[Bronco's plunger lane](https://pinball.org/rules/bronco.html) leads to an arch above its rollovers. The [Mission Pinball Framework coil guide](https://missionpinball.org/latest/mechs/coils/recycle/) describes a reset interval between firings. Ion Harbor uses its own geometry and an eight-tick reset per pop bumper. During that interval the ball can rebound from the skirt. Another bumper can fire immediately.
+
+| Check | Observation |
+| --- | --- |
+| Standard full release | In `139af38`, eight pops fired between ticks 93 and 128. Now the ball clears the top gate at tick 91, hits a bumper at 114, banks off the top red plate at 136 and hits another bumper at 174. Holding right after release catches it at 16,750. |
+| [Four full-release inputs](../crates/pinball-core/tests/physics/launcher.rs) | Both, neither, left and right held at release followed the arch and exited along its tangent. The three full-power mission choices and six skill awards remain available. |
+| [Plunger sweep](../crates/pinball-core/examples/openings/plunges.rs) | All 8,501 pulls from 0 through 850 ms at 0.1 ms spacing cleared the lane, scored and drained within 1,448 ticks (12.07 seconds) without a lift. None crossed back through the divider. A second pass caught all 4,225 skill returns, 2,649 on the left and 1,576 on the right. |
+| Bank clearances | Four pulls used to stop between gold plates, and a five-flip rally could lodge above the blue plates. The [return tests](../crates/pinball-core/tests/physics.rs) cover these paths without an automatic lift. A denser local sweep at 0.01 ms spacing found no lift or rail crossing in 85,001 hands-off launches. |
+| [Upper-right access](target-audit.md#what-changed-in-play) | The same 9,361 starting conditions yielded 18,907 free shots into the corner, up from 14,288. Automatic lifts anywhere on the table fell from 26 to zero. The full-power subset still used right for 52.7% of presses. |
+
+A 20-second silent comparison uses actual frames from both packaged builds at 390 × 759 CSS pixels and 2× density with keyboard input. It shows the same full pull with a right catch, a slower view of the arch, then a right backhand and left cross-table shot. Touch playthroughs use separate fresh profiles.
 
 ## Phone controls
 
@@ -25,9 +41,7 @@ The [crest tests](../crates/pinball-core/tests/shots/targets.rs) cover all five 
 
 On the [phone layout](refuel.webp), a green spinner sits at the top of the center ramp. The [browser checks](../tools/check_missions.mjs) sampled a cycle of the mission light, the green refill cue at 11 seconds, the blade after the shot and the restored Orbit light. Keyboard with reduced motion kept the blade and guidance steady. With touch, the blade rotated after the crossing. Both hands filled the clock before a change of flipper. The old strip stayed quiet. Opening the shot map at low fuel showed the 467 ms climb, preserved the ramp while switching sides and left the live clock paused.
 
-The [first-ball measurements](target-audit.md#what-changed-in-play) count 402 of 9,361 balls reaching zero at least once, down from 3,971 with the earlier layout. All 787 made climbs that started the scoring tick with 11 seconds or less showed 33 seconds afterward. The six old top-up switches still registered 22,026 crossings and 6,742 increases in displayed fuel.
-
-The 25-second walkthrough shows one shot from each side in slow motion on the packaged 390 × 759 layout. It uses keyboard input. The separate touch checks above use browser gestures.
+The [first-ball measurements](target-audit.md#what-changed-in-play) count 279 of 9,361 balls reaching zero at least once, down from 402 at `139af38`. All 717 climbs with 11 seconds or less at the start of the scoring tick showed 33 seconds afterward. The six top-up switches registered 43,837 crossings in either direction and 8,824 increases in displayed fuel. A pass between adjacent switch centers now registers exactly once.
 
 ## Shot variety
 
@@ -46,11 +60,11 @@ The [flipper model](../crates/pinball-core/src/flippers.rs) separates the swing 
 
 The [rail model](../crates/pinball-core/src/shots/tracks.rs) projects the incoming velocity along the entrance, subtracts energy for a glancing contact and uses the same height profile as the artwork. For a solid sphere [rolling without slipping](https://openstax.org/books/university-physics-volume-1/pages/11-1-rolling-motion), translation gets a factor of 5/7 of the downhill acceleration. The table pitch is already included in the playfield gravity. The game adds drag and uses free fall at an open gate. For a numbered pocket it estimates the time over the opening from the chord of the shot. A ball needs enough time to fall one unit past the lip. These are game-scale approximations.
 
-The [shot tests](../crates/pinball-core/tests/shots/approaches.rs) use real launches and presses. From a settled catch both blue ramp shots work at ticks 54–58 after release. The right Orbit and left Hyperspace work at ticks 70–74. These five tested timings cover a frame either side of the mark at 60 Hz. A side pocket accepts ticks 29–31. The upper pocket is more demanding. The left backhand works at ticks 35 and 36. On the right, tick 68 slips past its rim, 69 makes the pocket and 70 reaches Orbit. The [shot map](shot-map.webp) lets a player compare the wide lane, the pocket and a center Orbit at tick 72 while paused.
+The [shot tests](../crates/pinball-core/tests/shots/approaches.rs) use real launches and presses. From a settled catch both blue ramp shots work at ticks 54–58 after release. The right Orbit and left Hyperspace work at ticks 70–75. The three rail shots cover a frame either side of their marks at 60 Hz. A side pocket accepts ticks 29–31. The upper pocket is more demanding. The left backhand works at ticks 35 and 36. On the right, tick 68 slips past its rim, 69 makes the pocket and 70 reaches Orbit. The [shot map](shot-map.webp) lets a player compare the wide lane, the pocket and a center Orbit at tick 72 while paused.
 
 ### Catch and return measurements
 
-The [target guide](target-audit.md) lists all 59 contacts, including the 30 direct shots. The far lane and the two-thirds fuel switch now have repeatable routes. From a right catch a 62-tick flip crosses Space Warp and enters the black hole. For the wider bank past pocket 3, use 68 ticks. [Five more direct lines](target-audit.md#which-shots-opened-up) are available from both sides. The six plunger awards have their own [test](../crates/pinball-core/tests/scoring.rs).
+The [target guide](target-audit.md) lists all 59 contacts, including 36 available directly. The far lane and the two-thirds fuel switch now have repeatable routes. From a right catch a 62-tick flip crosses Space Warp and enters the black hole. For the wider bank past pocket 3, use 68 ticks. The number of contacts [available directly from both sides](target-audit.md#which-shots-opened-up) rose from 21 to 25. The six plunger awards have their own [test](../crates/pinball-core/tests/scoring.rs).
 
 At ±2 ticks around the recommended timings the [aimed replay](../crates/pinball-core/examples/openings/aimed.rs) completed all 125 Target Practice, 625 Re-entry Training and 625 Launch Training combinations. The wider timing sweeps also matched the earlier aimed results below. These checks use controlled timing after each catch.
 
@@ -182,16 +196,17 @@ Combining the 851 whole-millisecond pulls with neither, either or both flippers 
 
 | Area | Result |
 | --- | --- |
-| Rust | `mise run rust` passed formatting, Clippy with warnings denied, Wasm compilation and 117 integration tests across seven subsystems. Wasm Clippy and `actionlint` also passed. |
+| Rust | `mise run rust` passed formatting, Clippy with warnings denied, Wasm compilation and 123 integration tests across seven subsystems. Wasm Clippy and `actionlint` also passed. |
 | Timing independence | `mise run test-traces` matched eight 720-tick openings and a 2,880-tick mission at three frame cadences. Native Rust and Wasm agreed on contacts, status, active shot, ball coordinates, elevation, rollback state and flipper heights on every tick. |
-| Rank progression | The [one-ball replay](../crates/pinball-core/tests/cadence/flight.rs) matched at all 146 catches after shots. It reached Fleet Admiral in 63,605 ticks, collected the 5,000,000-point award for all eight Maelstrom stages and finished at 71,557,000. |
+| Rank progression | The [one-ball replay](../crates/pinball-core/tests/cadence/flight.rs) matched at all 146 catches after shots. It reached Fleet Admiral in 64,675 ticks, collected the 5,000,000-point award for all eight Maelstrom stages and finished at 71,239,000. |
 | All 17 missions | The one-ball climb covers six missions. [Branches from earned ranks](../crates/pinball-core/tests/cadence/routes.rs) and [Re-entry Training](../crates/pinball-core/tests/cadence/replay.rs) complete the set. Each mission has a route using only launching and flipper inputs. Some tests also cover optional nudges. No replay injects an award or a target hit. |
-| Shot recommendations | A separate local simulation from a catch after accepting each mission followed the [advised shot timing](../app/src/guidance.rs) with matching gate inputs. All 17 finished in 91 shots combined, including three mid-mission refills in Time Warp. These exact timings establish reachable routes. The UI was checked separately in the packaged browser tests. |
+| Shot recommendations | A separate local simulation from a catch after accepting each mission followed the [advised shot timing](../app/src/guidance.rs) with matching gate inputs. All 17 finished in 102 shots combined, including one mid-mission refill in Time Warp. These exact timings establish reachable routes. The UI was checked separately in the packaged browser tests. |
 | Gate choices | [Ramp tests](../crates/pinball-core/tests/shots/ramp.rs) hit different Medal switches just before and after blue, shoot the ramp from either flipper and follow the return past the shooter lane. [Rallies](../crates/pinball-core/tests/missions/rally.rs) demonstrate two ways to finish Science after Target Practice, including a route with an exhausted right kickback. Only actual ball contacts advance the drop targets. Releasing the diverter during a gate drop leaves the chosen bank intact. |
 | Mission carryover | [Drain tests](../crates/pinball-core/tests/missions/resume.rs) cover a lit selection, counted hits, lowered targets, a save, replay, extra and regular balls, expiry, tilt and game over. [Ranked missions](../crates/pinball-core/tests/ranked.rs) check progress through multiple stages. |
 | Mobile launch | [Launch checks](../tools/check_launch.mjs) verified charging, cancellation and the ball leaving the shooter. They exercised a replaced pointer constructor, early loss of capture, touch without pointer delivery, simultaneous aim and launch, pressing the ball itself, Enter and click activation. An interrupted release canceled the pull. |
 | Mobile audio | With audio creation blocked until release and file decoding denied, the [audio probe](../tools/check_launch.mjs) measured a signal at the output on launch, silence while muted, a chime on unmute and sound after a forced suspension. It checked session selection and release, a stalled context, retry, mute and both directions of the manual switch. With a working context, choosing clips played a WAV chime and a launch cue after leaving the Guide. The probe decoded the played clips and checked for nonzero samples. Physical speakers still need a device test. |
-| Shot map | [Touch checks](../tools/check_touch.mjs) compare the ring drawn at the end of each of 16 right and 14 left examples against the intended contact. Returning to play preserved the score. All 30 passed at 320 × 568, 360 × 600, 390 × 844, 568 × 320 and 600 × 360. |
+| Shot map | [Touch checks](../tools/check_touch.mjs) compare the ring drawn at the end of each of 17 right and 15 left examples against the intended contact. Returning to play preserved the score. All 32 passed at 320 × 568, 360 × 600, 390 × 844, 568 × 320 and 600 × 360. |
+| [Red corner](corner.webp) | The [browser playthrough](../tools/check_missions.mjs) tracked the ball on the bend and across the gate. From a full plunge into a right catch, keyboard and touch hit the low, middle, low and high red plates in order, with a catch on the other flipper each time. The score reached 48,500. |
 | Numbered pockets | A quarter-second right backhand into 2 lights the exit at 3. The packaged playthrough follows the hint, catches on the left and gets the same ball back after a short Orbit. It then shoots pocket 1 and flips the moving return. The old catch hint clears as the new shot heads up the table. A touch replay missed when waiting for the last few pixels at the tip. Pressing earlier on the approach passed with both input methods, including a separate check with an added 33 ms delay. |
 | Packaged missions | [Keyboard and touch playthroughs](../tools/check_missions.mjs) use the painted ball at the three flipper marks. Each input method earned the three 500,000-point Cadet awards, reached Ensign and started Bug Hunt. A separate run with each method used both ramp exits, cleared nine Science targets and collected 750,000 on ball one at Cadet 15/18. |
 | Cross-table shots | The packaged mission checks use both input methods to catch alternating blue ramp returns, finish Launch Training and catch the third skill switch on the left. A keyboard run catches short climbs from each side. Inputs fall in the middle of a physics step to keep the rounded browser clock clear of the boundary between a rollback and a completed shot. |
@@ -199,7 +214,7 @@ Combining the 851 whole-millisecond pulls with neither, either or both flippers 
 | Two thumbs | [Touch checks](../tools/check_touch.mjs) observe arm position and pad color. They cover both lift orders, lifting together, moving off a pad, cancellation, fast replacement, two fingers on one pad, a held key, live play and rotation. Blocking a release on its way to the host reproduced a stuck arm in the previous build. The new build released only the lifted side. Losing both pointer releases cleared the touch holds when the last finger lifted. An interrupted launch canceled the pull. |
 | Playfield nudges | The [physics test](../crates/pinball-core/tests/physics.rs) compares left, up and right nudges against an unassisted ball from the same launch. The [packaged touch checks](../tools/check_touch.mjs) verified the rail arrows, tilt warning and tilt while both pads were held. Tapping a margin, dragging across the table, sliding off a flipper, canceling and holding a finger through pause and resume produced no nudge. Both phone layouts passed. |
 | Earlier input stress run at `0ea0136` | At 390 × 844, 12 gesture sequences ran ten times with ordinary input, five times each with signed pointer IDs or missing window starts, and four times each with shared IDs or only touch events. With TouchEvents suppressed, the same sequences ran four times each with signed, zero or missing IDs. All 480 ended with both arms down. A second finger on the same pad kept the arm up until its last release. |
-| Browser | `mise run test-browser` checked keyboard, touch and mouse controls, catches and rolls, charge, tilt, pause, rotation, menus, key repeat, sound, page freeze, startup failure and recovery. After a tilt, charging with left held restored the left catch arrows and the next shot reached that flipper. Keyboard and touch each completed three balls offline across six launches, reached 112,500, restarted and restored records. Corrupt, oversized and inaccessible storage cases passed. |
+| Browser | `mise run test-browser` checked keyboard, touch and mouse controls, catches and rolls, charge, tilt, pause, rotation, menus, key repeat, sound, page freeze, startup failure and recovery. After a tilt, charging with left held restored the left catch arrows and the next shot reached that flipper. Keyboard and touch each completed three balls offline across six launches, reached 130,500, restarted and restored records. Corrupt, oversized and inaccessible storage cases passed. |
 | Static package | `mise run zip` ran the web build and included notices for 157 runtime dependencies. `mise run test-web` checked 14 entry resources, the Wasm paths and 70 compressed variants. All 117 archived site files matched the tested directory. |
 
 Chromium opened the packaged `/pinball/` page in fresh temporary profiles. Local loopback listeners were unavailable, so `PINBALL_TEST_PIPE=1` served the files through the debugging pipe at a synthetic HTTPS origin. All observed game requests remained under the project path. The normal test harness also supports an HTTP listener.
@@ -208,9 +223,13 @@ Chromium opened the packaged `/pinball/` page in fresh temporary profiles. Local
 
 At each of these nine sizes, a mouse click or touch on either side of a boundary between the middle and an outer third produced the expected rail arrows. Blank space above or beside the fitted table did not count toward tilt. In a separate 390 × 844 run, tracking the ball across the upper playfield showed the same direction of change for each table tap and its matching key.
 
-`ripwire-rs --quality-delta` reported no blocking regressions. Its 43 minor findings flagged recent edits in 20 files. With all 52 changed and new paths specified, `ripwire-rs --test-gate` returned 4. It identified 19 test paths and could not associate 92 functions in unchanged files with tests. It also reported one module-level coverage gap. The Rust suite, route sweeps and packaged runs exercise gameplay, browser events, drawing, storage and sound. Static coverage remains incomplete.
+The [corner replay](../tools/check_missions.mjs) checks the painted ball at the expected hinge while both arms are raised. Short phone layouts show a shot hint in place of a side heading. The complete touch sequence passed at 390 × 844 with 3× density, 390 × 759 and 360 × 600 at 2×, and 320 × 568 at 3×. The local Brave executable exited even on a blank page with a disposable profile. The successful mobile browser checks used Chromium emulation. Physical Brave, Safari and Android testing is still open.
 
-The SHA-256 digest of the tested `Ion-Harbor-Pinball.zip` is `38248cdbb7b8ae45c4a3935be7a95b9c7655c824d4d58ac34924f0695a83e3cf`. Check each release archive directly because independently built Wasm can produce different hashes.
+The offline shot guide contains 105 paths, one per reachable target and starting side. The exporter followed simulated ball positions through the contact tick. Its 59 timing rows matched the normal `targets` report. A standalone browser check selected every path at nine portrait, landscape, tablet and desktop sizes, checked the active diagram, its label and horizontal fit, and captured the layouts for review.
+
+`ripwire-rs --quality-delta` reported no blocking regressions. It flagged frequent edits in 15 files and the length of three data tables. With all 44 changed and new paths specified, `ripwire-rs --test-gate` returned 4. It identified 20 test paths, 109 functions in unchanged files without an associated test and one module-level coverage gap. This includes event handlers and the browser test drivers. The Rust tests, simulations and packaged runs exercise gameplay, browser input, drawing, storage and sound. The static coverage gaps remain.
+
+The SHA-256 digest of the tested `Ion-Harbor-Pinball.zip` is `cb5d62e8cf93264e5988ad4b88915c07ae405b866b01a41149078c0dfc8eaa74`. Check each release archive directly because independently built Wasm can produce different hashes.
 
 ## Frame timing
 
@@ -218,10 +237,12 @@ The SHA-256 digest of the tested `Ion-Harbor-Pinball.zip` is `38248cdbb7b8ae45c4
 
 | Emulated display | Intervals | Frame p95 | Longest interval | Inputs | First motion p95 | Maximum sampled frames |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Desktop 1280 × 720 | 3,601 | 16.70 ms | 16.80 ms | 184 keys | 33.00 ms | 2 |
-| Touch 390 × 844 | 3,587 | 16.80 ms | 66.70 ms | 155 touches | 35.70 ms | 2 |
+| Desktop 1280 × 720 | 3,599 | 16.70 ms | 33.30 ms | 183 keys | 32.30 ms | 2 |
+| Touch 390 × 844 | 3,586 | 16.70 ms | 99.90 ms | 160 touches | 35.20 ms | 2 |
 
 Both runs ended with zero pending inputs. Every measured press moved an arm within two sampled frames. The clock starts when Chromium receives the event. Both 95th percentiles met the 20 ms frame interval target. Simulation catch-up is capped at 50 ms per frame. Physical touch sampling, compositing and panel scanout still require a device test.
+
+To check the 99.90 ms outlier during mixed play, I repeated the full-power touch launch twice at each pixel ratio of 1, 2 and 3 on the emulated 390 × 844 display. All six real-time runs reached the right catch at 16,750 points and released cleanly. Across 1,265 frame intervals in those runs, the longest was 16.8 ms. The mixed-play hitch remains unexplained.
 
 ## Release checklist
 
@@ -229,6 +250,7 @@ Record the release commit, build URL, OS, browser version, hardware, orientation
 
 - [ ] Confirm the public repository and pushed commit. Run the workflow on a pull request and the default branch. Verify the pull request cannot deploy.
 - [ ] Review the [public identity and notices](provenance.md) including generated runtime data. Retain the approved artifact and its commit.
+- [ ] At full charge with both flippers down, release and hold right. Watch the bend and the bank off the upper red plate. Catch right and try the low red backhand, then try the left shot between blue and purple. Check all three red plates on a ramp with both raised.
 - [ ] On a 60 Hz desktop, check frame pacing, flipper response, real tab switching with both flippers or the plunger held, and explicit resume. Test a small window and resize during play.
 - [ ] On a physical iPhone in current Safari, play an entire game with touch in both orientations. Check the minimum usable viewport, safe areas, dual hold and release, cancellation, app switching, rotation, menu navigation, sound, restart and the score list. Measure contact to visible flip against the two-frame goal.
 - [ ] On the affected phone in Brave with its usual privacy settings, try a quick tap and a full charge on the launch pad, hold a flipper to aim and try the ball in the shooter lane. Check that Menu and Pause respond. Confirm that each pad lights up, the arm stays raised, the percentage and rail lights change during a hold and the ball moves on release.
