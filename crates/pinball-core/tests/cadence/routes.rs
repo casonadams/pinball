@@ -27,8 +27,8 @@ impl Stroke {
     fn roll(self) -> u32 {
         match self {
             Flip(n) | Push(n, ..) => n,
-            Orange | Hazards => 56,
-            Transfer | TapTip => 72,
+            Orange | Hazards => 64,
+            Transfer | TapTip => 81,
         }
     }
 
@@ -115,7 +115,7 @@ fn accept(mut t: Table, mission: Mission) -> Table {
         Transfer.play(&mut t);
     }
     assert_eq!(t.status().mission, MissionStatus::Ready(mission));
-    Flip(56).play(&mut t);
+    Flip(64).play(&mut t);
     assert!(
         matches!(t.status().mission, MissionStatus::Active { mission: current, .. } if current == mission)
     );
@@ -153,57 +153,61 @@ const MAELSTROM: &[Stroke] = &[
     Hazards,
     Transfer,
     Hazards,
-    Flip(56),
-    Flip(56),
-    Flip(37),
-    Flip(30),
+    Flip(64),
+    Flip(64),
+    Flip(46),
+    Flip(40),
     Hazards,
-    Flip(72),
+    Flip(81),
 ];
 
 pub fn check(table: Table, trace: &mut String) {
     let mut win = |mission, strokes: &[Stroke]| finish((table, trace), mission, strokes);
-    let orbit = Flip(72);
+    let tip = Flip(81);
     match table.status().rank {
-        Rank::Cadet => win(Science, &[Transfer, Transfer, Orange, Transfer, orbit]),
+        Rank::Cadet => win(Science, &[Transfer, Transfer, Orange, Transfer, tip]),
         Rank::Ensign => {
-            win(AlienMenace, &[Push(72, Nudge::Up, 209), Flip(46)]);
-            win(AlienMenace, &[orbit, TapTip, orbit, orbit]);
-            win(Rescue, &[orbit, Transfer, Transfer]);
-            win(Secret, &[Transfer, Flip(30), Transfer, Flip(30), Flip(69)]);
+            win(AlienMenace, &[Push(82, Nudge::Up, 219)]);
+            win(AlienMenace, &[tip, TapTip, tip, tip]);
+            win(Rescue, &[tip, Transfer, Transfer]);
+            // With only the top booster up, the far exit of Orbit hits
+            // it and preserves the return for the next shot.
+            win(Rescue, &[Flip(46), Flip(45), TapTip, Transfer, tip]);
+            win(Secret, &[Transfer, Flip(40), Transfer, Flip(40), Flip(78)]);
         }
         Rank::Captain => {
-            win(BlackHoleThreat, &[Hazards, Flip(61), Flip(42), Flip(62)]);
+            win(BlackHoleThreat, &[Hazards, Flip(70), Flip(71), Flip(71)]);
             win(
                 BlackHoleThreat,
-                &[Push(51, Nudge::Up, 209), Flip(42), Hazards, Flip(18)],
+                &[Hazards, Flip(70), Transfer, Flip(54), Flip(52)],
             );
-            win(SpaceRadiation, &[Flip(63), Flip(30)]);
-            win(SpaceRadiation, &[Transfer, TapTip, Flip(30)]);
-            let mut fast_flags = vec![Flip(37); 7];
-            fast_flags.push(Flip(61));
+            win(
+                BlackHoleThreat,
+                &[Push(59, Nudge::Up, 209), Flip(52), Flip(70), Flip(52)],
+            );
+            win(SpaceRadiation, &[Flip(85), Flip(40)]);
+            win(SpaceRadiation, &[Transfer, TapTip, Flip(40)]);
+            let mut fast_flags = vec![Flip(46); 8];
+            fast_flags.push(Flip(70));
             win(CosmicPlague, &fast_flags);
             let mut flags = [Transfer, Transfer].repeat(8);
-            flags.push(Flip(61));
+            flags.push(Flip(70));
             win(CosmicPlague, &flags);
-            let spin = Push(69, Nudge::Up, 145);
-            win(
-                CosmicPlague,
-                &[spin, spin, Push(69, Nudge::Left, 204), Flip(61)],
-            );
+            let spin = Push(78, Nudge::Up, 156);
+            win(CosmicPlague, &[spin, spin, spin, Flip(70)]);
         }
         Rank::Commander => {
-            win(DoomsdayMachine, &[Flip(28), Flip(28), Flip(28)]);
+            win(DoomsdayMachine, &[Flip(39), Flip(39), Flip(39)]);
             win(Recon, &[Hazards, Transfer].repeat(5));
             // Each short backhand scores a sling and comes back to the
             // same arm. Refuel before the second set of rebounds.
             let mut warp = vec![Flip(14); 16];
-            warp.push(Flip(56));
+            warp.push(Flip(64));
             warp.extend([Flip(14); 9]);
-            warp.push(Flip(56));
+            warp.push(Flip(64));
             win(TimeWarp, &warp);
-            let sling = Push(78, Nudge::Left, 114);
-            win(TimeWarp, &[sling, sling, sling, sling, Flip(56)]);
+            let sling = Push(88, Nudge::Right, 116);
+            win(TimeWarp, &[sling, sling, sling, Flip(64)]);
         }
         Rank::Admiral => win(Maelstrom, MAELSTROM),
         _ => {}

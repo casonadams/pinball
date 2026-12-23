@@ -21,7 +21,7 @@ fn a_single_flip_off_either_arm_fills_at_the_crest_before_any_return() {
         for seconds in [3, 0] {
             let delay = (caught.status().fuel_seconds - seconds) * TICKS_PER_SECOND;
             advance(&mut caught, delay as usize);
-            for roll in 54..=58 {
+            for roll in 62..=67 {
                 let mut t = caught;
                 t.set_flipper(side, false);
                 advance(&mut t, roll);
@@ -60,7 +60,7 @@ fn every_exit_uses_the_same_spinner_before_the_gate() {
         (true, false, Some(GateTarget::Mission)),
         (true, true, Some(GateTarget::RightHazard)),
     ] {
-        let mut t = from_catch(Right, 56);
+        let mut t = from_catch(Right, 64);
         enter(&mut t, Shot::LaunchRamp);
         t.set_flipper(Left, left);
         t.set_flipper(Right, right);
@@ -106,7 +106,7 @@ fn tap_tip(arm: Side, roll: usize, expected: GateTarget) -> Vec<Hit> {
 
 #[test]
 fn tapping_the_tip_opens_two_repeatable_bank_shots_and_returns_to_the_same_arm() {
-    for roll in 70..=75 {
+    for roll in 79..=84 {
         let orbit = tap_tip(Right, roll, GateTarget::UpperLanes);
         let hyper = tap_tip(Left, roll, GateTarget::LeftHazard);
         assert_eq!(orbit[0], Hit::Shot(Shot::Orbit));
@@ -146,9 +146,9 @@ fn first_shot(arm: Side, roll: usize) -> Hit {
 #[test]
 fn both_flippers_have_unobstructed_lines_to_the_launch_switches_and_space_warp() {
     for (spot, left, right) in [
-        (Top, 59..=59, 50..=51),
-        (Middle, 60..=61, 46..=48),
-        (Bottom, 62..=63, 41..=44),
+        (Top, 68..=68, 58..=59),
+        (Middle, 69..=70, 55..=57),
+        (Bottom, 71..=72, 51..=54),
     ] {
         for (side, window) in [(Left, left), (Right, right)] {
             for roll in window {
@@ -156,7 +156,7 @@ fn both_flippers_have_unobstructed_lines_to_the_launch_switches_and_space_warp()
             }
         }
     }
-    for (arm, window) in [(Left, 45..=49), (Right, 60..=62)] {
+    for (arm, window) in [(Left, 55..=58), (Right, 69..=71)] {
         for roll in window {
             assert_eq!(first_shot(arm, roll), Hit::SpaceWarp);
         }
@@ -166,11 +166,10 @@ fn both_flippers_have_unobstructed_lines_to_the_launch_switches_and_space_warp()
 #[test]
 fn the_fuel_strip_registers_each_pass_including_between_the_lamps() {
     use FuelRollover::{Half, OneSixth, OneThird};
-    // The outer timings at 42 and 67 pass within a unit of an edge.
     for (level, left, right) in [
-        (Half, 35..=36, 67..=69),
-        (OneThird, 37..=39, 66..=66),
-        (OneSixth, 40..=42, 64..=65),
+        (Half, 45..=46, 77..=77),
+        (OneThird, 47..=49, 75..=76),
+        (OneSixth, 50..=52, 73..=74),
     ] {
         for (side, window) in [(Left, left), (Right, right)] {
             for roll in window {
@@ -185,7 +184,7 @@ fn the_fuel_strip_registers_each_pass_including_between_the_lamps() {
     t.set_flipper(Left, true);
     advance(&mut t, 28 * TICKS_PER_SECOND as usize);
     t.set_flipper(Left, false);
-    advance(&mut t, 35);
+    advance(&mut t, 45);
     t.set_flipper(Left, true);
     let mut crossings = Vec::new();
     for _ in 0..2 * TICKS_PER_SECOND {
@@ -201,7 +200,7 @@ fn the_fuel_strip_registers_each_pass_including_between_the_lamps() {
 
 #[test]
 fn the_black_hole_has_a_line_from_each_arm_and_a_catchable_exit() {
-    for (arm, roll) in [(Left, 41), (Left, 42), (Right, 62)] {
+    for (arm, roll) in [(Left, 51), (Left, 52), (Right, 71)] {
         let mut t = from_catch(arm, roll);
         let first = (0..120)
             .filter_map(|_| t.tick())
@@ -217,17 +216,17 @@ fn the_black_hole_has_a_line_from_each_arm_and_a_catchable_exit() {
 fn the_far_corner_and_boosters_are_direct_shots_with_catchable_returns() {
     use TargetBank::{Booster, RightHazard};
     for (arm, roll, bank, spot, catch) in [
-        (Left, 64, RightHazard, Top, Right),
-        (Left, 65, RightHazard, Middle, Right),
-        (Left, 66, RightHazard, Bottom, Left),
-        (Right, 38, RightHazard, Bottom, Left),
-        (Right, 39, RightHazard, Bottom, Left),
-        (Left, 67, Booster, Top, Right),
-        (Left, 68, Booster, Middle, Right),
-        (Left, 69, Booster, Bottom, Left),
-        (Right, 35, Booster, Bottom, Right),
-        (Right, 36, Booster, Middle, Right),
-        (Right, 37, Booster, Top, Right),
+        (Left, 73, RightHazard, Top, Right),
+        (Left, 74, RightHazard, Middle, Left),
+        (Left, 75, RightHazard, Bottom, Right),
+        (Right, 48, RightHazard, Bottom, Left),
+        (Right, 49, RightHazard, Middle, Left),
+        (Left, 76, Booster, Top, Right),
+        (Left, 77, Booster, Middle, Right),
+        (Left, 78, Booster, Bottom, Right),
+        (Right, 45, Booster, Bottom, Right),
+        (Right, 46, Booster, Middle, Right),
+        (Right, 47, Booster, Top, Left),
     ] {
         let hit = Hit::Target(Target { bank, spot });
         assert_eq!(first_shot(arm, roll), hit, "{arm:?} at {roll}");

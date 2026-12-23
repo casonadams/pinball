@@ -202,7 +202,7 @@ fn ball_selects_a_mission_at_the_target_bank_then_accepts_it_on_the_ramp() {
     for tick in 0..560 {
         match tick {
             400 => table.set_flipper(pinball_core::Side::Right, false),
-            456 => table.set_flipper(pinball_core::Side::Right, true),
+            464 => table.set_flipper(pinball_core::Side::Right, true),
             _ => {}
         }
         table.tick();
@@ -329,11 +329,11 @@ fn catch_at_pivot(table: &mut pinball_core::Table, side: pinball_core::Side) {
         table.tick();
     }
     let (x, y) = table.position();
-    let pivot = table.flippers()[side as usize].pivot;
-    assert!(
-        table.is_live() && (pivot.0 - x).abs() < 6. && (503.0..506.0).contains(&y),
-        "missed catch at ({x}, {y})"
-    );
+    let bat = table.flippers()[side as usize];
+    assert!(table.is_live() && bat.raised && y < bat.pivot.1);
+    assert_eq!(x, bat.pivot.0, "missed {side:?} catch at ({x}, {y})");
+    table.tick();
+    assert_eq!(table.position(), (x, y), "still rolling");
 }
 
 fn shoot_from_catch(table: &mut pinball_core::Table, shot: Shot) {
@@ -345,7 +345,7 @@ fn shoot_from_catch(table: &mut pinball_core::Table, shot: Shot) {
         Side::Right
     };
     table.set_flipper(side, false);
-    let roll = if shot == Shot::LaunchRamp { 56 } else { 72 };
+    let roll = if shot == Shot::LaunchRamp { 64 } else { 81 };
     for _ in 0..roll {
         table.tick();
     }

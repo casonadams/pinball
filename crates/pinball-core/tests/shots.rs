@@ -36,7 +36,7 @@ fn sideways_deflection_past_hyperspace_can_reach_the_boosters() {
         .iter()
         .find(|p| p.shot == Shot::Hyperspace)
         .unwrap();
-    let mut table = launch(0.200 / 0.85, (371, Side::Left));
+    let mut table = launch(0.170 / 0.85, (351, Side::Left));
     let mut passed = false;
     for _ in 0..42 {
         let hit = table.tick();
@@ -56,12 +56,12 @@ fn sideways_deflection_past_hyperspace_can_reach_the_boosters() {
 fn playable_shots_capture_once_and_release_to_their_exit() {
     for (shot, ms, delay, side, points) in [
         (Shot::LaunchRamp, 425, 324, Side::Right, 5_000),
-        (Shot::Hyperspace, 423, 480, Side::Left, 10_000),
-        (Shot::BlackHole, 0, 268, Side::Right, 20_000),
-        (Shot::YellowWormhole, 0, 269, Side::Right, 2_500),
-        (Shot::RedWormhole, 0, 241, Side::Right, 2_500),
-        (Shot::GreenWormhole, 0, 263, Side::Right, 2_500),
-        (Shot::Orbit, 0, 265, Side::Right, 15_000),
+        (Shot::Hyperspace, 423, 552, Side::Left, 10_000),
+        (Shot::BlackHole, 0, 241, Side::Right, 20_000),
+        (Shot::YellowWormhole, 0, 240, Side::Right, 2_500),
+        (Shot::RedWormhole, 444, 371, Side::Right, 2_500),
+        (Shot::GreenWormhole, 6, 238, Side::Right, 2_500),
+        (Shot::Orbit, 0, 238, Side::Right, 15_000),
     ] {
         let table = launch(ms as f32 / 1000. / 0.85, (delay, side));
         let (mut table, awarded) = earn(table, shot);
@@ -97,7 +97,7 @@ fn playable_shots_capture_once_and_release_to_their_exit() {
 
 #[test]
 fn an_unmatched_wormhole_shot_uses_the_lit_pockets_exit() {
-    let mut table = launch(0.460 / 0.85, (531, Side::Right));
+    let mut table = launch(0.460 / 0.85, (535, Side::Right));
     let mut awarded = None;
     for _ in 0..400 {
         let before = table.status();
@@ -133,7 +133,7 @@ fn an_unmatched_wormhole_shot_uses_the_lit_pockets_exit() {
 
 #[test]
 fn raised_ramp_crosses_a_bumper_without_contact_or_nudge() {
-    let mut table = from_catch(Side::Right, 56);
+    let mut table = from_catch(Side::Right, 64);
     enter(&mut table, Shot::LaunchRamp);
     let path = SHOT_PATHS
         .iter()
@@ -198,12 +198,12 @@ fn all_six_fuel_switches_are_reachable_and_score_at_the_drawn_strip() {
     use pinball_core::{FuelRollover::*, SENSORS};
 
     for (level, ms, flip) in [
-        (Full, 70, 270),
-        (FiveSixths, 15, 261),
-        (TwoThirds, 3, 259),
-        (Half, 0, 263),
-        (OneThird, 0, 260),
-        (OneSixth, 15, 249),
+        (Full, 6, 236),
+        (FiveSixths, 6, 246),
+        (TwoThirds, 0, 228),
+        (Half, 3, 244),
+        (OneThird, 2, 235),
+        (OneSixth, 3, 231),
     ] {
         let switch = SENSORS
             .iter()
@@ -229,7 +229,7 @@ fn all_six_fuel_switches_are_reachable_and_score_at_the_drawn_strip() {
 
 #[test]
 fn ramp_reflex_lights_on_exit_and_pays_on_a_quick_return() {
-    let mut table = from_catch(Side::Right, 56);
+    let mut table = from_catch(Side::Right, 64);
     enter(&mut table, Shot::LaunchRamp);
     for _ in 0..200 {
         if table.active_shot().is_none() {
@@ -240,7 +240,7 @@ fn ramp_reflex_lights_on_exit_and_pays_on_a_quick_return() {
     }
     assert!(table.status().ramp_reflex_lit);
 
-    let mut table = launch(0.0, (254, Side::Right));
+    let mut table = launch(0.0, (233, Side::Right));
     for _ in 0..500 {
         let before = table.status();
         if table.tick() == Some(TableEvent::Shot(Shot::LaunchRamp)) {
@@ -253,7 +253,7 @@ fn ramp_reflex_lights_on_exit_and_pays_on_a_quick_return() {
 }
 
 fn orbit_exit(divert: bool) -> Table {
-    let mut table = launch(0., (265, Side::Right));
+    let mut table = launch(0., (238, Side::Right));
     enter(&mut table, Shot::Orbit);
     table.set_flipper(Side::Left, divert);
     assert!((0..120).any(|_| {
@@ -277,12 +277,13 @@ fn orbit_exit(divert: bool) -> Table {
     table
 }
 
-fn check_orbit_catch(mut table: Table, multiplier: u64, x: f32) {
+fn check_orbit_catch(mut table: Table, multiplier: u64, side: Side) {
     for _ in 0..410 {
         table.tick();
     }
     assert_eq!(table.status().multiplier, multiplier);
-    assert!(table.is_live() && (table.position().0 - x).abs() < 1.);
+    assert!(table.is_live());
+    assert_eq!(table.position().0, table.flippers()[side as usize].pivot.0);
 }
 
 #[test]
@@ -290,7 +291,7 @@ fn default_orbit_earns_a_lane_and_returns_to_the_right() {
     use pinball_core::Spot;
     let table = orbit_exit(false);
     assert!(table.status().lane_lit(TableEvent::Reentry(Spot::Top)));
-    check_orbit_catch(table, 1, 259.4);
+    check_orbit_catch(table, 1, Side::Right);
 }
 
 #[test]
@@ -302,5 +303,5 @@ fn holding_left_at_the_orbit_gate_drops_into_the_multiplier_bank() {
         spot: Spot::Middle
     }));
     assert_eq!(table.status().multiplier_targets, 2);
-    check_orbit_catch(table, 2, 124.6);
+    check_orbit_catch(table, 2, Side::Left);
 }

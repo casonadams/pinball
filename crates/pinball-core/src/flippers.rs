@@ -1,4 +1,6 @@
-use crate::{Ball, Capsule, FLIPPER_RADIUS, STEP, Side, Surface};
+use crate::{
+    Ball, Capsule, FLIPPER_RADIUS, GRAVITY, RADIUS, STEP, Side, Surface, TICKS_PER_SECOND,
+};
 
 pub const FLIPPER_Y: f32 = crate::HEIGHT - 70.0;
 pub(super) const REACH: f32 = FLIPPER_Y - 40.0;
@@ -6,7 +8,10 @@ pub(super) const FLIPPER_PIVOTS: [(f32, f32); 2] = [
     (crate::CENTER_X - 72.0, FLIPPER_Y),
     (crate::CENTER_X + 72.0, FLIPPER_Y),
 ];
-const LENGTH_SQUARED: f32 = 56.0 * 56.0 + 22.0 * 22.0;
+const SPAN: f32 = 56.;
+const DROP: f32 = 22.;
+pub(super) const SLOPE: f32 = DROP / SPAN;
+const LENGTH_SQUARED: f32 = SPAN * SPAN + DROP * DROP;
 // Four ticks at 120 Hz. Each substep moves the tip less than a ball radius.
 const TRAVEL: u8 = 4 * crate::SUBSTEPS as u8;
 
@@ -20,12 +25,30 @@ pub struct Flipper {
 impl Flipper {
     fn at(index: usize, lift: u8) -> Self {
         let (x, y) = FLIPPER_PIVOTS[index];
-        let height = 22.0 - 44.0 * f32::from(lift) / f32::from(TRAVEL);
+        let height = DROP - 2. * DROP * f32::from(lift) / f32::from(TRAVEL);
         let arm = (LENGTH_SQUARED - height * height).sqrt();
         Self {
             pivot: (x, y),
             tip: (x + [arm, -arm][index], y + height),
             raised: lift != 0,
+        }
+    }
+
+    fn rest(self, ball: &mut Ball) {
+        // The held face and guide have equal, opposite slopes. Resolve
+        // their shared contact once the residual motion fits inside one
+        // tick of gravity. Alternating single contacts would chatter here.
+        const SPEED: f32 = GRAVITY / TICKS_PER_SECOND as f32;
+        const SLOP: f32 = SPEED / TICKS_PER_SECOND as f32;
+        let (x, y) = self.pivot;
+        let seat = y - (RADIUS + FLIPPER_RADIUS) * LENGTH_SQUARED.sqrt() / SPAN;
+        if (ball.x - x).abs() < SLOP
+            && (ball.y - seat).abs() < SLOP
+            && ball.dx.abs() < SPEED
+            && ball.dy.abs() < SPEED
+        {
+            (ball.x, ball.y) = (x, seat);
+            (ball.dx, ball.dy) = (0., 0.);
         }
     }
 }
@@ -104,6 +127,9 @@ impl Sweep {
                 },
                 surface,
             );
+            if self.from[i] == TRAVEL && self.to[i] == TRAVEL {
+                bat.rest(ball);
+            }
         }
     }
 }
@@ -129,7 +155,9 @@ impl Stroke {
 
     pub(super) fn hit(&self, ball: &mut Ball, (lever, nx, ny): (f32, f32, f32)) -> crate::Contact {
         let (vx, vy) = self.velocity;
-        let face = lever * (vx * nx + vy * ny).max(0.0);
+        // Rubber flex adds a small amount of restitution to the moving
+        // face only. A stationary cradle cannot provide motor energy.
+        let face = 1.024 * lever * (vx * nx + vy * ny).max(0.0);
         let closing = face - (ball.dx * nx + ball.dy * ny);
         if closing <= 0.0 {
             return crate::Contact::Near;

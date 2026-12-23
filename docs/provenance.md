@@ -7,8 +7,8 @@ The public name and artwork are specific to this project. The historical specifi
 | Material | Source | Packaging |
 | --- | --- | --- |
 | Playfield, cabinet and space backdrop | [Cabinet](../app/src/art/cabinet.rs), [cosmos](../app/src/art/cosmos.rs) and [drawing primitives](../app/src/art/ink.rs) | Original Rust geometry, gradients and deterministic star positions |
-| Raised tracks, gates, ball, flippers, lamps and awards | [Fixtures](../app/src/art/fixtures.rs), [tracks](../app/src/art/rails.rs), [inserts](../app/src/art/inserts.rs), [effects](../app/src/art/effects.rs) and [moving parts](../app/src/art/live.rs) | Rust drawing code reads table coordinates from the simulation |
-| Interactive shot map | [Shot map](../app/src/art/aim.rs) and [shot examples](../app/src/art/aim/shots.rs) | Rust simulates 16 shots from a right catch and 14 from a left catch |
+| Raised tracks, gates, ball, flippers, lamps and awards | [Fixtures](../app/src/art/fixtures.rs), [inlanes and slingshots](../app/src/art/lower.rs), [tracks](../app/src/art/rails.rs), [inserts](../app/src/art/inserts.rs), [effects](../app/src/art/effects.rs) and [moving parts](../app/src/art/live.rs) | Rust drawing code reads table coordinates from the simulation |
+| Interactive shot map | [Shot map](../app/src/art/aim.rs) and [shot examples](../app/src/art/aim/shots.rs) | Rust simulates 17 shots from a right catch and 15 from a left catch |
 | Fuel spinner | [Blade and approach lights](../app/src/art/spinner.rs) | Original vector artwork placed at the ramp’s scoring switch |
 | Mission display, timing ring and suggested shot | [Mission display](../app/src/art/mission.rs), [shot guidance](../app/src/guidance.rs) and [path drawing](../app/src/art/coach.rs) | Original Rust lettering, shapes and indicators. A copy of the current table supplies the suggested path. |
 | Wordmark, controls and HUD | [Vector symbols](../app/src/art/symbols.rs) and [theme](../app/src/theme.rs) | The logo uses custom letter paths. Interface text uses the runtime's system font selection |

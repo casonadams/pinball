@@ -23,14 +23,18 @@ When choosing a mission, charge to **100%** and hold a flipper while releasing t
 ### Play through Target Practice
 
 1. Charge fully, hold left and release the launcher. **Keep holding left** until the ball settles at the hinge.
-2. Release left. When the ball reaches the **blue mark**, just under half a second later, flip left again. Clear the ramp crest to start the mission. Once the ball is on the ramp, switch to holding right to catch the return.
-3. Release right again. Wait about 0.6 seconds for the **green tip**, then flip and hold. Leave the left flipper released so Orbit feeds the bumpers. Two clean Orbits can get all eight hits.
+2. Release left. When the ball reaches the **blue mark**, just over half a second later, flip left again. Clear the ramp crest to start the mission. Once the ball is on the ramp, switch to holding right to catch the return.
+3. Release right again. Wait about two thirds of a second for the **green tip**, then flip and hold. Leave the left flipper released so Orbit feeds the bumpers. Two clean Orbits can get all eight hits.
 4. Collect **500,000** and six rank cells. Shoot Orbit again, this time holding left **after the ball enters**. The gate sends the ball toward the multiplier targets and the next mission. Catch on the left.
 5. From the left catch, release and flip at the **purple tip** for Hyperspace. Hold right during the ride to refuel, collect the lit bonus lane and catch on the right. Use the blue mark to start the next mission.
 
 Only the rising flipper drives a shot. A resting flipper lets the ball roll toward the drain. A raised one can catch it. Gold arrows and rings show mission targets. Fill the gold arc above the ship to earn a promotion. Hitting all three orange targets before starting a mission selects the special mission for your rank.
 
 ### Read the next shot
+
+The inlane is the return path between the red slingshot and the outside drain. With the flipper down, the ball rolls straight from the guide onto the flipper. Flip as it rolls past a mark for a moving shot, or **hold the flipper up early** to settle the ball at the hinge and take your time.
+
+**Try a rolling shot.** After a blue ramp shot, let the return roll onto the lowered flipper. Flip as the ball reaches the near edge of blue to shoot the ramp again. Wait until the ball is just past blue for Hyperspace on the left or Orbit on the right. On a fast return those two choices can be just two frames apart at 60 Hz.
 
 Look just below the flippers for the current objective and progress. A gold pulse marks the mission shot. **Catch the ball** to see a dotted gold path for one suggested shot. Release the flipper and the path clears. A small gold ring stays on the moving flipper. Flip again as the ball reaches the ring. The shot depends on your timing.
 
@@ -40,7 +44,7 @@ The path can be a setup for the next shot. For example, Orbit carries the ball t
 
 ### Refill from either flipper
 
-**Shoot the blue center ramp.** Let the ball settle on either raised flipper. Release, then flip again on the blue mark, about **0.47 seconds** later. The [green spinner between the bumpers](docs/refuel.webp) fills the tank to **33 seconds** as the ball clears the crest. Every exit works. A ball that rolls back short earns nothing.
+**Shoot the blue center ramp.** Let the ball settle on either raised flipper. Release, then flip again on the blue mark, about **0.53 seconds** later. The [green spinner between the bumpers](docs/refuel.webp) fills the tank to **33 seconds** as the ball clears the crest. Every exit works. A ball that rolls back short earns nothing.
 
 At **11 seconds** the clock turns gold and green arrows light the ramp. Catch the ball for an aim line, or open **Menu → Shot map** for the refill shot. At six seconds the clock turns orange. Your mission progress stays below the flippers. Reduce Motion keeps the blade and highlights steady.
 
@@ -52,7 +56,7 @@ The six green switches above Orbit give top-ups in either direction, from full o
 
 For a clear shot through to the **upper bumpers**, release a right catch and flip before blue. From a left catch, flip just past blue. A later right shot can bank off the outside wall beside pocket 3 and reach the blue targets at the top.
 
-**To reach the [upper right](docs/corner.webp)**, aim through the gap between the cyan bumper and the pink plates. From a left catch, flip halfway between blue and the purple tip. For the middle red plate, hold both after the hit to catch on the right. A little earlier hits the top red plate and a little later hits the bottom. Flip later still for pink.
+**To reach the [upper right](docs/corner.webp)**, aim through the gap between the cyan bumper and the pink plates. From a left catch, flip between blue and the purple tip. For the middle red plate, keep left raised to catch on the left. A little earlier hits the top red plate and a little later hits the bottom. Add right after either of those hits to catch on the right. Flip later still for pink.
 
 From a right catch, a short backhand just past the red mark can reach the low red plate. Keep right raised and add left after the hit. Once the ball settles on the left, release right. For a wider timing window, shoot the blue ramp and hold both flippers during the climb to sweep all three red plates.
 
@@ -60,16 +64,16 @@ Open **How to play → Shot map** from the table or the phone menu. Choose a cat
 
 | Aim | From a left catch | From a right catch |
 | --- | --- | --- |
-| Side pocket | Yellow mark for 1, about 250 ms | Red mark for 2, about 250 ms |
-| Pocket 3 | Just past yellow | Just before the green tip |
-| Orange flag | Past yellow, about 333 ms | Past red, about 308 ms |
-| Black hole | Past yellow, about 350 ms | Past blue, about 517 ms |
-| Space Warp | Before blue, about 392 ms | Past blue, about 508 ms |
-| Upper bumpers | Just past blue, about 500 ms | Before blue, about 375 ms |
-| Red corner | Between blue and purple, 533–550 ms | Low plate past red, 317–325 ms |
-| Pink boosters | Before the purple tip, 558–575 ms | Just past red, 292–308 ms |
-| Launch ramp | Blue, about 467 ms | Blue, about 467 ms |
-| Long rail | Purple tip for Hyperspace | Green tip for Orbit |
+| Side pocket | Yellow mark for 1, about 333 ms | Red mark for 2, about 333 ms |
+| Pocket 3 | Just past yellow, about 375 ms | Just before the green tip, about 650 ms |
+| Orange flag | Past yellow, about 417 ms | Past red, about 383 ms |
+| Black hole | Past yellow, about 433 ms | Past blue, about 592 ms |
+| Space Warp | Before blue, about 467 ms | Past blue, about 583 ms |
+| Upper bumpers | Just past blue, about 567 ms | Before blue, about 458 ms |
+| Red corner | Between blue and purple, 608–625 ms | Low or middle plate past red, 400–408 ms |
+| Pink boosters | Before the purple tip, 633–650 ms | Just past red, 375–392 ms |
+| Launch ramp | Blue, about 533 ms | Blue, about 533 ms |
+| Long rail | Purple tip for Hyperspace, about 675 ms | Green tip for Orbit, about 675 ms |
 
 These times start when you release a settled catch. A moving return reaches the marks at a different speed. On tall phones the strip above the pads names the held flipper and lists shots in order from hinge to tip.
 
@@ -77,7 +81,7 @@ Approach a numbered pocket from below through its opening. A fast shot can skip 
 
 A shot across a ramp entrance stays on the bed. An aligned shot starts climbing, slows on the incline and earns credit at the crest. **A short shot rolls back.** Look for the gold chevrons. An early shot at the blue ramp from a catch rolls back toward the opposite flipper. Catch a short Hyperspace on the right and a short Orbit on the left.
 
-<img src="docs/shot-map.webp" alt="Shot map showing the 467 ms shot from the right flipper to the green spinner at the top of the ramp" width="320">
+<img src="docs/shot-map.webp" alt="Shot map showing the 533 ms shot from the right flipper to the green spinner at the top of the ramp" width="320">
 
 ### Choose a return
 
@@ -120,12 +124,12 @@ At full charge, the flippers aim for different orange targets. To select the spe
 **Ensign and Lieutenant**
 
 - **Alien Menace** needs three different upper lanes, then eight bumper hits. Hold right on the first Orbit. Tap right on the next one and leave both arms down through the gate to reach the other two lanes. Return to holding right for bumpers.
-- **Rescue** needs the three pink targets, then Hyperspace. **Bug Hunt** counts 15 target hits. The multiplier exit on Orbit gives you several in one pass.
+- **Rescue** needs the three pink targets, then Hyperspace. From the right, flip at the green tip and hold for a sweep of the pink bank. If only the top pink target remains, tap at the green tip and keep both flippers down until the far exit. **Bug Hunt** counts 15 target hits. The multiplier exit on Orbit gives you several in one pass.
 - **Secret** sends you through the yellow, red and green pockets in that order. The cyan replay ring can point to a different pocket. Follow the gold mission arrow.
 
 **Captain and Lt. Commander**
 
-- **Black Hole Threat** needs all three launch lanes below the cyan bumper, then the black hole under the blue targets. Try the red ramp exit, a left shot just past blue and a right shot past red. Both flippers can reach the hole.
+- **Black Hole Threat** needs all three launch lanes below the cyan bumper, then the black hole under the blue targets. Take the red ramp exit, catch left, then flip just past blue for the middle lane. From another left catch, flip a fraction later for the right lane. Both flippers can reach the black hole.
 - **Space Radiation** needs the left red bank, then any wormhole. Tap at the purple tip and keep both flippers down through the gate. Catch left for pocket 1. **Stray Comet** needs the right red bank, then Hyperspace. Hold both flippers after entering the ramp to sweep the right bank.
 - **Cosmic Plague** needs 75 turns of the orange flags. Shoot past the red mark on the right. A rebound can spin the same flag twice. Then shoot across the pink Space Warp star just left of the ramp. The green spinner is for fuel only.
 
@@ -157,6 +161,8 @@ A pair of arrows flashes along the rail. Amber arrows warn that a third quick nu
 
 Leaving the page, rotating a phone or opening a menu pauses play and clears held controls. Choose **Resume** to continue.
 
+**Which version am I playing?** Look below **Key bindings** on desktop or open **Menu → Guide** on a phone. **Build** shows the short Git commit. A trailing `+` marks local changes. A build from a source archive shows the package version instead.
+
 <details>
 <summary>Playing on a phone</summary>
 
@@ -176,6 +182,8 @@ On an iPhone or iPad, if **Unmute** stays silent, open **Menu → Guide → Use 
 </details>
 
 ## Building a score
+
+Your score starts at **0**. A full launch with both flippers down and a clean right catch earns **16,750**. The current score and best score both use commas to group thousands.
 
 - **Combo.** Make Orbit, Ramp and Hyperspace in any order for 100,000. Each new route gives you six seconds to add a different one. The three lamps at bottom right show which routes you have made.
 - **Lane lights.** Tap left or right to move the lights in both three-lane rows. Filling a row doubles the corresponding bumper value up to ×8. Each level lasts a minute. Mission goals count physical lane passes.

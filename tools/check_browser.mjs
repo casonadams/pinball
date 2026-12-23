@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkRequests, closeBrowser, newPage } from './chrome.mjs';
 import {
-    catchLights, charging, checkCatchAndFlip, click, expectBats, fresh, key, liveCanvas, offlineGame,
+    buildId, catchLights, charging, checkCatchAndFlip, click, expectBats, fresh, key, liveCanvas, offlineGame,
     point, press, scored,
 } from './play.mjs';
 
@@ -51,6 +51,8 @@ async function checkKeyboard(page) {
 }
 
 async function checkGuideAndNudges(page) {
+    const version = (await page.text()).match(buildId)?.[0];
+    assert.ok(version, 'Expected a build ID below the desktop menu');
     // Reach the guide with the keyboard and leave it without resuming play.
     for (let i = 0; i < 8; i++) {
         await press(page, 'Tab');
@@ -59,6 +61,7 @@ async function checkGuideAndNudges(page) {
     assert.equal(await page.evaluate('document.activeElement.innerText.trim()'), 'How to play');
     await press(page, 'Enter');
     await page.shows(/Back to table/);
+    assert.equal((await page.text()).match(buildId)?.[0], version);
     await page.shows(/Only\s+the\s+upstroke\s+drives\s+a\s+shot/);
     await press(page, 'Escape');
     await page.shows(/^Resume$/m);

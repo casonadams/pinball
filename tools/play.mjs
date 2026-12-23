@@ -79,7 +79,7 @@ const painted = (check, layer = liveCanvas) => `(() => {
 
 export const plunger = painted('ink(394, 566)');
 // Just above each raised arm, where the center of a settled ball rests.
-export const ballAtHinge = painted("[125, 259].map(x => Number(ink(x - 3, 501, 6, 6))).join('')");
+export const ballAtHinge = painted("[121, 263].map(x => Number(ink(x - 3, 503, 6, 6))).join('')");
 export const aboveFlippers = painted('ink(125, 359, 157, 87)');
 // The moving ring at the top of the green exit, above the static rim.
 export const greenExit = painted('ink(59, 190, 10, 6)');
@@ -154,8 +154,8 @@ export const nudgePixels = painted(`[
 export const upperPlay = {
     bend: painted('ink(363, 70, 18, 25)'),
     exit: painted('ink(277, 30, 32, 16)'),
-    lowRed: painted('ink(325, 100, 14, 13)'),
-    lowTip: painted('ink(318, 123, 15, 16)'),
+    lowRed: painted('ink(322, 121, 12, 12)'),
+    lowTip: painted('ink(319, 128, 15, 12)'),
     highRed: painted('ink(322, 74, 14, 11)'),
     middleRed: painted('ink(324, 89, 14, 13)'),
 };
@@ -175,8 +175,9 @@ export const leftTip = painted('ink(169, 524)');
 
 export const expectBats = (page, state) => page.wait(`${flipperPixels} === '${state}'`);
 export const charging = /Charge [1-9]\d*%/;
-export const scored = /SCORE\s+(?:×\d+\s+)?0*[1-9][\d,]*/;
-export const fresh = /SCORE\s+(?:×\d+\s+)?0+\s+[\s\S]*?Ball 1\/3/;
+export const buildId = /^Build (?:[0-9a-f]{7,}\+?|v\d+\.\d+\.\d+)$/m;
+export const scored = /SCORE\s+(?:×\d+\s+)?[1-9]\d{0,2}(?:,\d{3})*(?=\s|$)/;
+export const fresh = /SCORE\s+(?:×\d+\s+)?0\s+[\s\S]*?Ball 1\/3/;
 
 export async function checkCatchAndFlip(page, mobile) {
     const pad = mobile && await point(page, 'Right flipper');
@@ -190,7 +191,7 @@ export async function checkCatchAndFlip(page, mobile) {
 
     // A weak launch returns to the right flipper. Watch the ball settle at
     // the hinge, roll along the lowered face, then climb above both bats.
-    const caught = painted('ink(259, 504)');
+    const caught = painted('ink(263, 506)');
     await page.wait(caught);
     await delay(1000);
     assert.ok(await page.evaluate(caught), 'Held flipper did not keep the catch');
@@ -206,6 +207,13 @@ export async function checkCatchAndFlip(page, mobile) {
 }
 
 export async function offlineGame(page, mobile) {
+    // A changing mission or award below the score must not move it.
+    const scorePosition = `(() => {
+        const label = [...document.querySelectorAll('body *')].find(el => el.innerText?.trim() === 'SCORE');
+        const { x, y } = label.getBoundingClientRect();
+        return [x, y];
+    })()`;
+    const initial = await page.evaluate(scorePosition);
     await page('Network.setBlockedURLs', { urls: ['http://*', 'https://*'] });
     await page('Network.overrideNetworkState', {
         offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
@@ -222,6 +230,8 @@ export async function offlineGame(page, mobile) {
         await page.shows(/Ball in play/);
         await page.shows(/Hold .*launch|Game over/);
         const text = await page.text();
+        assert.match(text, scored);
+        assert.deepEqual(await page.evaluate(scorePosition), initial, 'Score moved after drain');
         assert.match(text, i % 2 ? /Crash bonus/ : /Ball saved/);
         if (i !== 5) assert.match(text, new RegExp(`Ball ${1 + Math.floor((i + 1) / 2)}/3`));
     }
@@ -231,6 +241,7 @@ export async function offlineGame(page, mobile) {
     assert.equal(score, '130,500', text);
     await (mobile ? tap : click)(page, 'New game');
     await page.shows(fresh);
+    assert.deepEqual(await page.evaluate(scorePosition), initial, 'Score moved on restart');
     await page('Network.setBlockedURLs', { urls: [] });
     await page('Network.overrideNetworkState', {
         offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,

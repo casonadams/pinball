@@ -25,6 +25,11 @@ pub(super) fn number(value: u64) -> String {
     output
 }
 
+pub(super) fn build_id() -> Text {
+    let id = option_env!("PINBALL_BUILD").unwrap_or(concat!("v", env!("CARGO_PKG_VERSION")));
+    typeface(format!("Build {id}"), 12., MUTED).tabular_nums()
+}
+
 fn remaining(s: Status) -> u8 {
     match s.ball {
         BallStatus::Ready(left) | BallStatus::Live(left) => left,
@@ -193,11 +198,26 @@ pub(super) fn warning(records: Records) -> impl IntoElement {
     })
 }
 
+// Keep the same line height as the score grows. Allow less space for
+// the commas than for the tabular digits, especially on narrow phones.
+fn score_line(status: Memo<Status>, room: impl Fn() -> f32 + 'static, size: f32) -> View {
+    let score = move || number(status.get().score);
+    view().h(px(size * 1.2)).justify_center().child(
+        digits(score, size)
+            .text_size(move || {
+                let ems: f32 = score()
+                    .bytes()
+                    .map(|c| if c == b',' { 0.32 } else { 0.69 })
+                    .sum();
+                px((room() / ems).clamp(11., size))
+            })
+            .label(move || format!("Score {}", score())),
+    )
+}
+
 pub(super) fn scoreboard(session: Session, width: f32) -> View {
     let status = session.status;
     let record = session.records;
-    let score = move || format!("{:08}", status.get().score);
-    let max = width - 38.;
     tile()
         .p_4()
         .gap_3()
@@ -213,12 +233,7 @@ pub(super) fn scoreboard(session: Session, width: f32) -> View {
                                 .text_color(rgb(CYAN)),
                         ),
                 )
-                .child(
-                    digits(score, 39.)
-                        .letter_spacing(px(0.6))
-                        .text_size(move || px((max / (score().len() as f32 * 0.725)).min(43.)))
-                        .label(move || format!("Score {}", number(status.get().score))),
-                ),
+                .child(score_line(status, move || width - 38., 43.)),
         )
         .child(
             row()
@@ -373,17 +388,12 @@ pub(super) fn compact_score(status: Memo<Status>) -> View {
     // The pause button takes a larger share of the header on small phones.
     // Leave the table still when another digit or thousands separator appears.
     let room = signal(96.);
-    let score = move || number(status.get().score);
     view()
         .flex_1()
         .min_w(px(0.))
         .on_layout(move |bounds: &Bounds<Points>| room.set(bounds.size.width.0))
         .child(label("SCORE").text_color(rgb(CYAN)))
-        .child(
-            digits(score, 24.).text_size(move || {
-                px((room.get() / (score().len() as f32 * 0.68)).clamp(11., 24.))
-            }),
-        )
+        .child(score_line(status, move || room.get(), 24.))
 }
 
 fn compact_fuel(status: Status) -> String {

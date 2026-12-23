@@ -21,14 +21,21 @@ fn desktop(session: Session, (w, h): (f32, f32)) -> View {
     let side = (w * 0.205).clamp(222., 288.);
     let gap = ((w - 2. * side - h * art::ASPECT) / 4.).clamp(18., 65.);
     let middle = (h - 24.) * art::ASPECT;
-    let height = (h * 0.82).clamp(544., 738.);
+    const MIN_PANEL: f32 = 544.;
+    let height = (h * 0.82).clamp(MIN_PANEL, 738.);
+    // Distribute spare height between the five sections, keeping the
+    // instruments still when mission text wraps or an award appears.
+    let instruments = view()
+        .flex_shrink_0()
+        .gap(px(10. + (height - MIN_PANEL) / 4.))
+        .child(art::logo(side.min(258.)))
+        .child(hud::scoreboard(session, side))
+        .child(hud::instruments(session.status));
     let left = view()
         .w(px(side))
         .h(px(height))
         .justify_between()
-        .child(art::logo(side.min(258.)))
-        .child(hud::scoreboard(session, side))
-        .child(hud::instruments(session.status))
+        .child(instruments)
         .child(hud::mission(session.status))
         .child(hud::messages(session));
     let right = view()
@@ -52,7 +59,8 @@ fn desktop(session: Session, (w, h): (f32, f32)) -> View {
                 .gap_2()
                 .child(menu::link(session, Section::Guide, false))
                 .child(menu::link(session, Section::Scores, false))
-                .child(menu::link(session, Section::Keys, false)),
+                .child(menu::link(session, Section::Keys, false))
+                .child(hud::build_id().text_center()),
         );
     row()
         .flex_1()
@@ -84,7 +92,7 @@ fn shot_guide(session: Session) -> impl IntoElement {
 }
 
 fn keyboard_guide(session: Session) -> View {
-    let mut panel = tile().p_4().gap_3().child(label("CONTROLS"));
+    let mut panel = tile().p_4().gap_2().child(label("CONTROLS"));
     for (title, keys) in [
         ("Flippers", &[0, 1][..]),
         ("Launch", &[2][..]),

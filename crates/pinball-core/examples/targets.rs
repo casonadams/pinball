@@ -50,7 +50,7 @@ fn caught(side: Side, well: bool) -> Table {
         // when we want to sample the lit well from a right catch.
         for i in 0..5 {
             release(&mut t);
-            wait(&mut t, 72);
+            wait(&mut t, 81);
             t.set_flipper(Left, true);
             wait(&mut t, 54);
             if side == Right && i == 4 {

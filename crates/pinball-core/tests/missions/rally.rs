@@ -14,7 +14,7 @@ fn ticks(table: &mut Table, count: u32) {
 fn shoot(table: &mut Table, side: Side, shot: Shot) {
     table.set_flipper(if side == Left { Right } else { Left }, false);
     table.set_flipper(side, false);
-    ticks(table, if shot == Shot::LaunchRamp { 56 } else { 72 });
+    ticks(table, if shot == Shot::LaunchRamp { 64 } else { 81 });
     table.set_flipper(side, true);
     ticks(table, 56);
     assert_eq!(table.active_shot(), Some(shot));
@@ -38,7 +38,7 @@ fn transfer_to_left(table: &mut Table, target: GateTarget) {
             368
         },
     );
-    assert!((table.position().0 - 124.6).abs() < 1.);
+    assert_eq!(table.position().0, table.flippers()[0].pivot.0);
 }
 
 fn hyper_to_fuel_and_bonus(table: &mut Table) {
@@ -62,7 +62,7 @@ fn hyper_to_fuel_and_bonus(table: &mut Table) {
     );
     assert!(!table.status().bonus_lane_lit);
     assert!(table.status().fuel_seconds >= 30);
-    assert!((table.position().0 - 259.4).abs() < 1.);
+    assert_eq!(table.position().0, table.flippers()[1].pivot.0);
 }
 
 fn ramp(table: &mut Table) {
@@ -106,11 +106,11 @@ fn a_lit_well_leaves_the_tip_shot_open_and_releases_a_center_shot() {
     shoot(&mut tip, Right, Shot::Orbit);
     ticks(&mut tip, 520);
     assert!(tip.status().gravity_well);
-    assert!((tip.position().0 - 259.4).abs() < 1.);
+    assert_eq!(tip.position().0, tip.flippers()[1].pivot.0);
 
     table.set_flipper(Left, false);
     table.set_flipper(Right, false);
-    ticks(&mut table, 56);
+    ticks(&mut table, 64);
     table.set_flipper(Right, true);
     let mut awards = vec![];
     for _ in 0..400 {
@@ -120,7 +120,7 @@ fn a_lit_well_leaves_the_tip_shot_open_and_releases_a_center_shot() {
     }
     assert_eq!(awards, [Shot::GravityWell]);
     assert!(!table.status().gravity_well);
-    assert!((table.position().0 - 259.4).abs() < 1.);
+    assert_eq!(table.position().0, table.flippers()[1].pivot.0);
 }
 
 #[test]
@@ -199,13 +199,13 @@ fn the_guided_science_route_works_with_the_right_kickback_spent() {
     // A short backhand falls outside the sling. Catch the kickback
     // on the opposite side, then transfer back through the fuel chute.
     table.set_flipper(Right, false);
-    ticks(&mut table, 28);
+    ticks(&mut table, 39);
     table.set_flipper(Right, true);
     ticks(&mut table, 215);
     table.set_flipper(Left, true);
     ticks(&mut table, 290);
     assert!(!table.status().lane_lit(TableEvent::Lane(Lane::Out(Right))));
-    assert!((table.position().0 - 124.6).abs() < 1.);
+    assert_eq!(table.position().0, table.flippers()[0].pivot.0);
     hyper_to_fuel_and_bonus(&mut table);
     let mut table = start_science(table);
     assert!(table.status().guides_shot(Shot::Orbit));

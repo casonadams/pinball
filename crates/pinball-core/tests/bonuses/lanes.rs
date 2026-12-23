@@ -57,7 +57,7 @@ fn rotating_both_banks_scores_only_on_crossing_and_the_upgrade_expires() {
 fn holding_the_bat_does_not_keep_shifting_the_orbit_rollover() {
     let mut table = Table::default();
     table.launch(0.);
-    for _ in 0..265 {
+    for _ in 0..238 {
         table.tick();
     }
     table.set_flipper(Side::Right, true);

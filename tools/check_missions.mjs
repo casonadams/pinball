@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
 import {
     aboveFlippers, ballAtHinge, catchLights, click, cueLights, expectBats, flipperPixels, greenExit, key, leftTip, liveCanvas,
-    missionLights, orbitRing, point, shotMarks, tap, touch, upperPlay,
+    missionLights, orbitRing, point, shotMarks, touch, upperPlay,
 } from './play.mjs';
 
 const openings = [
@@ -78,7 +78,7 @@ async function select(page, hold, opening) {
     assert.equal(await page.evaluate(catchLights), left ? '10' : '01');
     await input(page, hold('launch', false));
     // Put subsequent inputs in the middle of a 120 Hz step. Right on a
-    // boundary the browser's rounded clock can turn a 53-tick roll into 54.
+    // boundary the browser's rounded clock can turn a 61-tick roll into 62.
     await advance(page, 240);
     if (!opening.aim) await input(page, hold('right', true));
     const hud = left ? await until(page, /LEFT CATCH|Release, then flip on blue/)
@@ -97,10 +97,12 @@ async function lowerArm(page, hold, side, frames) {
 
 async function roll(page, hold, shot) {
     const side = ['hyper', 'leftRamp'].includes(shot) ? 'left' : 'right';
-    // From a settled catch, release for the same 56 or 72 ticks as the
+    // From a settled catch, release for the same 64 or 81 ticks as the
     // player guide. Waiting for a particular pixel to repaint can cost
     // another frame before the next touch reaches the browser.
-    await lowerArm(page, hold, side, ['ramp', 'leftRamp'].includes(shot) ? 28 : 36);
+    const ramp = ['ramp', 'leftRamp'].includes(shot);
+    await lowerArm(page, hold, side, ramp ? 32 : 40);
+    if (!ramp) await advance(page, 120);
     assert.equal(await page.evaluate(flipperPixels), 'dd');
     assert.ok(await page.evaluate(shotMarks[shot]), `Ball missed the ${shot} mark`);
     await input(page, hold(side, true));
@@ -109,8 +111,8 @@ async function roll(page, hold, shot) {
 async function pocketReturn(page, hold) {
     await select(page, hold, openings[1]);
     assert.equal(await page.evaluate(greenExit), false);
-    // A quarter-second backhand into 2 spends the replay light on 3.
-    await lowerArm(page, hold, 'right', 15);
+    // A short backhand into 2 spends the replay light on 3.
+    await lowerArm(page, hold, 'right', 20);
     await input(page, hold('right', true));
     const cue = await until(page, /Pocket 3 exit · Hold left to catch/);
     assert.match(cue, /24,?250/);
@@ -124,7 +126,7 @@ async function pocketReturn(page, hold) {
 
     // A soft backhand reaches the Orbit lip, rolls back and can be caught
     // again. The player should still need the blue ramp to start the mission.
-    await lowerArm(page, hold, 'left', 16);
+    await lowerArm(page, hold, 'left', 21);
     await advance(page, 120);
     await input(page, hold('left', true));
     await until(page, /Short shot · Hold left to catch/);
@@ -135,7 +137,7 @@ async function pocketReturn(page, hold) {
 }
 
 async function playThroughPocket(page, hold) {
-    await lowerArm(page, hold, 'left', 15);
+    await lowerArm(page, hold, 'left', 20);
     await input(page, hold('left', true));
     await until(page, /Pocket 1 exit · Hold left to catch/);
     await input(page, hold('left', false));
@@ -233,16 +235,16 @@ async function upperCorner(page, hold) {
     await input(page, hold('right', true));
     await watch('bend');
     await watch('exit');
-    assert.match(await catchRight(page), /16,?750/);
+    assert.match(await catchRight(page), /SCORE (?:×1 )?16,750 /);
     assert.equal(await page.evaluate(ballAtHinge), '01');
 
     // The regular plunge lit the top red plate. Shoot the lower and
     // middle plates from opposite catches without using the ramp.
     for (const [side, other, ticks, plate, score] of [
-        ['right', 'left', 39, 'lowRed', /22,?250/],
-        ['left', 'right', 65, 'middleRed', /37,?000/],
-        ['right', 'left', 38, 'lowTip', /41,?250/],
-        ['left', 'right', 64, 'highRed', /48,?500/],
+        ['right', 'left', 48, 'lowRed', /21,000/],
+        ['left', 'right', 75, 'lowTip', /22,750/],
+        ['right', 'left', 49, 'middleRed', /27,500/],
+        ['left', 'right', 73, 'highRed', /36,250/],
     ]) {
         await lowerArm(page, hold, side, Math.floor(ticks / 2));
         if (ticks % 2) await advance(page, 120);
@@ -267,11 +269,11 @@ async function upperCorner(page, hold) {
 async function shortRamps(page, hold) {
     await select(page, hold, openings[1]);
     for (const arm of ['right', 'left']) {
-        // At tick 53 the ball nearly reaches the crest. This single-tick
+        // At tick 61 the ball nearly reaches the crest. This single-tick
         // check uses keys so the browser cannot round up to the next frame.
         const left = arm === 'right';
         const other = left ? 'left' : 'right';
-        await lowerArm(page, hold, arm, 26);
+        await lowerArm(page, hold, arm, 30);
         await advance(page, 120);
         await input(page, hold(arm, true));
         await until(page, new RegExp(`Short shot · Hold ${other} to catch`));
@@ -409,17 +411,23 @@ async function tapExit(page, hold, orbit) {
 }
 
 async function refillMap(page, mobile) {
-    const open = (label) => input(page, mobile ? tap(page, label) : click(page, label));
+    // A tap sends two separate compositor events. Give each one its own
+    // acknowledgement while the virtual clock is paused between frames.
+    async function open(label) {
+        if (!mobile) return input(page, click(page, label));
+        await input(page, touch(page, 'touchStart', await point(page, label)), 60);
+        await input(page, touch(page, 'touchEnd'), 60);
+    }
     await open(mobile ? 'Menu' : 'How to play');
     await until(page, /Shot map/);
     await open('Shot map');
-    const ramp = /Launch ramp Flip at 467 ms/;
+    const ramp = /Launch ramp Flip at 533 ms/;
     assert.match(await until(page, ramp), /green spinner for a full tank/);
     await open('Left catch');
     await until(page, ramp);
     // Only the left sequence has a short climb just before the ramp.
     await open('Earlier flip');
-    await until(page, /Short ramp Flip at 442 ms/);
+    await until(page, /Short ramp Flip at 508 ms/);
     await open('Back to table');
     assert.match(await until(page, /Resume/), /fuel 11s/i);
 }

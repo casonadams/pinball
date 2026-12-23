@@ -3,7 +3,7 @@
 use nsh_core::prelude::*;
 use pinball_core::{
     BallStatus, Combo, GateTarget, HyperspaceAward, MissionGoal, MissionStatus, Shot, Side,
-    SkillLevel, Status, Table,
+    SkillLevel, Status, Table, TargetBank,
 };
 
 use super::{number, objective};
@@ -190,6 +190,13 @@ fn track_hint(table: Table, shot: Shot, motion: Motion) -> (&'static str, &'stat
         }
         Shot::Hyperspace => ("HYPER GATE", "Hold right to switch sides or stay left."),
         Shot::Orbit if gate.is_none() => ("UPPER LANES", "Keep right held for the return."),
+        Shot::Orbit if s.goal() == Some(MissionGoal::Bank(TargetBank::Booster)) => {
+            if s.suggested_gate() == Some(GateTarget::UpperLanes) {
+                ("PINK TARGETS", "Both down for the top pink target.")
+            } else {
+                ("PINK TARGETS", "Keep right held for the pink bank.")
+            }
+        }
         Shot::Orbit if gate.is_some_and(|g| g.target == GateTarget::UpperLanes) => (
             "UPPER LANES",
             "Both down until Orbit exits to the far lanes.",

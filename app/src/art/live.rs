@@ -1,4 +1,4 @@
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use nsh_core::{canvas::CanvasTextAlign, prelude::*};
 use pinball_core::{
@@ -194,33 +194,48 @@ pub(super) fn flipper(ink: &mut Ink, bat: Flipper, tilted: bool) {
     } else {
         0x47e5dc
     };
-    let offset = if d.0 > 0. { 1. } else { -1. };
+    let sign = d.0.signum();
+    ink.add(|p| p.scale(1., sign));
     ink.line(
-        &[(0., offset * 3.), (len, offset * 3.)],
+        &[(0., 3.), (len, 3.)],
         (FLIPPER_RADIUS * 2.6, rgba(0x030818ef)),
     );
-    ink.line(&line, (FLIPPER_RADIUS * 2.3, rgb(0x09182e)));
-    ink.line(&line, (FLIPPER_RADIUS * 2., rgb(edge)));
-    ink.line(
-        &line,
-        (
-            9.8,
-            linear(
-                (0., -5. * offset),
-                (0., 5. * offset),
-                &[0xffffff, 0xdffaff, 0x79a1c1],
-            ),
-        ),
-    );
-    ink.line(&[(9., 0.), (len - 4., 0.)], (2.6, rgb(0x264e70)));
-    ink.line(&[(10., -0.4), (len - 5., -0.4)], (1.1, rgb(edge)));
+    // Keep the striking edge flush with the guide. Taper the moulded
+    // cover over a dark rubber skirt with the full collision profile.
+    ink.line(&line, (FLIPPER_RADIUS * 2.3, rgb(0x06132b)));
+    ink.line(&line, (FLIPPER_RADIUS * 2., rgb(0x235067)));
+    let heel = FLIPPER_RADIUS + 1.;
+    let tip = FLIPPER_RADIUS - 1.5;
+    let cover = |p: Painter, inset| {
+        p.begin_path()
+            .arc(
+                len + FLIPPER_RADIUS - tip,
+                tip - FLIPPER_RADIUS,
+                tip - inset,
+                -FRAC_PI_2,
+                FRAC_PI_2,
+            )
+            .arc(
+                0.,
+                heel - FLIPPER_RADIUS,
+                heel - inset,
+                FRAC_PI_2,
+                3. * FRAC_PI_2,
+            )
+            .close_path()
+    };
+    let white = linear((0., -5.), (0., 6.), &[0xffffff, 0xe2f9ff, 0x84abca]);
+    ink.add(|p| {
+        let p = cover(p, 0.).fill_style(rgb(edge)).fill();
+        cover(p, 1.9).fill_style(white).fill()
+    });
     if !tilted {
         effects::inserts(ink, len, d.0 < 0.);
     }
-    ink.disc(((0., 0.), 4.6), rgb(0x203853));
+    ink.disc(((0., 0.9), 4.2), rgb(0x203853));
     ink.disc(
-        ((0., 0.), 3.3),
-        sphere((0., 0.), 3.3, &[0xffffff, 0x9fb7cb, 0x3f5972]),
+        ((0., 0.9), 3.1),
+        sphere((0., 0.9), 3.1, &[0xffffff, 0x9fb7cb, 0x3f5972]),
     );
     ink.restore();
 }

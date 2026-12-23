@@ -25,9 +25,9 @@ enum Stroke {
 impl Stroke {
     fn roll(self) -> u32 {
         match self {
-            Ramp | Hazards | Select | Well => 56,
-            Orbit | Multiplier | Refuel => 72,
-            Pocket => 30,
+            Ramp | Hazards | Select | Well => 64,
+            Orbit | Multiplier | Refuel => 81,
+            Pocket => 40,
         }
     }
 

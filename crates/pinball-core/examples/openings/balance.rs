@@ -69,13 +69,15 @@ impl Balance {
         ball.longest = ball.longest.max(ball.run);
     }
 
-    pub fn observe(&mut self, ball: &mut Ball, (before, table): (f32, &Table)) {
+    pub fn observe(&mut self, ball: &mut Ball, (before, table): ((f32, f32), &Table)) {
         if let Some(shot) = table.active_shot() {
             ball.route = Some(shot);
         }
-        // Record a downward crossing above the raised tips, within reach.
+        // A return can cross either the top of the flipper area or a
+        // side edge as it rolls down the inlane. Count either entry once.
+        let in_reach = |(x, y): (f32, f32)| y >= FLIPPER_Y - 40. && (x - CENTER_X).abs() < 100.;
         let (x, y) = table.position();
-        if before <= 40. || FLIPPER_Y - y > 40. || (x - CENTER_X).abs() >= 100. {
+        if y <= before.1 || in_reach(before) || !in_reach((x, y)) {
             return;
         }
         self.approaches.add(x);

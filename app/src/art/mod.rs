@@ -8,6 +8,7 @@ mod fixtures;
 mod ink;
 mod inserts;
 mod live;
+mod lower;
 mod mission;
 mod rails;
 mod shooter;

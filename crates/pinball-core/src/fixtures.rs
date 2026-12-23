@@ -8,6 +8,7 @@ pub enum FixtureKind {
     Slingshot,
     Target(Target),
     Guide,
+    Inlane,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,18 +81,29 @@ pub struct Fixture {
     pub radius: f32,
 }
 
-pub const SLING_BACKS: [(f32, f32); 2] = [(53.0, 438.0), (331.0, 438.0)];
-const DIVIDERS: [(f32, f32); 2] = [(26.0, 453.0), (358.0, 453.0)];
-const SLINGS: [[(f32, f32); 2]; 2] = [
-    [(58.0, 390.0), (88.0, 445.0)],
-    [(326.0, 390.0), (296.0, 445.0)],
-];
+pub const SLING_BACKS: [(f32, f32); 2] = [(53., 455.), (331., 455.)];
+const SLINGS: [[(f32, f32); 2]; 2] = [[(58., 390.), (102., 485.)], [(326., 390.), (282., 485.)]];
 
-const BENDS: [(f32, f32); 2] = [(93., 483.), (291., 483.)];
+/// Divider, turn and pivot. Use the same incline and rubber height as
+/// the resting flipper for a continuous rolling surface across the joint.
+pub const INLANES: [[(f32, f32); 3]; 2] = [feed(0, 1.), feed(1, -1.)];
 
-const fn inlane(side: usize) -> Fixture {
-    let ends = [BENDS[side], FLIPPER_PIVOTS[side]];
-    segment(FixtureKind::Guide, ends, FLIPPER_RADIUS)
+const fn feed(side: usize, direction: f32) -> [(f32, f32); 3] {
+    let (x, y) = FLIPPER_PIVOTS[side];
+    [
+        (x - direction * 94., 473.),
+        (x - direction * 74., y - 74. * crate::flippers::SLOPE),
+        (x, y),
+    ]
+}
+
+const fn inlane(side: usize, start: usize) -> Fixture {
+    let path = INLANES[side];
+    segment(
+        FixtureKind::Inlane,
+        [path[start], path[start + 1]],
+        FLIPPER_RADIUS,
+    )
 }
 
 pub const FIXTURES: &[Fixture] = &[
@@ -218,15 +230,14 @@ pub const FIXTURES: &[Fixture] = &[
     segment(FixtureKind::Guide, [SLING_BACKS[0], SLINGS[0][1]], 2.0),
     segment(FixtureKind::Guide, [SLINGS[1][0], SLING_BACKS[1]], 2.0),
     segment(FixtureKind::Guide, [SLING_BACKS[1], SLINGS[1][1]], 2.0),
-    segment(FixtureKind::Guide, [(23.0, 388.0), DIVIDERS[0]], 4.0),
-    segment(FixtureKind::Guide, [(361.0, 388.0), DIVIDERS[1]], 4.0),
-    segment(FixtureKind::Guide, [DIVIDERS[0], BENDS[0]], FLIPPER_RADIUS),
-    segment(FixtureKind::Guide, [DIVIDERS[1], BENDS[1]], FLIPPER_RADIUS),
-    inlane(0),
-    inlane(1),
-    // Keep the ball in the outlane until it passes the kickback switch.
-    segment(FixtureKind::Guide, [(21., 453.), (21., 530.)], 3.),
-    segment(FixtureKind::Guide, [(363., 453.), (363., 530.)], 3.),
+    // One continuous divider per side keeps the outlane separate all
+    // the way past the kickback switch and ends at the apron.
+    segment(FixtureKind::Guide, [(23., 388.), (22., 522.)], 4.),
+    segment(FixtureKind::Guide, [(361., 388.), (362., 522.)], 4.),
+    inlane(0, 0),
+    inlane(1, 0),
+    inlane(0, 1),
+    inlane(1, 1),
     // The underside of each deflector turns a lit kickback across the bed.
     // The upper edge sheds descending balls towards the inlane.
     segment(FixtureKind::Guide, [(0., 312.), (17., 296.)], 3.),
@@ -267,7 +278,7 @@ impl FixtureKind {
             Self::LaunchBumper => Some(TableEvent::LaunchBumper),
             Self::Slingshot => Some(TableEvent::Slingshot),
             Self::Target(target) => Some(TableEvent::Target(target)),
-            Self::Guide => None,
+            Self::Guide | Self::Inlane => None,
         }
     }
 
@@ -276,8 +287,8 @@ impl FixtureKind {
             Self::Bumper | Self::Satellite | Self::LaunchBumper => 230.0,
             // The kicker is near the top of the rubber. A hit nearer
             // the lower post loses leverage and breaks cross-field loops.
-            Self::Slingshot => 145.0 * (1.0 - 0.55 * along * along),
-            Self::Target(_) | Self::Guide => 0.0,
+            Self::Slingshot => 155.0 * (1.0 - 0.55 * along * along),
+            Self::Target(_) | Self::Guide | Self::Inlane => 0.0,
         }
     }
 }

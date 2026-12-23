@@ -14,14 +14,14 @@ fn either_catch_has_a_full_refill_before_expiry_and_again_when_empty() {
         (
             Left,
             Right,
-            70..=74,
+            79..=84,
             Hyperspace,
             TableEvent::Refuel(FuelRollover::Full),
         ),
         (
             Right,
             Left,
-            54..=58,
+            62..=67,
             LaunchRamp,
             TableEvent::Lane(Lane::Bonus),
         ),
@@ -65,9 +65,9 @@ fn either_catch_has_a_full_refill_before_expiry_and_again_when_empty() {
 #[test]
 fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
     for (shot, ms, delay, ticks) in [
-        (YellowWormhole, 0, 268, 55),
-        (RedWormhole, 538, 350, 55),
-        (GreenWormhole, 3, 259, 118),
+        (YellowWormhole, 4, 240, 90),
+        (RedWormhole, 538, 350, 53),
+        (GreenWormhole, 0, 237, 62),
     ] {
         let path = SHOT_PATHS.iter().find(|p| p.shot == shot).unwrap();
         let mut table = launch(ms as f32 / 1000. / 0.85, (delay, Right));
@@ -101,7 +101,7 @@ fn rim_and_reverse_passes_reach_the_field_beyond_the_numbered_pockets() {
 fn a_ball_that_barely_clears_orbit_rolls_through_all_three_gate_settings() {
     // On this glancing backhand the ball used to stop between the crest
     // switch and the diverter, beyond the reach of a nudge.
-    let mut start = launch(0.565 / 0.85, (351, Left));
+    let mut start = launch(0.190 / 0.85, (270, Left));
     enter(&mut start, Orbit);
     for (left, right) in [(false, true), (true, false), (false, false)] {
         let mut table = start;
@@ -126,9 +126,9 @@ fn a_ball_that_barely_clears_orbit_rolls_through_all_three_gate_settings() {
 #[test]
 fn each_number_has_a_repeatable_backhand_from_a_settled_catch() {
     for (side, shot, window) in [
-        (Left, YellowWormhole, 29..=31),
-        (Right, RedWormhole, 29..=31),
-        (Left, GreenWormhole, 35..=36),
+        (Left, YellowWormhole, 40..=41),
+        (Right, RedWormhole, 40..=41),
+        (Left, GreenWormhole, 45..=45),
     ] {
         for roll in window {
             let (mut table, _) = earn(from_catch(side, roll), shot);
@@ -139,19 +139,19 @@ fn each_number_has_a_repeatable_backhand_from_a_settled_catch() {
         }
     }
     // A late forehand from the right can also make the upper pocket.
-    earn(from_catch(Right, 69), GreenWormhole);
+    earn(from_catch(Right, 78), GreenWormhole);
 }
 
 #[test]
 fn a_late_flip_after_pocket_one_can_clear_two_and_reach_the_upper_bank() {
     // A player flipping at the same height on every return could keep
     // alternating 1 and 2 for the whole ball. Sample at 60 Hz, as in play.
-    let mut table = launch(0.017 / 0.85, (270, Right));
+    let mut table = launch(0.028 / 0.85, (248, Right));
     advance(&mut table, 14);
     table.set_flipper(Right, false);
     let (mut table, _) = earn(table, YellowWormhole);
     assert_eq!(table.pocket_exit(), Some(YellowWormhole));
-    let low = table.flippers()[0].pivot.1 + 8.;
+    let low = table.flippers()[0].pivot.1 + 3.;
     for _ in 0..70 {
         if table.position().1 >= low {
             break;
@@ -183,7 +183,7 @@ fn the_number_two_backhand_can_be_caught_on_the_left_when_three_is_lit() {
     advance(&mut table, 600);
     assert_eq!(table.status().wormhole_destination, Some(GreenWormhole));
     table.set_flipper(Right, false);
-    advance(&mut table, 30);
+    advance(&mut table, 40);
     table.set_flipper(Right, true);
     let (mut table, points) = earn(table, RedWormhole);
     assert_eq!(points, 7_500);
@@ -200,7 +200,7 @@ fn the_number_two_backhand_can_be_caught_on_the_left_when_three_is_lit() {
 
 #[test]
 fn both_flippers_can_reach_the_upper_third_without_a_capture_or_deflection() {
-    for (side, roll) in [(Right, 45), (Left, 60), (Right, 68)] {
+    for (side, roll) in [(Right, 55), (Left, 68), (Right, 77)] {
         let mut table = from_catch(side, roll);
         for _ in 0..75 {
             let event = table.tick();
@@ -224,10 +224,10 @@ fn both_flippers_can_reach_the_upper_third_without_a_capture_or_deflection() {
 #[test]
 fn the_blue_and_tip_marks_allow_a_frame_either_side_at_sixty_hz() {
     for (side, mark, shot) in [
-        (Right, 56, LaunchRamp),
-        (Left, 56, LaunchRamp),
-        (Right, 72, Orbit),
-        (Left, 72, Hyperspace),
+        (Right, 64, LaunchRamp),
+        (Left, 64, LaunchRamp),
+        (Right, 81, Orbit),
+        (Left, 81, Hyperspace),
     ] {
         for roll in mark - 2..=mark + 2 {
             let mut table = from_catch(side, roll);
@@ -310,10 +310,10 @@ fn short_shot(side: Side, roll: usize, shot: Shot) -> f32 {
 
 #[test]
 fn a_short_climb_reverses_at_a_speed_dependent_height_and_can_be_caught() {
-    assert!(short_shot(Right, 32, Hyperspace) < short_shot(Right, 34, Hyperspace));
-    assert!(short_shot(Left, 32, Orbit) < 5.);
-    let left = short_shot(Left, 53, LaunchRamp);
-    let right = short_shot(Right, 53, LaunchRamp);
+    assert!(short_shot(Right, 42, Hyperspace) < short_shot(Right, 44, Hyperspace));
+    assert!(short_shot(Left, 42, Orbit) < 5.);
+    let left = short_shot(Left, 61, LaunchRamp);
+    let right = short_shot(Right, 61, LaunchRamp);
     assert!((25.0..30.0).contains(&left));
     assert!((left - right).abs() < 0.01);
 }

@@ -1,5 +1,7 @@
 use pinball_core::{CENTER_X, FLIPPER_RADIUS, LAUNCH_X, Nudge, RADIUS, Side, Table};
 
+#[path = "physics/inlanes.rs"]
+mod inlanes;
 #[path = "physics/launcher.rs"]
 mod launcher;
 
@@ -32,8 +34,8 @@ fn flippers_hold_and_release_independently() {
 fn aimed_return(side: Side, held: bool) -> Table {
     let mut table = Table::default();
     let (charge, arrival) = match side {
-        Side::Left => (0.200 / 0.85, 325),
-        Side::Right => (0.0, 253),
+        Side::Left => (0.200 / 0.85, 330),
+        Side::Right => (0.0, 226),
     };
     table.launch(charge);
     table.set_flipper(side, held);
@@ -194,8 +196,8 @@ fn releasing_a_catch_allows_a_stronger_shot_farther_out_on_the_arm() {
         assert!(table.is_live());
         (x, y - table.position().1)
     };
-    let (near_x, near_lift) = shoot(20);
-    let (far_x, far_lift) = shoot(60);
+    let (near_x, near_lift) = shoot(30);
+    let (far_x, far_lift) = shoot(72);
     assert!(far_x < near_x - 30.0);
     assert!(near_lift > 15.0 && far_lift > 2.0 * near_lift);
 }
@@ -261,7 +263,7 @@ fn a_cradled_ball_waits_for_a_release_even_after_the_rescue_interval() {
 #[test]
 fn both_outlanes_kick_a_real_ball_back_up_once() {
     use pinball_core::{Lane, TableEvent};
-    for (side, ms, gate_tick) in [(Side::Left, 486, 409), (Side::Right, 434, 322)] {
+    for (side, ms, gate_tick) in [(Side::Left, 469, 440), (Side::Right, 429, 345)] {
         let mut table = Table::default();
         table.launch(ms as f32 / 1000. / 0.85);
         tick(&mut table, gate_tick - 1);
@@ -301,7 +303,7 @@ fn a_second_pass_through_the_spent_outlane_scores_then_drains() {
     tick(&mut table, 420);
     for (arm, catch) in [(Right, Left), (Left, Right)] {
         table.set_flipper(arm, false);
-        tick(&mut table, 28);
+        tick(&mut table, 39);
         table.set_flipper(arm, true);
         tick(&mut table, 215);
         table.set_flipper(arm, false);
@@ -312,7 +314,7 @@ fn a_second_pass_through_the_spent_outlane_scores_then_drains() {
     }
     let out = TableEvent::Lane(Lane::Out(Right));
     table.set_flipper(Right, false);
-    tick(&mut table, 28);
+    tick(&mut table, 39);
     table.set_flipper(Right, true);
     for _ in 0..260 {
         let score = table.status().score;
@@ -356,7 +358,7 @@ fn slow_balls_roll_off_both_medal_seams_without_needing_a_lift() {
     // two gold plates. Let it roll clear without any flipper or nudge.
     for (ms, side, delay) in [
         (541.3, Right, 0),
-        (669.7, Right, 0),
+        (669.7, Right, 18),
         (772.1, Left, 14),
         (810.7, Right, 0),
     ] {
@@ -392,23 +394,13 @@ fn a_slow_bank_above_the_multiplier_rolls_back_to_the_left() {
     use Side::{Left, Right};
     use pinball_core::{Spot, TableEvent, TargetBank};
 
-    // The fifth shot banks off the left wall and used to stop above blue.
+    // A short tap off a fast feed sends the ball above the blue bank.
     let mut table = Table::default();
-    table.launch(0.016 / 0.85);
-    let mut now = 0;
-    for (at, arm) in [
-        (272, Right),
-        (632, Right),
-        (738, Left),
-        (1154, Left),
-        (1298, Left),
-    ] {
-        tick(&mut table, at - now);
-        table.set_flipper(arm, true);
-        tick(&mut table, 14);
-        table.set_flipper(arm, false);
-        now = at + 14;
-    }
+    table.launch(0.013 / 0.85);
+    tick(&mut table, 238);
+    table.set_flipper(Right, true);
+    tick(&mut table, 14);
+    table.set_flipper(Right, false);
     let mut above_blue = false;
     for _ in 0..540 {
         if let Some(TableEvent::Target(target)) = table.tick() {

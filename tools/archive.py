@@ -10,28 +10,31 @@ Extract the whole archive. From the directory containing this file, run
 
     python3 -m http.server 4173 --bind 127.0.0.1
 
-On Windows, replace python3 with py. Open http://127.0.0.1:4173/pinball/
-in a browser. Once the table loads, you can stop the server with Ctrl+C
-and finish the game offline.
+On Windows, use py instead of python3. Open http://127.0.0.1:4173/pinball/
+Once the table loads, you can stop the server with Ctrl+C and play offline.
 
-Hold Space, the launch pad or the ball in the right-hand launch lane.
-Watch the side lights fill and release to shoot. A quick tap works too.
-Flip with Z and / or the two flipper pads. Use the pads together or
-lift either thumb first. Unmute plays a short confirmation chime.
-Tap the left or right third of the playfield to nudge in that direction.
-Tap the middle to nudge up. The keys are X, Up and . for left, up and right.
+Controls
+
+Hold Space, the launch pad or the ball in the right lane. Watch the side
+lights fill and release to launch. A quick tap works too.
+Flip with Z and / or the two pads. You can lift either thumb first.
+Tap the left, middle or right third of the table to nudge left, up or right.
+The matching keys are X, Up and period.
 Three quick nudges tilt the table. Esc pauses and resumes play.
 
-The next shot and progress appear below the flippers. Catch to see a
-gold path. Release, then flip at the gold ring. Gold chevrons show where
-to catch. Switches 1 and 2 return right. Switches 3 through 6 return left.
+Catch or shoot
 
-The mission shot pulses gold. Drains keep progress and refill the tank.
-Empty fuel, a tilt or a new game ends the mission.
+The side return feeds straight onto the lowered flipper. Flip as the ball
+rolls past a mark, or hold early to catch it at the hinge. Gold chevrons
+show where to catch. Switches 1 and 2 return right, 3 through 6 return left.
+From a catch, follow the gold path. Release and flip at the ring.
+Aim for blue at 0.53 seconds or the tip at 0.68 seconds after release.
+Open How to play (Menu on a phone) and choose Shot map.
 
-Release either catch and flip on blue. Clear the spinner at the top of
-the ramp for a full 33 seconds on any return. Green arrows light the ramp
-at 11 seconds. Reduce Motion keeps the cues steady.
+Watch the goal below the flippers and the gold pulse on the table.
+A drain keeps progress and refills the tank. A tilt, empty fuel or a new
+game ends the mission. Clear the green spinner on the blue ramp to refill
+to 33 seconds. The ramp lights at 11 seconds. Reduce Motion keeps cues steady.
 
 Try Target Practice
 
@@ -40,27 +43,24 @@ Try Target Practice
 3. Release right, wait for the green tip, then flip and hold.
    Leave left released so Orbit feeds the bumpers. Repeat for eight hits.
 
-Aim just before or after blue on the right for the gold Medal targets.
-Tap at the green tip for the far lanes or the purple tip for left hazards.
-Leave both flippers down through the gate, then catch on the same side.
+Choose a return
 
-Try the ramp gate after a mission. Once the ball enters the blue ramp,
-press left. Hold left alone for orange targets or both for red hazards.
-Catch either return on the left. Hold right alone for a right catch.
-To switch sides, tap right on blue. For an angled shot, leave both arms
-down until the ball exits left, then hold left. A straight shot stays right.
+Hold right on the blue ramp to catch right. Hold left alone for orange
+targets or both for red hazards. Catch either bank shot on the left.
+Tap right on blue and keep both down for an angled exit to the left.
+A straight ramp shot stays right. Ramps score at the crest. A short Orbit
+feeds left and a short Hyperspace feeds right.
 
-Open How to play (Menu on a phone) and choose Shot map. Pick a flipper
-and compare earlier and later shots. From a right catch, flip before the
-blue mark to reach the upper bumpers. Flip at red for pocket 2. Aim
-through the opening from below. A fast shot across the rim can skip by.
-Watch the exit arrows and catch on the left for 1 or 3, right for 2.
+Flip at the green tip for the far lanes or the purple tip for left hazards.
+Keep both down through the gate and catch on the shooting side.
+Flip before blue from the right for bumpers, just before or after blue
+for medals, or at red for pocket 2. Enter pockets from below. Follow the
+exit arrows to catch on the left for 1 or 3 and on the right for 2.
 
-Ramps score at the crest. Watch the gold chevrons for a short shot.
-A short Orbit feeds left and a short Hyperspace feeds right.
-
-If Unmute stays silent on an iPhone or iPad, try Use audio clips in
-the Guide when available. Listen for the test chime.
+The score starts at 0 and uses commas to group thousands.
+Unmute plays a chime. If silent on iPhone or iPad, try Use audio clips
+in the Guide when available. Look for Build below Key bindings on desktop
+or in Menu > Guide on a phone. A plus means the build has local changes.
 
 See pinball/THIRD_PARTY.txt and pinball/browser.*/LICENSES.txt for notices.
 """

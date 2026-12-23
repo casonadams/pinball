@@ -1,7 +1,7 @@
 use pinball_core::{Lane, Shot, Side, Spot, Table, TableEvent as Hit, Target, TargetBank as Bank};
 
 use crate::guidance::{
-    Aim, BLUE, HINGE, LEFT_HOLE, LEFT_WARP, RIGHT_FLAG, RIGHT_HOLE, RIGHT_WARP, TIP,
+    Aim, BLUE, HINGE, LEFT_HOLE, LEFT_WARP, RIGHT_FLAG, RIGHT_HOLE, RIGHT_LANE, RIGHT_WARP, TIP,
 };
 
 #[derive(Clone, Copy)]
@@ -86,9 +86,9 @@ pub(super) const RIGHT: &[Example] = &[
         "Flip at the red mark near the hinge for a short backhand.",
     ),
     shot(
-        36,
+        45,
         "Boosters",
-        "Flip past red to hit the middle pink plate.",
+        "Flip just past red to hit the low pink plate.",
     ),
     shot(
         RIGHT_FLAG.roll,
@@ -97,37 +97,33 @@ pub(super) const RIGHT: &[Example] = &[
     )
     .until(End::Flag),
     shot(
-        39,
+        48,
         "Red corner",
         "Shoot past pink. Hold both for a left catch.",
     ),
+    shot(RIGHT_LANE.roll, "Right launch lane", RIGHT_LANE.hint)
+        .until(End::Switch(Hit::Lane(Lane::Launch(Spot::Bottom)))),
     shot(
-        42,
-        "Right launch lane",
-        "Shoot the far lane below the cyan bumper.",
-    )
-    .until(End::Switch(Hit::Lane(Lane::Launch(Spot::Bottom)))),
-    shot(
-        45,
+        55,
         "Bumpers",
         "Flip before blue to shoot straight past the ramp.",
     )
     .until(End::Switch(Hit::AttackBumper)),
     shot(
-        47,
+        56,
         "Middle launch lane",
         "Aim just before blue for the middle lane.",
     )
     .until(End::Switch(Hit::Lane(Lane::Launch(Spot::Middle)))),
     shot(
-        51,
+        58,
         "Left launch lane",
         "The lane next to the ramp also scores on the way up.",
     )
     .until(End::Switch(Hit::Lane(Lane::Launch(Spot::Top)))),
     RAMP,
     shot(
-        58,
+        66,
         "Red bank",
         "Press left on the ramp. Hold both for the right red bank.",
     )
@@ -135,12 +131,12 @@ pub(super) const RIGHT: &[Example] = &[
     warp(RIGHT_WARP),
     hole(RIGHT_HOLE),
     shot(
-        68,
+        77,
         "Wide lane",
         "Flip just short of the tip to skim past pocket 3.",
     ),
     shot(
-        69,
+        78,
         "Pocket 3",
         "A fraction later, the ball enters the green pocket.",
     ),
@@ -150,13 +146,13 @@ pub(super) const RIGHT: &[Example] = &[
         "Flip at the green tip. Hold right for the bumpers.",
     ),
     shot(
-        73,
+        82,
         "Multiplier",
         "Hold left during Orbit for the blue plates. Catch left.",
     )
     .until(End::Both(Bank::Multiplier)),
     shot(
-        74,
+        83,
         "Far lanes",
         "Tap the green tip. Both down through the gate. Catch right.",
     )
@@ -170,48 +166,48 @@ pub(super) const LEFT: &[Example] = &[
         "Flip at the yellow mark near the hinge for a short backhand.",
     ),
     shot(
-        35,
+        45,
         "Pocket 3",
         "Just past yellow, the ball climbs the left side into pocket 3.",
     ),
     shot(
-        38,
+        48,
         "Mission bank",
         "Shoot past the flag to hit the low orange target.",
     ),
     shot(
-        40,
+        50,
         "Left flag",
         "Flip past yellow. A faster pass earns more spins.",
     )
     .until(End::Flag),
     hole(LEFT_HOLE),
     shot(
-        44,
+        54,
         "Destination",
         "These plates set the exit for a numbered pocket.",
     ),
     warp(LEFT_WARP),
-    shot(50, "Medals", "Flip before blue to reach the gold plates."),
+    shot(60, "Medals", "Flip before blue to reach the gold plates."),
     shot(
-        53,
+        61,
         "Short ramp",
         "Just shy of blue. The ball rolls back. Hold right to catch.",
     ),
     RAMP,
     shot(
-        60,
+        68,
         "Bumpers",
         "Flip just past blue to reach the bumpers across the table.",
     )
     .until(End::Switch(Hit::AttackBumper)),
     shot(
-        65,
+        73,
         "Red corner",
         "Shoot between cyan and pink. Hold both to catch right.",
     ),
     shot(
-        68,
+        77,
         "Boosters",
         "Flip a little later for the middle pink plate.",
     ),
@@ -221,7 +217,7 @@ pub(super) const LEFT: &[Example] = &[
         "Hold left to return left. Hold right for the bonus lane.",
     ),
     shot(
-        74,
+        83,
         "Left hazards",
         "Tap the purple tip. Both down through the gate. Catch left.",
     )

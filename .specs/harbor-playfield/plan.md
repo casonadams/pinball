@@ -232,6 +232,18 @@ New tables, multiplayer, imported game resources, a new renderer, remote service
 
 **Acceptance** — REQ-001 and AC-002. Replay the four affected pulls and the multiplier rally. Check that each ball rolls free and can be caught. Count automatic lifts in the first-ball comparison and confirm that all 59 contacts remain reachable.
 
+#### Task 3.16 · Align the inlanes and flippers
+
+**Goal** — Give the ball a continuous rolling surface from the inlane to the lowered flipper. Keep the open field, center gap and raised catches. Draw each guide, slingshot and flipper at the contact surface.
+
+**Acceptance** — Exercise both inlanes from real ramp returns. Check speed across the pivot, moving shots, stable catches and the unassisted drain. Verify shot timings, corner access, all 59 contacts and the mission routes again. Compare left and right usage with the previous layout.
+
+#### Task 3.17 · Identify the build and simplify the score
+
+**Goal** — Show one zero at the start and group thousands as points accrue. Give players a short build ID they can report on desktop and mobile.
+
+**Acceptance** — Check the score on a fresh game, on a scoring catch and after a restart. Check the desktop controls and the compact Guide for the build ID. Keep the playfield and controls stationary as the score changes.
+
 ## 4. Playtest and package
 
 **Goal** — Verify the release players can open.

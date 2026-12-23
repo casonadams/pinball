@@ -40,10 +40,10 @@ pub fn play(cadence_ms: &[u64], charge: f32, flip: Option<(usize, Side)>) -> Vec
         }
         match tick {
             400 => table.set_flipper(Side::Right, false),
-            456 => table.set_flipper(Side::Right, true),
-            512 => table.set_flipper(Side::Left, true),
-            535 => table.set_flipper(Side::Left, false),
-            570 => table.nudge(Nudge::Right),
+            464 => table.set_flipper(Side::Right, true),
+            520 => table.set_flipper(Side::Left, true),
+            543 => table.set_flipper(Side::Left, false),
+            578 => table.nudge(Nudge::Right),
             _ => {}
         }
     })
@@ -56,7 +56,7 @@ pub fn reentry(cadence_ms: &[u64]) -> Vec<Sample> {
             table.launch(1.0);
         }
         match tick {
-            0 | 536 | 992 | 1632 | 2272 => table.set_flipper(Side::Right, true),
+            0 | 544 | 1001 | 1641 | 2281 => table.set_flipper(Side::Right, true),
             480 | 920 | 1560 | 2200 => table.set_flipper(Side::Right, false),
             _ => {}
         }

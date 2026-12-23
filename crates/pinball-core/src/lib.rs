@@ -14,7 +14,9 @@ mod shots;
 pub use bonuses::HyperspaceAward;
 pub use clock::FrameClock;
 pub use combo::Combo;
-pub use fixtures::{FIXTURES, Fixture, FixtureKind, SLING_BACKS, Spot, Target, TargetBank};
+pub use fixtures::{
+    FIXTURES, Fixture, FixtureKind, INLANES, SLING_BACKS, Spot, Target, TargetBank,
+};
 use flippers::{Bats, FLIPPER_PIVOTS, Sweep};
 pub use flippers::{FLIPPER_Y, Flipper};
 pub use launcher::{
@@ -266,10 +268,17 @@ struct Capsule {
     radius: f32,
 }
 
+enum Grip {
+    Guide,
+    Heel,
+    Face,
+}
+
 enum Surface {
     Rebound { kick: f32 },
     Kicker(FixtureKind),
     Slide,
+    Inlane,
     Rubber,
     Stroke(flippers::Stroke),
 }
@@ -456,6 +465,7 @@ impl Ball {
             // The inlane guides meet the flipper pivots. A return sliding
             // down a held bat must also settle at that joint.
             FixtureKind::Guide => Surface::Slide,
+            FixtureKind::Inlane => Surface::Inlane,
             kind if fresh => Surface::Kicker(kind),
             _ => Surface::Rebound { kick: 0.0 },
         };
@@ -516,15 +526,20 @@ impl Ball {
             Surface::Rebound { kick } if inbound < 0.0 => kick - inbound * 1.65,
             Surface::Kicker(kind) if inbound < 0.0 => kind.kick(t) - inbound * 1.65,
             Surface::Kicker(_) | Surface::Rebound { .. } => 0.0,
-            Surface::Slide => -inbound,
+            Surface::Inlane
+                if end.1 == FLIPPER_Y && (self.x - end.0).abs() < FLIPPER_RADIUS / 2. =>
+            {
+                self.roll((nx, ny, inbound), Grip::Guide);
+                -inbound
+            }
+            Surface::Slide | Surface::Inlane => -inbound,
             Surface::Rubber => {
-                // Convert some tangential speed to rolling on first contact.
-                // Continuous contact already accounts for gravity this step.
-                let limit = 0.55 * (-inbound - GRAVITY * STEP).max(0.);
-                let slip = self.dy * nx - self.dx * ny;
-                let grip = (slip * (2. / 7.)).clamp(-limit, limit);
-                self.dx += ny * grip;
-                self.dy -= nx * grip;
+                // The raised bat slopes back toward the guide at its heel.
+                let heel = ny < 0. && nx * sx < 0. && (self.x - ax).abs() < FLIPPER_RADIUS / 2.;
+                self.roll(
+                    (nx, ny, inbound),
+                    if heel { Grip::Heel } else { Grip::Face },
+                );
                 -inbound
             }
             Surface::Stroke(stroke) => return stroke.hit(self, (t, nx, ny)),
@@ -536,6 +551,22 @@ impl Ball {
         } else {
             Contact::Near
         }
+    }
+
+    fn roll(&mut self, (nx, ny, inbound): (f32, f32, f32), surface: Grip) {
+        // A ball pinched against the heel loses more slip on impact.
+        // A freely rolling ball loses only a little speed to the rubber.
+        let impact = (-inbound - GRAVITY * STEP).max(0.);
+        let resistance = 0.0055 * (-inbound).clamp(0., GRAVITY * STEP);
+        let (fraction, limit) = match surface {
+            Grip::Guide => (0.91, 0.9 * impact),
+            Grip::Heel => (0.91, 0.75 * impact + resistance),
+            Grip::Face => (2. / 7., 0.55 * impact + resistance),
+        };
+        let slip = self.dy * nx - self.dx * ny;
+        let grip = (slip * fraction).clamp(-limit, limit);
+        self.dx += ny * grip;
+        self.dy -= nx * grip;
     }
 }
 

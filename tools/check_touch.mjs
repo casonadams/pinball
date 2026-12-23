@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { newPage } from './chrome.mjs';
 import { checkLaunch } from './check_launch.mjs';
 import {
-    buttons, charging, checkCatchAndFlip, expectBats, fresh, key, liveCanvas, nudgePixels, offlineGame, point, scored, tableScale, tap, touch,
+    buildId, buttons, charging, checkCatchAndFlip, expectBats, fresh, key, liveCanvas, nudgePixels, offlineGame, point, scored, tableScale, tap, touch,
 } from './play.mjs';
 
 function overlap(a, b) {
@@ -229,9 +229,9 @@ async function skillShot(page) {
     await tap(page, 'Menu');
     await page.shows(/How to play/);
     await tap(page, 'Shot map');
-    await page.shows(/Flip at 375 ms/);
+    await page.shows(/Flip at 458 ms/);
     await tap(page, 'Left catch');
-    await page.shows(/Flip at 500 ms/);
+    await page.shows(/Flip at 567 ms/);
     await tap(page, 'Back to table');
     await page.shows(/^Resume$/m);
     assert.equal((await page.text()).match(scored)?.[0], score);
@@ -266,7 +266,7 @@ const destination = (x, y) => `(() => {
 
 async function shotMap(page) {
     await tap(page, 'Shot map');
-    await page.shows(/Flip at 375 ms/);
+    await page.shows(/Flip at 458 ms/);
     // Trace every example on small screens. Switches on the way up must
     // not truncate the paths to the bumpers, Black Hole or bank shots.
     async function check([ms, x, y]) {
@@ -285,18 +285,18 @@ async function shotMap(page) {
         }
     }
     await walk([
-        [250, 295, 324], [300, 318, 187], [308, 267, 328], [325, 332, 104],
-        [350, 269, 204], [375, 260, 106], [392, 239, 202], [425, 210, 205],
-        [467, 244, 86], [483, 330, 107], [508, 153, 260], [517, 99, 118],
-        [567, 101, 83], [575, 70, 212], [600, 87, 24], [608, 136, 68],
-        [617, 293, 66],
+        [333, 299, 324], [375, 318, 211], [383, 271, 327], [400, 326, 128],
+        [450, 256, 212], [458, 257, 103], [467, 240, 212], [483, 223, 214],
+        [533, 245, 87], [550, 330, 105], [583, 148, 252], [592, 99, 117],
+        [642, 38, 71], [650, 68, 214], [675, 89, 24], [683, 135, 66],
+        [692, 294, 68],
     ], 5);
     await tap(page, 'Left catch');
     await walk([
-        [250, 90, 324], [292, 70, 212], [317, 104, 244], [333, 120, 285],
-        [350, 103, 118], [367, 123, 183], [392, 148, 255], [417, 170, 192],
-        [442, 228, 98], [467, 244, 86], [500, 258, 108], [542, 332, 96],
-        [567, 320, 192], [600, 206, 127], [617, 43, 113],
+        [333, 86, 324], [375, 69, 213], [400, 103, 244], [417, 119, 285],
+        [433, 104, 120], [450, 126, 186], [467, 147, 253], [500, 184, 188],
+        [508, 221, 109], [533, 245, 87], [567, 255, 102], [608, 329, 82],
+        [642, 320, 192], [675, 204, 127], [692, 44, 113],
     ], 10);
     await tap(page, 'Guide text');
     await page.shows(/How to play/);
@@ -305,6 +305,7 @@ async function shotMap(page) {
 async function menu(page) {
     await tap(page, 'Menu');
     await page.shows(/How to play/);
+    assert.match(await page.text(), buildId);
     for (const button of await page.evaluate(buttons)) {
         assert.ok(button.width >= 44 && button.height >= 44, JSON.stringify(button));
     }

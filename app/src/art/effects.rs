@@ -228,10 +228,14 @@ pub fn inserts(ink: &mut Ink, length: f32, right: bool) {
         (31., 36., Shot::LaunchRamp),
         (52., length - 4., tip),
     ] {
-        let a: Pos = (start, 0.);
-        let b = (end, 0.);
+        let y = 1. - 2.5 * start / length;
+        let a: Pos = (start, y);
+        let b = (end, y);
         ink.line(&[a, b], (5.7, rgb(0x183553)));
         ink.line(&[a, b], (3.7, rgb(rails::legend(shot).1)));
-        ink.line(&[(start, -0.7), (end, -0.7)], (0.85, rgba(0xffffffbc)));
+        ink.line(
+            &[(start, y - 0.7), (end, y - 0.7)],
+            (0.85, rgba(0xffffffbc)),
+        );
     }
 }

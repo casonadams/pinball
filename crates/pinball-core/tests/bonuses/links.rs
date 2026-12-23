@@ -11,8 +11,8 @@ fn real_cross_table_returns_link_three_distinct_routes() {
         // Right cradle, ramp, green tip to the left bank, purple tip.
         match tick {
             380 | 810 => table.set_flipper(Side::Right, false),
-            436 | 882 => table.set_flipper(Side::Right, true),
-            936 | 1_362 => table.set_flipper(Side::Left, true),
+            444 | 891 => table.set_flipper(Side::Right, true),
+            945 | 1_371 => table.set_flipper(Side::Left, true),
             1_290 => {
                 table.set_flipper(Side::Right, false);
                 table.set_flipper(Side::Left, false);

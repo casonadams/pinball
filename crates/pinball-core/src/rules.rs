@@ -236,6 +236,13 @@ impl Status {
             .then_some(GateTarget::Mission)
     }
 
+    fn booster_up(self, spot: Spot) -> bool {
+        !self.target_down(Target {
+            bank: TargetBank::Booster,
+            spot,
+        })
+    }
+
     /// A route into the current objective. The physical contacts still
     /// determine progress, even if a nudge changes the return.
     pub fn suggested_gate(self) -> Option<GateTarget> {
@@ -261,6 +268,13 @@ impl Status {
                 Some(GateTarget::UpperLanes)
             }
             Some(Goal::Bank(TargetBank::LeftHazard)) => Some(GateTarget::LeftHazard),
+            // With both lower pink plates down, the direct shot at the
+            // top one can drain. The far Orbit exit banks back onto it.
+            Some(Goal::Bank(TargetBank::Booster))
+                if !self.booster_up(Spot::Middle) && !self.booster_up(Spot::Bottom) =>
+            {
+                Some(GateTarget::UpperLanes)
+            }
             // The red exit crosses a launch lane and the bonus lane.
             Some(Goal::Spot | Goal::AnyLane | Goal::Bank(TargetBank::RightHazard)) => {
                 Some(GateTarget::RightHazard)
@@ -291,6 +305,13 @@ impl Status {
                 Some(
                     Goal::Drop | Goal::Reentry | Goal::ReentryBank | Goal::Bump | Goal::Satellite,
                 ) => shot == Shot::Orbit,
+                // The ordinary Orbit feeds the full bank. Once a plate
+                // at either end drops, aim for a remaining target.
+                Some(Goal::Bank(TargetBank::Booster)) => {
+                    shot == Shot::Orbit
+                        && self.booster_up(Spot::Top)
+                        && self.booster_up(Spot::Bottom)
+                }
                 Some(Goal::Shot(expected)) => shot == expected,
                 Some(Goal::Wormhole) => matches!(
                     shot,

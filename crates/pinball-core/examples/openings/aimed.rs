@@ -6,8 +6,8 @@ use pinball_core::{
     TICKS_PER_SECOND, Table,
 };
 
-const RAMP: u32 = 56;
-const ORBIT: u32 = 72;
+const RAMP: u32 = 64;
+const ORBIT: u32 = 81;
 
 pub(super) fn catch(mut table: Table, side: pinball_core::Side) -> Option<Table> {
     let (x, y) = table.flippers()[side as usize].pivot;

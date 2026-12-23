@@ -42,7 +42,7 @@ fn a_real_relaunch_keeps_the_lit_choice_until_the_player_can_shoot() {
     // After the catch, a deliberate shot can still select another mission.
     let mut change = table;
     change.set_flipper(Side::Right, false);
-    for _ in 0..64 {
+    for _ in 0..73 {
         change.tick();
     }
     change.set_flipper(Side::Right, true);

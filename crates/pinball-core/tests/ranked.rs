@@ -303,6 +303,30 @@ fn timed_mission_setups_reset_if_their_feature_expires_before_fuel() {
 }
 
 #[test]
+fn rescue_guides_the_orbit_exit_by_the_standing_pink_targets() {
+    let mut run = Run::default();
+    run.start_ball();
+    cadet(&mut run);
+    select(&mut run, Some(Spot::Middle), Mission::Rescue);
+    assert!(run.guides(E::Shot(Shot::Orbit)));
+    assert_eq!(run.status().suggested_gate(), None);
+
+    run.hit(target(B::Booster, Spot::Bottom));
+    assert!(!run.guides(E::Shot(Shot::Orbit)));
+    assert!(run.guides(target(B::Booster, Spot::Middle)));
+    run.hit(target(B::Booster, Spot::Middle));
+    assert!(run.guides(E::Shot(Shot::Orbit)));
+    assert_eq!(
+        run.status().suggested_gate(),
+        Some(pinball_core::GateTarget::UpperLanes)
+    );
+
+    run.hit(target(B::Booster, Spot::Top));
+    assert!(!run.guides(E::Shot(Shot::Orbit)));
+    assert!(run.guides(E::Shot(Shot::Hyperspace)));
+}
+
+#[test]
 fn rescue_keeps_the_partly_lowered_boosters_across_a_drain() {
     let mut run = Run::default();
     run.start_ball();

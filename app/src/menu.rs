@@ -131,7 +131,7 @@ const SHOT_TIPS: [(&str, &str, u32); 11] = [
     ),
     (
         "Make the shot",
-        "From a catch, release and flip on blue just under half a second later for the ramp. For the upper bumpers, flip before blue on the right or just past it on the left. Wait for the green tip for Orbit or purple for Hyperspace.",
+        "From a catch, release and flip on blue just over half a second later for the ramp. For the upper bumpers, flip before blue on the right or just past it on the left. Wait for the green tip for Orbit or purple for Hyperspace.",
         CYAN,
     ),
     (
@@ -234,7 +234,7 @@ fn guide(session: Session) -> View {
     let mut guide = view().gap_3().p_1().child(
         row()
             .justify_between()
-            .child(heading("How to play"))
+            .child(view().child(heading("How to play")).child(hud::build_id()))
             .child(toggle),
     );
     let audio = session.audio;

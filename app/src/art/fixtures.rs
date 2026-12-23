@@ -2,14 +2,13 @@ use std::f32::consts::TAU;
 
 use nsh_core::prelude::*;
 use pinball_core::{
-    FIXTURES, Fixture, FixtureKind, Lane, SENSORS, SLING_BACKS, Spot, TableEvent, Target,
-    TargetBank,
+    FIXTURES, Fixture, FixtureKind, Lane, SENSORS, Spot, TableEvent, Target, TargetBank,
 };
 
 use super::{
     Lights,
     ink::{Ink, Pos, linear, screen, sphere},
-    rails,
+    lower, rails,
 };
 
 pub fn draw(ink: &mut Ink, lights: Lights) {
@@ -19,6 +18,7 @@ pub fn draw(ink: &mut Ink, lights: Lights) {
     {
         guide_rail(ink, guide);
     }
+    lower::inlanes(ink);
     switches(ink, lights);
     for (index, fixture) in FIXTURES.iter().enumerate() {
         let lit = lights.lit & (1 << index) != 0;
@@ -38,8 +38,8 @@ pub fn draw(ink: &mut Ink, lights: Lights) {
                 }
                 bumper(ink, fixture, level);
             }
-            FixtureKind::Slingshot => sling(ink, fixture, guide),
-            FixtureKind::Guide => {}
+            FixtureKind::Slingshot => lower::sling(ink, fixture, guide),
+            FixtureKind::Guide | FixtureKind::Inlane => {}
             FixtureKind::Target(_) if lights.down & (1 << index) != 0 => lowered(ink, fixture),
             FixtureKind::Target(target) => switch(ink, fixture, (target, lit, guide)),
         }
@@ -328,39 +328,5 @@ fn guide_rail(ink: &mut Ink, f: &Fixture) {
             (center, r),
             sphere(center, r, &[0xfaffff, 0x8aa1bc, 0x163052]),
         );
-    }
-}
-
-fn sling(ink: &mut Ink, f: &Fixture, guide: bool) {
-    let a = screen(f.start);
-    let b = screen(f.end);
-    let sign = if a.0 < pinball_core::CENTER_X {
-        1.
-    } else {
-        -1.
-    };
-    let c = screen(SLING_BACKS[usize::from(sign < 0.)]);
-    let color = if guide { 0xffde67 } else { 0xff6589 };
-    ink.glow((b, 24.), 0xff3e6838);
-    ink.shape(&[a, b, c], linear(a, c, &[0x4c1a42, 0x9a3357, 0x301a40]));
-    ink.line(&[a, c, b], (4., rgb(0x273352)));
-    ink.line(&[a, c, b], (1.2, rgb(0xc283a8)));
-    ink.line(&[a, b], (13., rgb(0x0c1129)));
-    ink.line(&[a, b], (10.3, rgb(0x9b315b)));
-    ink.line(&[a, b], (7.8, rgb(color)));
-    ink.line(&[a, b], (2., rgb(0xffd5c4)));
-    for i in 0..4 {
-        let y = c.1 - 6. - i as f32 * 5.;
-        ink.line(
-            &[
-                (c.0 + 5. * sign, y),
-                (c.0 + (18. - i as f32 * 3.5) * sign, y),
-            ],
-            (1.25, rgb(0xf57295)),
-        );
-    }
-    for p in [a, b, c] {
-        ink.disc((p, 4.5), rgb(0x131e37));
-        ink.disc((p, 3.), sphere(p, 3., &[0xffffff, 0x7c9fb9, 0x3c4869]));
     }
 }

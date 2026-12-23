@@ -144,7 +144,8 @@ impl Totals {
         let mut fuel = table.status().fuel_seconds;
         let mut empty = false;
         for tick in 0..60 * TICKS_PER_SECOND {
-            let before = player.pivot - table.position().1;
+            let start = table.position();
+            let before = player.pivot - start.1;
             let free = table.active_shot().is_none() && !table.recovering();
             if tick % 2 == 0 && player.react(&mut table, tick) && free {
                 ascent.pressed = Some(tick);
@@ -166,7 +167,7 @@ impl Totals {
             if free {
                 ascent.cross(tick, (before, height));
                 self.lifts += u32::from(table.recovering());
-                self.balance.observe(&mut ball, (before, &table));
+                self.balance.observe(&mut ball, (start, &table));
             }
             self.track(current, free);
             let contact = self.contact(event, &mut previous);

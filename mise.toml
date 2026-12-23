@@ -9,6 +9,12 @@ run = ["cargo fmt --all --check", "cargo clippy --workspace --all-targets --lock
 dir = "app"
 run = '''
 set -eu
+# Only use the game's own checkout. Source archives may be built inside
+# another repository, in which case the UI uses the package version.
+if [ -e ../.git ] && rev=$(git -C .. rev-parse --short=7 HEAD 2>/dev/null); then
+  if [ -n "$(git -C .. status --porcelain)" ]; then rev="$rev+"; fi
+  export PINBALL_BUILD="$rev"
+fi
 llvm=/opt/homebrew/opt/llvm/bin
 if [ -x "$llvm/clang" ]; then
   export CC_wasm32_unknown_unknown="${CC_wasm32_unknown_unknown:-$llvm/clang}"

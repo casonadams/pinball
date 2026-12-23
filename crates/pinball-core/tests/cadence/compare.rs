@@ -27,7 +27,7 @@ impl Catch {
         if self.0 < 14 {
             return false;
         }
-        assert!((x - 259.4).abs() < 1. || (x - 124.6).abs() < 1.);
+        assert!(table.flippers().iter().any(|bat| x == bat.pivot.0));
         true
     }
 }
@@ -35,9 +35,9 @@ impl Catch {
 fn main() {
     let mut trace = String::new();
     for (charge, flip) in [
-        (0.0, Some((265, Right))),
-        (0.423 / 0.85, Some((480, Left))),
-        (0.0, Some((253, Right))),
+        (0.0, Some((238, Right))),
+        (0.423 / 0.85, Some((552, Left))),
+        (0.0, Some((233, Right))),
         (0.831 / 0.85, None),
         (0.507 / 0.85, Some((0, Right))),
         (0.071, Some((0, Right))),
